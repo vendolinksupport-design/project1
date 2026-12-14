@@ -62,7 +62,8 @@ class Mailer
         string $htmlBody,
         ?string $plainText = null,
         ?string $from = null,
-        ?string $fromName = null
+        ?string $fromName = null,
+        ?int $timeoutOverride = null
     ): bool {
         self::$lastError = null;
 
@@ -112,7 +113,7 @@ class Mailer
         $secure   = defined('SMTP_SECURE') ? strtolower(SMTP_SECURE) : 'tls';
         $from     = $from ?? (defined('SMTP_FROM_EMAIL') ? SMTP_FROM_EMAIL : 'vendolink.support@gmail.com');
         $fromName = $fromName ?? (defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'VendoLink Support');
-        $timeout  = defined('SMTP_TIMEOUT') ? (int)SMTP_TIMEOUT : 10;
+        $timeout  = max(1, $timeoutOverride ?? (defined('SMTP_TIMEOUT') ? (int)SMTP_TIMEOUT : 10));
 
         // Normalize Host & Encryption Mode
         $isDirectSsl = false;

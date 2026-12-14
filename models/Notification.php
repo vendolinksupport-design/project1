@@ -47,6 +47,7 @@ class Notification
         $badge      = $data['badge'] ?? 'Alert';
         $isCritical = !empty($data['is_critical']) ? 1 : 0;
         $actionLink = $data['action_link'] ?? null;
+        $eventTimestamp = date(DATE_ATOM);
 
         if ($userId <= 0 || empty($title) || empty($message)) {
             return ['success' => false, 'error' => 'user_id, title, and message are required.'];
@@ -59,7 +60,7 @@ class Notification
                AND (machine_id = :mid OR (machine_id IS NULL AND :mid2 IS NULL))
                AND category = :cat 
                AND title = :title 
-               AND is_read = 0 
+               AND message = :message
                AND created_at >= (NOW() - INTERVAL 10 MINUTE)
              ORDER BY id DESC LIMIT 1",
             [
@@ -68,6 +69,7 @@ class Notification
                 ':mid2'  => $machineId,
                 ':cat'   => $category,
                 ':title' => $title,
+                ':message' => $message,
             ]
         )->fetch();
 
@@ -117,13 +119,10 @@ class Notification
                 $recipientEmail = $userRow['email'];
                 $recipientName  = $userRow['full_name'] ?? 'VendoLink Owner';
 
-                $subject = "[VendoLink Notification] " . $title;
-                $htmlBody = $this->buildAlertEmailBody($recipientName, $title, $message, $isCritical, $badge);
-
-                $sent = send_system_email($recipientEmail, $subject, $htmlBody);
-                if (!$sent) {
-                    error_log("[VendoLink Notification] Failed to send email alert to {$recipientEmail} for notification #{$notificationId}");
-                }
+                $eventId = hash('sha256', implode('|', [$notificationId, $eventTimestamp, $userId, $category, $title]));
+                $subject = "[VendoLink Alert • {$eventTimestamp}] {$title}";
+                $htmlBody = $this->buildAlertEmailBody($recipientName, $title, $message, $isCritical, $badge, $eventTimestamp, $eventId);
+                send_alert_email_async($recipientEmail, $subject, $htmlBody, $eventId);
             }
         }
 
@@ -349,7 +348,7 @@ class Notification
     /**
      * Build standard HTML email alert body.
      */
-    private function buildAlertEmailBody(string $name, string $title, string $message, int $isCritical, string $badge): string
+    private function buildAlertEmailBody(string $name, string $title, string $message, int $isCritical, string $badge, string $eventTimestamp, string $eventId): string
     {
         $accentColor = $isCritical ? '#ef4444' : '#f59e0b';
         $badgeBg     = $isCritical ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)';
@@ -364,6 +363,7 @@ class Notification
                 <span style="display: inline-block; background: ' . $badgeBg . '; color: ' . $accentColor . '; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; margin-bottom: 8px;">' . htmlspecialchars($badge) . '</span>
                 <h3 style="color: #ffffff; margin: 4px 0 8px 0; font-size: 16px; font-weight: 600;">' . htmlspecialchars($title) . '</h3>
                 <p style="color: #cbd5e1; font-size: 14px; line-height: 1.5; margin: 0;">' . nl2br(htmlspecialchars($message)) . '</p>
+                <p style="color: #94a3b8; font-size: 12px; margin: 14px 0 0;">Generated: ' . htmlspecialchars($eventTimestamp) . '<br>Event ID: ' . htmlspecialchars($eventId) . '</p>
             </div>
             <div style="text-align: center; margin-bottom: 20px;">
                 <a href="' . BASE_URL . '/dashboard/alerts.php" style="display: inline-block; background-color: #0284c7; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 13px; padding: 10px 20px; border-radius: 6px;">Open VendoLink Notifications Center</a>

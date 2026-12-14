@@ -794,6 +794,41 @@ function send_system_email(string $to, string $subject, string $htmlBody, ?strin
     return Mailer::send($to, $subject, $htmlBody, null, $from, $fromName);
 }
 
+/**
+ * Dispatch an operational alert after the HTTP response has been sent.
+ * PHP-FPM's fastcgi_finish_request() lets the dashboard/API respond without
+ * waiting for SMTP. Each attempt is capped at five seconds with one retry.
+ */
+function send_alert_email_async(string $to, string $subject, string $htmlBody, string $eventId): void
+{
+    register_shutdown_function(static function () use ($to, $subject, $htmlBody, $eventId): void {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } else {
+            // Shared Apache/XAMPP deployments may not expose a response-finish
+            // hook; keep dispatch visible in logs and still attempt delivery.
+            error_log('[VendoLink Alert Email] fastcgi_finish_request unavailable; background response flush is not guaranteed.');
+        }
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            if (Mailer::send($to, $subject, $htmlBody, null, null, null, 5)) {
+                return;
+            }
+
+            $error = Mailer::getLastError() ?? 'Unknown mail transport error.';
+            if ($attempt === 1) {
+                usleep(150000);
+            }
+        }
+
+        error_log('[VendoLink Alert Email] Delivery failed after 2 attempts. Event ID: ' . $eventId . '. Error: ' . $error);
+    });
+}
+
 // ============================================================
 // Lucide Icons & Safe Excel Export Helpers
 // ============================================================
