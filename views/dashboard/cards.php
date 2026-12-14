@@ -509,12 +509,15 @@ $totalMaintCount = count($maintItems);
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2 text-light" id="vendoaiTipNext" title="Next tip" style="font-size: 0.75rem;">
                     <i class="bi bi-chevron-right"></i>
                 </button>
+                <button type="button" class="btn btn-sm btn-outline-info py-0.5 px-2 ms-1" id="vendoaiHistoryOpen" aria-haspopup="dialog" aria-controls="vendoaiHistoryModal" style="font-size: 0.75rem;">
+                    <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
+                </button>
             </div>
         </div>
 
         <div id="vendoaiTipsContainer">
             <?php foreach ($tipsList as $idx => $tip): ?>
-            <div class="vendoai-tip-slide <?= $idx === 0 ? '' : 'd-none' ?>" data-index="<?= $idx ?>">
+            <div class="vendoai-tip-slide <?= $idx === 0 ? '' : 'd-none' ?>" data-index="<?= $idx ?>" data-category="<?= e($tip['category']) ?>" data-icon="<?= e($tip['icon'] ?? '💡') ?>" data-timestamp="<?= e($tip['timestamp'] ?? date(DATE_ATOM)) ?>">
                 <p class="text-light mb-2" style="font-size: 0.9rem; line-height: 1.5;">
                     <?= e($tip['text']) ?>
                 </p>
@@ -526,6 +529,21 @@ $totalMaintCount = count($maintItems);
             </div>
             <?php endforeach; ?>
         </div>
+    </div>
+
+    <div class="vendoai-history-backdrop" id="vendoaiHistoryModal" role="dialog" aria-modal="true" aria-labelledby="vendoaiHistoryTitle" aria-hidden="true" hidden>
+        <section class="vendoai-history-dialog">
+            <header class="vendoai-history-header">
+                <div><h2 id="vendoaiHistoryTitle"><i class="bi bi-clock-history text-info me-2" aria-hidden="true"></i>VendoAI Insight History</h2><p class="mb-0">Saved priority actions, newest first.</p></div>
+                <button type="button" class="vendoai-history-close" id="vendoaiHistoryClose" aria-label="Close history"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </header>
+            <div class="vendoai-history-toolbar">
+                <label class="visually-hidden" for="vendoaiHistoryFilter">Filter by category</label>
+                <select id="vendoaiHistoryFilter" class="form-select form-select-sm"><option value="all">All categories</option></select>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="vendoaiHistoryClear">Clear History</button>
+            </div>
+            <div class="vendoai-history-list" id="vendoaiHistoryList" tabindex="0" aria-live="polite"></div>
+        </section>
     </div>
 
 </div>
@@ -542,6 +560,111 @@ $totalMaintCount = count($maintItems);
         
         let currentIdx = 0;
         const total = slides.length;
+
+        const historyKey = 'vendolink_vendoai_priority_history_v1';
+        const historyModal = document.getElementById('vendoaiHistoryModal');
+        const historyList = document.getElementById('vendoaiHistoryList');
+        const historyFilter = document.getElementById('vendoaiHistoryFilter');
+        const historyOpen = document.getElementById('vendoaiHistoryOpen');
+        const historyClose = document.getElementById('vendoaiHistoryClose');
+        const historyClear = document.getElementById('vendoaiHistoryClear');
+        let lastFocusedElement = null;
+
+        function readHistory() {
+            try {
+                const records = JSON.parse(localStorage.getItem(historyKey) || '[]');
+                return Array.isArray(records) ? records : [];
+            } catch (_) { return []; }
+        }
+
+        function saveCurrentInsights() {
+            try {
+                const records = readHistory();
+                const known = new Set(records.map(item => item.key));
+                slides.forEach(slide => {
+                    const text = slide.querySelector('p')?.textContent.trim() || '';
+                    const category = slide.dataset.category || 'General';
+                    const timestamp = slide.dataset.timestamp || new Date().toISOString();
+                    const icon = slide.dataset.icon || '💡';
+                    const key = [category, text, timestamp].join('|');
+                    if (!text || known.has(key)) return;
+                    records.push({ key, text, category, timestamp, icon });
+                    known.add(key);
+                });
+                records.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                localStorage.setItem(historyKey, JSON.stringify(records.slice(0, 250)));
+            } catch (_) { /* History stays optional if browser storage is unavailable. */ }
+        }
+
+        function renderHistory() {
+            if (!historyList || !historyFilter) return;
+            const records = readHistory();
+            const selected = historyFilter.value || 'all';
+            const categories = [...new Set(records.map(item => item.category))].sort();
+            historyFilter.innerHTML = '<option value="all">All categories</option>';
+            categories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                historyFilter.appendChild(option);
+            });
+            historyFilter.value = categories.includes(selected) ? selected : 'all';
+            const visible = records.filter(item => historyFilter.value === 'all' || item.category === historyFilter.value);
+            historyList.replaceChildren();
+            if (!visible.length) {
+                const empty = document.createElement('div');
+                empty.className = 'vendoai-history-empty';
+                empty.textContent = records.length ? 'No insights in this category yet.' : 'New VendoAI insights will appear here automatically.';
+                historyList.appendChild(empty);
+                return;
+            }
+            visible.forEach(item => {
+                const article = document.createElement('article');
+                article.className = 'vendoai-history-item';
+                const meta = document.createElement('div');
+                meta.className = 'vendoai-history-meta';
+                const when = document.createElement('time');
+                when.dateTime = item.timestamp;
+                const parsed = new Date(item.timestamp);
+                when.textContent = Number.isNaN(parsed.getTime()) ? item.timestamp : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
+                const category = document.createElement('span');
+                category.className = 'vendoai-history-category';
+                category.textContent = item.category;
+                meta.append(when, category);
+                const body = document.createElement('p');
+                body.className = 'mb-0';
+                body.textContent = `${item.icon || '💡'} ${item.text}`;
+                article.append(meta, body);
+                historyList.appendChild(article);
+            });
+        }
+
+        function closeHistory() {
+            if (!historyModal || historyModal.hidden) return;
+            historyModal.hidden = true;
+            historyModal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('vendoai-history-open');
+            if (lastFocusedElement) lastFocusedElement.focus();
+        }
+
+        saveCurrentInsights();
+        historyOpen?.addEventListener('click', function() {
+            lastFocusedElement = document.activeElement;
+            renderHistory();
+            historyModal.hidden = false;
+            historyModal.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('vendoai-history-open');
+            historyClose?.focus();
+        });
+        historyClose?.addEventListener('click', closeHistory);
+        historyModal?.addEventListener('click', event => { if (event.target === historyModal) closeHistory(); });
+        historyFilter?.addEventListener('change', renderHistory);
+        historyClear?.addEventListener('click', function() {
+            if (!readHistory().length || !window.confirm('Clear all saved VendoAI insight history?')) return;
+            try { localStorage.removeItem(historyKey); } catch (_) {}
+            renderHistory();
+        });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape') closeHistory(); });
 
         function showSlide(idx) {
             slides.forEach((slide, i) => {
@@ -653,6 +776,7 @@ $totalMaintCount = count($maintItems);
             </div>
         </div>
     </div>
+
 </div>
 <?php endif; ?>
 

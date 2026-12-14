@@ -359,27 +359,32 @@ class AiAssistant
         $dailyAvg = number_format((float)$sales['avg_daily_revenue'], 2);
         $tip3Content = "Coin accumulation is trending at ₱{$dailyAvg}/day. Wipe optical coin acceptor lenses to prevent false coin rejections and plan cash pickup before weekend peak accumulation.";
 
+        $generatedAt = date(DATE_ATOM);
+        $updatedLabel = date('M j, Y • g:i A');
         $tips = [
             [
                 'category' => 'Supply & Weather Synergy',
                 'badge'    => 'Refill Priority',
                 'icon'     => $tip1Icon,
                 'text'     => $tip1Content,
-                'updated'  => date('g:i A')
+                'updated'  => $updatedLabel,
+                'timestamp' => $generatedAt
             ],
             [
                 'category' => 'Peak Hours & Revenue',
                 'badge'    => 'Traffic Surge',
                 'icon'     => '⏰',
                 'text'     => $tip2Content,
-                'updated'  => date('g:i A')
+                'updated'  => $updatedLabel,
+                'timestamp' => $generatedAt
             ],
             [
                 'category' => 'Hardware & Cash Box',
                 'badge'    => 'Maintenance',
                 'icon'     => '🪙',
                 'text'     => $tip3Content,
-                'updated'  => date('g:i A')
+                'updated'  => $updatedLabel,
+                'timestamp' => $generatedAt
             ]
         ];
 
