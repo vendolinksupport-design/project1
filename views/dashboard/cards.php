@@ -693,6 +693,31 @@ $totalMaintCount = count($maintItems);
 </script>
 <?php endif; ?>
 
+<!-- Dynamic API-grounded off-peak advisor -->
+<section class="offpeak-card mb-4" id="offPeakAdvisor"
+         data-api-url="<?= e(BASE_URL) ?>/api/ai/feature_analysis.php?feature=off_peak"
+         data-owner-id="<?= (int)$ownerId ?>"
+         data-csrf-token="<?= e(csrf_token()) ?>"
+         aria-labelledby="offPeakTitle">
+    <div class="offpeak-header">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <span class="offpeak-icon"><i class="bi bi-moon-stars-fill" aria-hidden="true"></i></span>
+            <div class="min-w-0">
+                <h2 id="offPeakTitle">Off-Peak Suggestions</h2>
+                <p>Usage-based ideas for your selected machine</p>
+            </div>
+        </div>
+        <div class="offpeak-controls">
+            <span class="offpeak-state is-loading" id="offPeakState">Loading</span>
+            <button type="button" class="btn btn-sm btn-outline-info" id="offPeakRefresh"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Regenerate</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="offPeakDismiss" title="Dismiss suggestions for this data snapshot" aria-label="Dismiss suggestions" hidden><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+    </div>
+    <div class="offpeak-body" id="offPeakBody" aria-live="polite">
+        <div class="offpeak-loading"><span class="spinner-border spinner-border-sm text-info" role="status" aria-hidden="true"></span><span>Comparing recent activity with this machine’s history…</span></div>
+    </div>
+</section>
+
 <!-- ============================================================
      4. Service Performance (Hidden for now) + Machine & Controller Status
      ============================================================ -->

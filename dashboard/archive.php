@@ -38,14 +38,20 @@ $ownerId     = current_owner_id();
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'record_cash_collection') {
-        $collectedAmount = (float)($_POST['collected_amount'] ?? 0);
+        csrf_verify();
+        $rawAmount = trim((string)($_POST['collected_amount'] ?? ''));
+        if (!preg_match('/^\d+(?:\.\d{1,2})?$/', $rawAmount) || (float)$rawAmount <= 0) {
+            flash('danger', 'Please enter a valid amount greater than ₱0 with no more than two decimal places.');
+            redirect('dashboard/archive.php?tab=transactions&section=collections');
+        }
+        $collectedAmount = (float)$rawAmount;
         $notes           = trim($_POST['notes'] ?? '');
         $userId          = (int)(current_user()['id'] ?? 0);
         $machineModel    = new Machine();
         $primaryMachine  = $machineModel->primaryWithServices($ownerId);
         $machineId       = (int)($_POST['machine_id'] ?? (current_selected_machine_id($ownerId) ?: (int)($primaryMachine['id'] ?? 0)));
-        $isOverride      = !empty($_POST['is_override']);
-        $overrideReason  = trim($_POST['override_reason'] ?? '');
+        $isOverride      = false;
+        $overrideReason  = '';
         $userRole        = current_user()['role'] ?? '';
 
         if ($machineId <= 0) {
@@ -1294,7 +1300,7 @@ if (!function_exists('build_archive_url')) {
                         </div>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <form method="POST" action="archive.php?tab=transactions&section=collections" id="recordCashCollectionForm">
+                    <form method="POST" action="archive.php?tab=transactions&section=collections" id="recordCashCollectionForm" data-balance-url="<?= e(BASE_URL) ?>/api/cash_collection_balance.php">
                         <div class="modal-body p-3 p-sm-4">
                             <input type="hidden" name="action" value="record_cash_collection">
                             <?= csrf_field() ?>
@@ -1343,36 +1349,22 @@ if (!function_exists('build_archive_url')) {
                             <!-- Cash Amount Field -->
                             <div class="mb-3">
                                 <label class="form-label text-secondary small fw-bold text-uppercase mb-1" style="font-size: .75rem;">Cash You Collected (₱)</label>
+                                <button type="button" id="modalCollectAll" class="btn btn-sm btn-outline-info mb-2" disabled><span id="modalCollectAllLabel">Collect All: </span><span id="modalCollectAllAmount">₱0.00</span></button>
                                 <div class="input-group">
                                     <span class="input-group-text bg-secondary bg-opacity-20 text-light border-secondary border-opacity-25 fw-bold">₱</span>
-                                    <input type="number" step="0.50" min="0.50" name="collected_amount" id="modalCashInput" class="form-control bg-dark text-light border-secondary border-opacity-25 fw-bold fs-5" placeholder="0.00" required autofocus autocomplete="off">
+                                    <input type="text" inputmode="numeric" pattern="[0-9]*" min="0" name="collected_amount" id="modalCashInput" class="form-control bg-dark text-light border-secondary border-opacity-25 fw-bold fs-5" placeholder="0" required autofocus autocomplete="off" aria-describedby="modalCashError" disabled>
                                 </div>
+                                <div id="modalCashError" class="small text-danger mt-1" aria-live="polite">Enter a positive amount in ₱5 increments.</div>
                             </div>
 
                             <!-- Notes Field -->
                             <div class="mb-3">
                                 <label class="form-label text-secondary small fw-bold text-uppercase mb-1" style="font-size: .75rem;">
-                                    Notes / Reason <span id="modalNotesRequired" class="text-warning text-lowercase fw-normal d-none">(required because amount is short)</span>
+                                    Notes / Reason <span id="modalNotesRequired" class="text-warning text-lowercase fw-normal d-none">(required because there is a shortage)</span>
                                 </label>
                                 <textarea name="notes" id="modalNotesInput" class="form-control bg-dark text-light border-secondary border-opacity-25 small" rows="2" placeholder="e.g. Left ₱100 in coins inside the machine for change."></textarea>
                             </div>
 
-                            <!-- Authorized Override Container (shown when excess occurs) -->
-                            <div id="modalOverridePanel" class="d-none p-3 mb-3 rounded-3 border border-warning border-opacity-40" style="background: rgba(245, 158, 11, 0.08);">
-                                <div class="form-check d-flex align-items-center gap-2 mb-0">
-                                    <input class="form-check-input" type="checkbox" name="is_override" value="1" id="modalOverrideCheckbox" style="margin-top: 0; cursor: pointer;">
-                                    <label class="form-check-label fw-bold text-warning small cursor-pointer" for="modalOverrideCheckbox">
-                                        Allow Extra Cash (Override)
-                                    </label>
-                                    <span class="badge bg-warning bg-opacity-20 text-warning ms-auto small border border-warning border-opacity-30">
-                                        <i class="bi bi-shield-check me-1"></i>Authorized
-                                    </span>
-                                </div>
-                                <div id="modalOverrideDetails" class="d-none mt-2 pt-2 border-top border-warning border-opacity-25">
-                                    <label class="form-label text-warning small fw-bold mb-1" style="font-size: .75rem;">WHY IS THERE EXTRA CASH?</label>
-                                    <textarea name="override_reason" id="modalOverrideReason" class="form-control bg-dark text-light border-warning border-opacity-50 small" rows="2" placeholder="e.g. Added coins manually for testing or customer coin adjustment..."></textarea>
-                                </div>
-                            </div>
                         </div>
                         <div class="modal-footer border-secondary border-opacity-25 pt-2 pb-3">
                             <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal">Cancel</button>
@@ -1387,271 +1379,7 @@ if (!function_exists('build_archive_url')) {
         </div>
 
         <!-- Cash Collection Reconciliation Logic -->
-        <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const modal = document.getElementById('recordCashModal');
-    if (!modal) return;
-
-    const machineSelect = modal.querySelector('select[name="machine_id"]');
-    const machineHidden = modal.querySelector('input[type="hidden"][name="machine_id"]');
-    const cashInput = document.getElementById('modalCashInput');
-    const notesInput = document.getElementById('modalNotesInput');
-    const notesRequired = document.getElementById('modalNotesRequired');
-    const saveBtn = document.getElementById('modalSaveBtn');
-    const banner = document.getElementById('modalValidationBanner');
-    const bannerIcon = document.getElementById('modalBannerIcon');
-    const bannerText = document.getElementById('modalBannerText');
-
-    const statExpected = document.getElementById('modalStatExpected');
-    const statEntered = document.getElementById('modalStatEntered');
-    const statDiff = document.getElementById('modalStatDiff');
-    const statDiffSub = document.getElementById('modalStatDiffSub');
-
-    const overridePanel = document.getElementById('modalOverridePanel');
-    const overrideCheckbox = document.getElementById('modalOverrideCheckbox');
-    const overrideDetails = document.getElementById('modalOverrideDetails');
-    const overrideReason = document.getElementById('modalOverrideReason');
-    const form = document.getElementById('recordCashCollectionForm');
-
-    let currentExpected = 0.00;
-    let canOverride = false;
-    let isFetchingBalance = false;
-    let activeFetchSeq = 0;
-    let hasFetchError = false;
-
-    function getSelectedMachineId() {
-        if (machineSelect) return parseInt(machineSelect.value, 10) || 0;
-        if (machineHidden) return parseInt(machineHidden.value, 10) || 0;
-        return 0;
-    }
-
-    function fetchBalance() {
-        const mid = getSelectedMachineId();
-        if (mid <= 0) return;
-        const seq = ++activeFetchSeq;
-        isFetchingBalance = true;
-        hasFetchError = false;
-        saveBtn.disabled = true;
-
-        statExpected.className = 'font-monospace fw-bold fs-6 text-info';
-        statExpected.innerHTML = '<span class="spinner-border spinner-border-sm text-info" role="status" style="width: 0.9rem; height: 0.9rem;"></span>';
-
-        fetch('<?= BASE_URL ?>/api/cash_collection_balance.php?machine_id=' + mid)
-            .then(res => {
-                if (!res.ok) {
-                    return res.json().catch(() => ({ success: false, error: 'Server returned HTTP ' + res.status })).then(d => {
-                        throw new Error(d.error || 'Server error ' + res.status);
-                    });
-                }
-                return res.json();
-            })
-            .then(data => {
-                if (seq !== activeFetchSeq) return;
-                isFetchingBalance = false;
-
-                if (data.success) {
-                    currentExpected = parseFloat(data.expected_balance) || 0;
-                    statExpected.textContent = '₱' + currentExpected.toFixed(2);
-                    statExpected.className = 'font-monospace fw-bold fs-6 text-info';
-                    canOverride = !!data.can_override;
-                    hasFetchError = false;
-                    evaluate();
-                } else {
-                    throw new Error(data.error || 'Failed to retrieve machine balance.');
-                }
-            })
-            .catch(err => {
-                if (seq !== activeFetchSeq) return;
-                isFetchingBalance = false;
-                hasFetchError = true;
-                currentExpected = 0.00;
-                statExpected.textContent = 'Error';
-                statExpected.className = 'font-monospace fw-bold fs-6 text-danger';
-
-                banner.className = 'alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2 border-0';
-                banner.style.background = 'rgba(239, 68, 68, 0.15)';
-                banner.style.color = '#f87171';
-                bannerIcon.className = 'bi bi-exclamation-triangle-fill text-danger flex-shrink-0';
-                bannerText.textContent = err.message || 'Unable to fetch cash balance. Please try again.';
-
-                saveBtn.disabled = true;
-            });
-    }
-
-    function evaluate() {
-        if (hasFetchError) {
-            saveBtn.disabled = true;
-            return;
-        }
-
-        const enteredVal = parseFloat(cashInput.value);
-        if (isNaN(enteredVal) || enteredVal <= 0) {
-            statEntered.textContent = '₱0.00';
-            statDiff.textContent = '₱0.00';
-            statDiff.className = 'font-monospace fw-bold fs-6 text-slate-400';
-            statDiffSub.textContent = 'waiting for count';
-            statDiffSub.className = 'small text-muted d-block';
-            banner.className = 'alert alert-info py-2 px-3 small mb-3 d-flex align-items-center gap-2 border-0';
-            banner.style.background = 'rgba(6, 182, 212, 0.12)';
-            banner.style.color = '#22d3ee';
-            bannerIcon.className = 'bi bi-info-circle-fill text-info flex-shrink-0';
-            bannerText.textContent = 'Enter the cash you collected to compare against the machine.';
-            overridePanel.classList.add('d-none');
-            notesRequired.classList.add('d-none');
-            saveBtn.disabled = true;
-            return;
-        }
-
-        statEntered.textContent = '₱' + enteredVal.toFixed(2);
-        const diff = enteredVal - currentExpected;
-        const absDiff = Math.abs(diff).toFixed(2);
-
-        // Case D: Zero balance
-        if (currentExpected <= 0) {
-            statDiff.textContent = (diff > 0 ? '+₱' : '₱') + diff.toFixed(2);
-            statDiff.className = 'font-monospace fw-bold fs-6 text-danger';
-            statDiffSub.textContent = 'no cash in machine';
-            statDiffSub.className = 'small text-danger d-block';
-            banner.className = 'alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2 border-0';
-            banner.style.background = 'rgba(239, 68, 68, 0.15)';
-            banner.style.color = '#f87171';
-            bannerIcon.className = 'bi bi-slash-circle-fill text-danger flex-shrink-0';
-            bannerText.textContent = 'This machine currently has ₱0.00 uncollected cash.';
-            notesRequired.classList.add('d-none');
-
-            if (canOverride) {
-                overridePanel.classList.remove('d-none');
-            } else {
-                overridePanel.classList.add('d-none');
-            }
-        }
-        // Case A: Exact match
-        else if (Math.abs(diff) < 0.001) {
-            statDiff.textContent = '₱0.00';
-            statDiff.className = 'font-monospace fw-bold fs-6 text-success';
-            statDiffSub.textContent = 'matched';
-            statDiffSub.className = 'small text-success d-block';
-            banner.className = 'alert alert-success py-2 px-3 small mb-3 d-flex align-items-center gap-2 border-0';
-            banner.style.background = 'rgba(16, 185, 129, 0.15)';
-            banner.style.color = '#34d399';
-            bannerIcon.className = 'bi bi-check-circle-fill text-success flex-shrink-0';
-            bannerText.textContent = 'Count matches expected sales exactly. Ready to record.';
-            overridePanel.classList.add('d-none');
-            notesRequired.classList.add('d-none');
-        }
-        // Case B: Shortage
-        else if (diff < -0.001) {
-            statDiff.textContent = '-₱' + absDiff;
-            statDiff.className = 'font-monospace fw-bold fs-6 text-warning';
-            statDiffSub.textContent = 'shortage (-₱' + absDiff + ')';
-            statDiffSub.className = 'small text-warning d-block';
-            banner.className = 'alert alert-warning py-2 px-3 small mb-3 d-flex align-items-center gap-2 border-0';
-            banner.style.background = 'rgba(245, 158, 11, 0.15)';
-            banner.style.color = '#fbbf24';
-            bannerIcon.className = 'bi bi-exclamation-triangle-fill text-warning flex-shrink-0';
-            bannerText.textContent = 'Shortage of ₱' + absDiff + '. Please enter a note explaining uncollected coins.';
-            overridePanel.classList.add('d-none');
-            notesRequired.classList.remove('d-none');
-        }
-        // Case C: Excess
-        else if (diff > 0.001) {
-            statDiff.textContent = '+₱' + absDiff;
-            statDiff.className = 'font-monospace fw-bold fs-6 text-danger';
-            statDiffSub.textContent = 'excess (+₱' + absDiff + ')';
-            statDiffSub.className = 'small text-danger d-block';
-            banner.className = 'alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2 border-0';
-            banner.style.background = 'rgba(239, 68, 68, 0.15)';
-            banner.style.color = '#f87171';
-            bannerIcon.className = 'bi bi-shield-x text-danger flex-shrink-0';
-            bannerText.textContent = 'Too much entered! This is ₱' + absDiff + ' more than the machine made. Requires authorized override.';
-            notesRequired.classList.add('d-none');
-
-            if (canOverride) {
-                overridePanel.classList.remove('d-none');
-            } else {
-                overridePanel.classList.add('d-none');
-            }
-        }
-
-        checkValidity(diff);
-    }
-
-    function checkValidity(diff) {
-        const val = parseFloat(cashInput.value);
-        const notes = notesInput ? notesInput.value.trim() : '';
-        const chk = overrideCheckbox ? overrideCheckbox.checked : false;
-        const reason = overrideReason ? overrideReason.value.trim() : '';
-
-        if (isNaN(val) || val <= 0) {
-            saveBtn.disabled = true;
-            return;
-        }
-
-        if (currentExpected <= 0) {
-            saveBtn.disabled = !(canOverride && chk && reason.length >= 5);
-            return;
-        }
-
-        if (Math.abs(diff) < 0.001) {
-            saveBtn.disabled = false;
-            return;
-        }
-
-        if (diff < -0.001) {
-            saveBtn.disabled = (notes.length === 0);
-            return;
-        }
-
-        if (diff > 0.001) {
-            saveBtn.disabled = !(canOverride && chk && reason.length >= 5);
-            return;
-        }
-    }
-
-    if (machineSelect) {
-        machineSelect.addEventListener('change', fetchBalance);
-    }
-    cashInput.addEventListener('input', evaluate);
-    if (notesInput) {
-        notesInput.addEventListener('input', () => {
-            const val = parseFloat(cashInput.value);
-            const diff = !isNaN(val) ? val - currentExpected : 0;
-            checkValidity(diff);
-        });
-    }
-    if (overrideCheckbox) {
-        overrideCheckbox.addEventListener('change', function () {
-            if (overrideCheckbox.checked) {
-                overrideDetails.classList.remove('d-none');
-            } else {
-                overrideDetails.classList.add('d-none');
-            }
-            const val = parseFloat(cashInput.value);
-            const diff = !isNaN(val) ? val - currentExpected : 0;
-            checkValidity(diff);
-        });
-    }
-    if (overrideReason) {
-        overrideReason.addEventListener('input', () => {
-            const val = parseFloat(cashInput.value);
-            const diff = !isNaN(val) ? val - currentExpected : 0;
-            checkValidity(diff);
-        });
-    }
-
-    modal.addEventListener('shown.bs.modal', function () {
-        fetchBalance();
-        cashInput.focus();
-    });
-
-    if (form) {
-        form.addEventListener('submit', function () {
-            saveBtn.disabled = true;
-            saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Saving...';
-        });
-    }
-});
-</script>
+        <script src="<?= ASSETS_URL ?>/js/cash-collection.js?v=<?= e((string)filemtime(ROOT_PATH . '/assets/js/cash-collection.js')) ?>"></script>
 
         <!-- Page Footer -->
         <footer class="app-footer">

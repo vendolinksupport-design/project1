@@ -1326,7 +1326,7 @@ class Transaction
      * Enforces:
      * - Case A: Exact match (zero difference, status = 'matched')
      * - Case B: Shortage (difference < 0, mandatory note/reason required, uncollected balance preserved)
-     * - Case C: Excess (difference > 0, strictly blocked by default unless authorized override with reason)
+     * - Case C: Excess (difference > 0, always blocked)
      * - Case D: No available cash (expected = 0, blocked unless authorized override)
      * - Case E: Invalid input (empty, zero, negative, malformed)
      * - Concurrency: Row locking (FOR UPDATE) inside PDO transaction
@@ -1359,8 +1359,11 @@ class Transaction
         }
 
         $enteredCents = (int)round($collectedAmount * 100);
-        if ($enteredCents <= 0) {
-            throw new InvalidArgumentException("Please enter a valid cash amount greater than zero.");
+        if ($enteredCents <= 0 || abs(($collectedAmount * 100) - $enteredCents) > 0.00001) {
+            throw new InvalidArgumentException("Please enter a valid cash amount greater than zero with no more than two decimal places.");
+        }
+        if ($enteredCents % 500 !== 0) {
+            throw new InvalidArgumentException("Collected cash must use accepted ₱5 or ₱10 coin denominations (a multiple of ₱5).");
         }
 
         $pdo = $this->db->getConnection();
@@ -1422,36 +1425,9 @@ class Transaction
             $cleanOverrideUserId = null;
             $uncollectedBalance = 0.00;
 
-            // Resolve role for authorization check if needed
-            if ($userRole === null && $overrideUserId !== null) {
-                $uStmt = $pdo->prepare("SELECT role FROM users WHERE id = :uid");
-                $uStmt->execute([':uid' => $overrideUserId]);
-                $userRole = (string)$uStmt->fetchColumn();
-            } elseif ($userRole === null && $userId > 0) {
-                $uStmt = $pdo->prepare("SELECT role FROM users WHERE id = :uid");
-                $uStmt->execute([':uid' => $userId]);
-                $userRole = (string)$uStmt->fetchColumn();
-            }
-            $userRoleNormalized = strtolower(trim((string)$userRole));
-            $isAuthorizedRole   = in_array($userRoleNormalized, ['administrator', 'admin', 'owner'], true);
-
-            // Case D: Zero expected balance
+            // Case D: A zero expected balance cannot accept a positive collection.
             if ($expectedCents === 0) {
-                if ($isOverride) {
-                    if (!$isAuthorizedRole) {
-                        throw new InvalidArgumentException("Permission denied. Only Owners and Administrators can authorize an override.");
-                    }
-                    if (empty(trim($overrideReason ?? '')) || strlen(trim($overrideReason)) < 5) {
-                        throw new InvalidArgumentException("A detailed explanation (at least 5 characters) is required when authorizing an override.");
-                    }
-                    $reconStatus         = 'override';
-                    $isOverrideFlag      = 1;
-                    $cleanOverrideReason = trim($overrideReason);
-                    $cleanOverrideUserId = $overrideUserId ?: $userId;
-                    $uncollectedBalance  = 0.00;
-                } else {
-                    throw new InvalidArgumentException("No eligible uncollected cash is available for this machine (Expected: ₱0.00). Cannot record collection without an authorized override.");
-                }
+                throw new InvalidArgumentException("No eligible uncollected cash is available for this machine (Expected: ₱0.00). Excess collections are not allowed.");
             }
             // Case A: Exact match
             elseif ($diffCents === 0) {
@@ -1462,35 +1438,18 @@ class Transaction
             // Case B: Shortage
             elseif ($diffCents < 0) {
                 $cleanNotes = trim($notes ?? '');
-                if (empty($cleanNotes)) {
+                if ($cleanNotes === '') {
                     throw new InvalidArgumentException("A note or explanation is required when the collected cash (₱" . number_format($collectedAmount, 2) . ") is less than the expected balance of ₱" . number_format($expectedAmount, 2) . ".");
                 }
                 $reconStatus        = 'shortage';
                 $isOverrideFlag     = 0;
                 $uncollectedBalance = round(abs($diffCents) / 100, 2);
             }
-            // Case C: Excess collection
-            elseif ($diffCents > 0) {
-                if (!$isOverride) {
-                    $excessAmount = round($diffCents / 100, 2);
-                    throw new InvalidArgumentException("Collected cash (₱" . number_format($collectedAmount, 2) . ") exceeds the expected machine balance of ₱" . number_format($expectedAmount, 2) . " by ₱" . number_format($excessAmount, 2) . ". Excess collections are blocked by default unless authorized with an override explanation.");
-                }
-
-                if (!$isAuthorizedRole) {
-                    throw new InvalidArgumentException("Permission denied. Only Owners and Administrators can authorize an excess collection override.");
-                }
-
-                if (empty(trim($overrideReason ?? '')) || strlen(trim($overrideReason)) < 5) {
-                    throw new InvalidArgumentException("A detailed explanation (at least 5 characters) is required when overriding an excess cash collection.");
-                }
-
-                $reconStatus         = 'override';
-                $isOverrideFlag      = 1;
-                $cleanOverrideReason = trim($overrideReason);
-                $cleanOverrideUserId = $overrideUserId ?: $userId;
-                $uncollectedBalance  = 0.00;
+            // Case C: All excess collections are blocked, including legacy override submissions.
+            else {
+                $excessAmount = round($diffCents / 100, 2);
+                throw new InvalidArgumentException("Collected cash (₱" . number_format($collectedAmount, 2) . ") exceeds the expected machine balance of ₱" . number_format($expectedAmount, 2) . " by ₱" . number_format($excessAmount, 2) . ". Excess collections are not allowed.");
             }
-
             // Insert reconciliation record
             $insertStmt = $pdo->prepare(
                 "INSERT INTO cash_collections (

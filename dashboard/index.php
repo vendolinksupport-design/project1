@@ -170,6 +170,7 @@ $soapService  = $servicesByKey['soap']  ?? ['name' => 'Soap Service',  'coin_val
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <!-- VendoLink JS -->
 <script src="<?= ASSETS_URL ?>/js/app.js"></script>
+<script src="<?= ASSETS_URL ?>/js/off-peak-advisor.js?v=<?= e((string)filemtime(ROOT_PATH . '/assets/js/off-peak-advisor.js')) ?>"></script>
 
 <!-- Today's Sales Chart Initialization -->
 <script>
