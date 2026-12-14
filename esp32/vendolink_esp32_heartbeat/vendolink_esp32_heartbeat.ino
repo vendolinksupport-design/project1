@@ -784,6 +784,8 @@ int           activeServiceSecs    = 0;
 int           activeRelayPin       = -1;
 unsigned long serviceStartTime     = 0;
 unsigned long serviceDurationMs    = 120000;
+unsigned long pauseGraceStartedAtMs = 0;
+static const unsigned long PAUSE_GRACE_INTERVAL_MS = 10000UL;
 int           lastWarningBeepSec   = -1;
 
 // Non-blocking completion screen tracking
@@ -852,6 +854,32 @@ void checkpointSessionRemainingTime(int remSec) {
     sessionPrefs.begin("vlsession", false);
     sessionPrefs.putInt("rem", remSec);
     sessionPrefs.end();
+}
+
+unsigned long getServiceElapsedMs(unsigned long nowMs) {
+    unsigned long elapsedMs = nowMs - serviceStartTime;
+
+    // The first 10 seconds after a pause are a grace period: relay is off,
+    // but paid time remains frozen. After that, time drains while still paused.
+    if (isServicePaused) {
+        unsigned long pausedForMs = nowMs - pauseGraceStartedAtMs;
+        unsigned long frozenMs = pausedForMs < PAUSE_GRACE_INTERVAL_MS
+            ? pausedForMs
+            : PAUSE_GRACE_INTERVAL_MS;
+        elapsedMs = elapsedMs >= frozenMs ? elapsedMs - frozenMs : 0;
+    }
+
+    return elapsedMs;
+}
+
+void checkpointCurrentServiceRemainingTime(unsigned long nowMs) {
+    unsigned long elapsedMs = getServiceElapsedMs(nowMs);
+    int remainingSec = elapsedMs >= serviceDurationMs
+        ? 0
+        : (int)((serviceDurationMs - elapsedMs + 999UL) / 1000UL);
+
+    checkpointSessionRemainingTime(remainingSec);
+    lastSessionCheckpointTime = nowMs;
 }
 
 void clearActiveSession() {
@@ -2154,17 +2182,34 @@ void handleServiceButtonPress(String serviceKeyName, int relayPin, float service
                 if (!pauseUsed) {
                     isServicePaused = true;
                     pauseUsed       = true;
+                    pauseGraceStartedAtMs = millis();
                     digitalWrite(activeRelayPin, RELAY_OFF_STATE);
+                    checkpointCurrentServiceRemainingTime(pauseGraceStartedAtMs);
                     playBeep(80, 1);
-                    Serial.println(F("⏸️ [Service] ONE-TIME PAUSE activated. SSR OFF."));
+                    Serial.println(F("⏸️ [Service] ONE-TIME PAUSE activated. SSR OFF; 10-second paid-time grace started."));
                 } else {
                     Serial.println(F("⚠️ [Service] Pause ignored — One-time pause already used."));
                 }
             } else {
                 if (!resumeUsed) {
+                    unsigned long resumedAtMs = millis();
+                    unsigned long pausedForMs = resumedAtMs - pauseGraceStartedAtMs;
+                    unsigned long frozenMs = pausedForMs < PAUSE_GRACE_INTERVAL_MS
+                        ? pausedForMs
+                        : PAUSE_GRACE_INTERVAL_MS;
+
+                    // Exclude only the first 10 seconds of the pause from paid time.
+                    serviceStartTime += frozenMs;
                     isServicePaused = false;
                     resumeUsed      = true;
+
+                    if (getServiceElapsedMs(resumedAtMs) >= serviceDurationMs) {
+                        stopRunningService();
+                        return;
+                    }
+
                     digitalWrite(activeRelayPin, RELAY_ON_STATE);
+                    checkpointCurrentServiceRemainingTime(resumedAtMs);
                     playBeep(80, 1);
                     Serial.println(F("▶️ [Service] ONE-TIME RESUME activated. SSR ON."));
                 } else {
@@ -2269,6 +2314,7 @@ void handleServiceButtonPress(String serviceKeyName, int relayPin, float service
     isServicePaused      = false;
     pauseUsed            = false;
     resumeUsed           = false;
+    pauseGraceStartedAtMs = 0;
     activeServiceName    = currentDisplayName;
     activeServiceKey     = serviceKeyName;
     activeRelayPin       = relayPin;
@@ -2301,6 +2347,7 @@ void stopRunningService() {
     isServicePaused      = false;
     pauseUsed            = false;
     resumeUsed           = false;
+    pauseGraceStartedAtMs = 0;
 
     // ⚡ Normal Completion: Cleanly purge active session from NVS
     clearActiveSession();
@@ -2448,6 +2495,7 @@ void resumeInterruptedSession() {
     currentSessionTxId        = recoveryClientTxId;
     serviceDurationMs         = (unsigned long)recoveryRemainingSec * 1000;
     serviceStartTime          = millis();
+    pauseGraceStartedAtMs     = 0;
     lastWarningBeepSec        = -1;
     lastSessionCheckpointTime = millis();
 
@@ -2473,6 +2521,7 @@ void resumeInterruptedSession() {
     isServicePaused      = false;
     pauseUsed            = false;
     resumeUsed           = false;
+    pauseGraceStartedAtMs = 0;
 
     // 6. Restore Coin Slot Power if credit allows
     updateCoinSlotPower();
@@ -2832,49 +2881,56 @@ void loop() {
     // 4. Active Service Countdown Timer & Display Updates
     if (activeServiceRunning) {
         unsigned long nowMs = millis();
-        if (nowMs >= serviceStartTime) {
-            unsigned long elapsed = nowMs - serviceStartTime;
-            if (elapsed >= serviceDurationMs) {
-                stopRunningService();
-            } else {
-                unsigned long remainingSec = (serviceDurationMs - elapsed) / 1000;
-                int mins = (int)(remainingSec / 60);
-                int secs = (int)(remainingSec % 60);
-                char timeBuf[21];
-                snprintf(timeBuf, sizeof(timeBuf), "TIME LEFT: %02d:%02d", mins, secs);
+        unsigned long elapsed = getServiceElapsedMs(nowMs);
+        if (elapsed >= serviceDurationMs) {
+            stopRunningService();
+        } else {
+            unsigned long remainingSec = (serviceDurationMs - elapsed + 999UL) / 1000UL;
+            int mins = (int)(remainingSec / 60);
+            int secs = (int)(remainingSec % 60);
+            char timeBuf[21];
+            snprintf(timeBuf, sizeof(timeBuf), "TIME LEFT: %02d:%02d", mins, secs);
 
-                // Checkpoint active session every 5 seconds to NVS
-                if (nowMs - lastSessionCheckpointTime >= SESSION_CHECKPOINT_INTERVAL_MS) {
-                    lastSessionCheckpointTime = nowMs;
-                    checkpointSessionRemainingTime((int)remainingSec);
-                }
+            // Checkpoint active session every 5 seconds to NVS
+            if (nowMs - lastSessionCheckpointTime >= SESSION_CHECKPOINT_INTERVAL_MS) {
+                lastSessionCheckpointTime = nowMs;
+                checkpointSessionRemainingTime((int)remainingSec);
+            }
 
-                // Final 3-Second Warning Beeps (00:03, 00:02, 00:01)
-                if (remainingSec <= 3 && remainingSec >= 1 && (int)remainingSec != lastWarningBeepSec) {
-                    lastWarningBeepSec = (int)remainingSec;
-                    playBeep(100, 1);
-                }
+            // Final 3-Second Warning Beeps (00:03, 00:02, 00:01)
+            if (remainingSec <= 3 && remainingSec >= 1 && (int)remainingSec != lastWarningBeepSec) {
+                lastWarningBeepSec = (int)remainingSec;
+                playBeep(100, 1);
+            }
 
-                static unsigned long lastDebugLog = 0;
-                if (nowMs - lastDebugLog >= 1000) {
-                    lastDebugLog = nowMs;
-                    Serial.print(F("⏳ Elapsed: ")); Serial.print(elapsed);
-                    Serial.print(F(" ms | Remaining: ")); Serial.print(remainingSec);
-                    Serial.print(F(" s | Paused: ")); Serial.println(isServicePaused ? "YES" : "NO");
-                }
+            static unsigned long lastDebugLog = 0;
+            if (nowMs - lastDebugLog >= 1000) {
+                lastDebugLog = nowMs;
+                Serial.print(F("⏳ Elapsed: ")); Serial.print(elapsed);
+                Serial.print(F(" ms | Remaining: ")); Serial.print(remainingSec);
+                Serial.print(F(" s | Paused: ")); Serial.println(isServicePaused ? "YES" : "NO");
+            }
 
-                printLCDLine(0, customLcdLine1);
-                if (isServicePaused) {
-                    String title = activeServiceName + " PAUSED";
-                    if (title.length() > 20) title = title.substring(0, 20);
-                    printLCDLine(1, title);
-                    printLCDLine(2, String(timeBuf));
-                    printLCDLine(3, "PRESS TO RESUME");
+            printLCDLine(0, customLcdLine1);
+            if (isServicePaused) {
+                String title = activeServiceName + " PAUSED";
+                if (title.length() > 20) title = title.substring(0, 20);
+                printLCDLine(1, title);
+                printLCDLine(2, String(timeBuf));
+                unsigned long pausedForMs = nowMs - pauseGraceStartedAtMs;
+                if (pausedForMs < PAUSE_GRACE_INTERVAL_MS) {
+                    unsigned long secondsUntilPaidTimeStarts =
+                        (PAUSE_GRACE_INTERVAL_MS - pausedForMs + 999UL) / 1000UL;
+                    char pauseBuf[21];
+                    snprintf(pauseBuf, sizeof(pauseBuf), "TIME STARTS IN: %2lu", secondsUntilPaidTimeStarts);
+                    printLCDLine(3, String(pauseBuf));
                 } else {
-                    printLCDLine(1, "RUNNING: " + activeServiceName);
-                    printLCDLine(2, String(timeBuf));
-                    printLCDLine(3, "SSR: ACTIVE");
+                    printLCDLine(3, "PRESS TO RESUME");
                 }
+            } else {
+                printLCDLine(1, "RUNNING: " + activeServiceName);
+                printLCDLine(2, String(timeBuf));
+                printLCDLine(3, "SSR: ACTIVE");
             }
         }
     } else if (!recoveryModeActive) {

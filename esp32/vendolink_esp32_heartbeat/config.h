@@ -85,7 +85,7 @@ const int COIN_RELAY_POWER_OFF = LOW;  // LOW  = Relay Energized (CLICK) → NC 
 // ============================================================
 // Universal Machine Identity & Deployment Configuration
 // ============================================================
-const char* FIRMWARE_VERSION          = "3.3.0";
+const char* FIRMWARE_VERSION          = "3.5.0";
 const char* DEFAULT_VENDOLINK_SERVER   = "https://vendolink.online/api";
 const char* DEFAULT_ENROLLMENT_SECRET = "vl_enroll_sec_7f9c2a1e8d3b4f6a5c0e";
 const char* DEFAULT_MACHINE_KEY        = "machine_01";
