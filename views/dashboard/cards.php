@@ -61,7 +61,8 @@ if (!empty($machineInfo) && $activeMachType === 'carwash') {
         <i class="bi bi-gear-fill me-1"></i>Check Hardware
     </a>
 </div>
-<?php 
+
+<?php
         endif;
     endforeach;
 }
@@ -387,45 +388,80 @@ $totalMaintCount = count($maintItems);
 
         <!-- Card 3: Soap Supply -->
         <div class="col-6 col-xl-3">
-            <div class="vendoai-metric-box h-100">
-                <div class="d-flex align-items-center gap-2 mb-1.5">
-                    <i class="bi bi-funnel-fill" style="color: #c084fc;"></i>
-                    <span class="vendoai-metric-label"><?= term('soap_refill_estimate', 'Soap Refill Estimate') ?></span>
+            <div class="vendoai-metric-box h-100" id="soapRefillCard" data-owner-id="<?= (int)$ownerId ?>">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-funnel-fill" style="color: #c084fc;"></i>
+                        <span class="vendoai-metric-label"><?= term('soap_refill_estimate', 'Soap Refill Estimate') ?></span>
+                    </div>
+                    <button type="button" class="soap-settings-toggle" id="soapSettingsToggle"
+                            aria-expanded="false" aria-controls="soapSettingsPanel" aria-label="Edit soap tank estimate"
+                            title="Edit tank capacity and wash rate">
+                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    </button>
                 </div>
+
+                <form id="soapSettingsPanel" class="soap-settings-panel d-none" novalidate>
+                    <label for="soapCapacityPreset" class="form-label">Tank capacity</label>
+                    <select id="soapCapacityPreset" class="form-select form-select-sm">
+                        <option value="20">20 L</option>
+                        <option value="40">40 L</option>
+                        <option value="60">60 L</option>
+                        <option value="100">100 L</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                    <div id="soapCustomCapacityWrap" class="mt-2 d-none">
+                        <label for="soapCustomCapacity" class="form-label">Custom capacity (L)</label>
+                        <input id="soapCustomCapacity" class="form-control form-control-sm" type="number" min="0.1" max="10000" step="0.1" inputmode="decimal">
+                    </div>
+                    <div class="mt-2">
+                        <label for="soapMlPerWash" class="form-label">Soap per wash (mL)</label>
+                        <input id="soapMlPerWash" class="form-control form-control-sm" type="number" min="1" max="100000" step="1" inputmode="numeric">
+                    </div>
+                    <div class="soap-settings-error small mt-2" id="soapSettingsError" role="alert" aria-live="polite"></div>
+                    <div class="d-flex justify-content-end gap-2 mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="soapSettingsCancel">Cancel</button>
+                        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                    </div>
+                </form>
+
                 <?php if (!empty($aiInsights['soap_tank_low'])): ?>
-                    <div class="vendoai-metric-value text-warning">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>2L Reserve
+                    <div class="vendoai-metric-value text-warning" id="soapTankValue" data-view="low">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i><span data-soap-capacity-value>2L</span> Reserve
                     </div>
                     <div class="vendoai-metric-subtext text-warning">
                         <i class="bi bi-exclamation-circle-fill me-1"></i>Refill Soon &bull; ~<?= (int)($aiInsights['soap_reserve_washes'] ?? 20) ?> washes left
                     </div>
-                    <div class="vendoai-metric-footer">
-                        <span class="badge bg-warning-subtle text-warning border border-warning border-opacity-25" style="font-size: 0.7rem;">10% Low Reserve</span>
-                    </div>
                 <?php elseif (empty($aiInsights['has_sales'])): ?>
-                    <div class="vendoai-metric-value" style="color: #c084fc;">
-                        20L Full
+                    <div class="vendoai-metric-value" style="color: #c084fc;" id="soapTankValue" data-view="standby">
+                        <span data-soap-capacity-value>20L</span> Full
                     </div>
-                    <div class="vendoai-metric-subtext">
-                        ● ~<?= number_format((int)($aiInsights['soap_total_washes'] ?? 200)) ?> washes ready &bull; Standby
-                    </div>
-                    <div class="vendoai-metric-footer">
-                        <span class="badge bg-info-subtle text-info border border-info border-opacity-25" style="font-size: 0.7rem;">10% Reserve Armed</span>
+                    <div class="vendoai-metric-subtext" id="soapTankSubtext">
+                        <span data-soap-total-washes>~<?= number_format((int)($aiInsights['soap_total_washes'] ?? 200)) ?></span> washes ready &bull; Standby
                     </div>
                 <?php else: ?>
-                    <div class="vendoai-metric-value" style="color: #c084fc;">
+                    <div class="vendoai-metric-value" style="color: #c084fc;" id="soapTankValue" data-view="forecast">
                         ~<?= (int)($aiInsights['days_until_soap_refill'] ?? 0) ?> Day(s)
                     </div>
                     <div class="vendoai-metric-subtext">
-                        ● <?= number_format((int)($aiInsights['soap_cycles_left'] ?? 0)) ?> washes left
-                    </div>
-                    <div class="vendoai-metric-footer">
-                        <span class="badge bg-info-subtle text-info border border-info border-opacity-25" style="font-size: 0.7rem;">20L Capacity</span>
+                        <span class="text-muted" aria-hidden="true">&bull;</span> <?= number_format((int)($aiInsights['soap_cycles_left'] ?? 0)) ?> washes left
                     </div>
                 <?php endif; ?>
+
+                <?php if (!empty($aiInsights['soap_tank_low']) || !empty($aiInsights['has_sales'])): ?>
+                    <div class="soap-full-tank-estimate small" id="soapFullTankEstimate">
+                        Full tank: ~<span data-soap-total-washes><?= number_format((int)($aiInsights['soap_total_washes'] ?? 200)) ?></span> washes
+                    </div>
+                <?php endif; ?>
+                <div class="vendoai-metric-footer">
+                    <?php if (!empty($aiInsights['soap_tank_low'])): ?>
+                        <span class="badge bg-warning-subtle text-warning border border-warning border-opacity-25" id="soapReserveBadge" style="font-size: 0.7rem;">10% Reserve Triggered</span>
+                    <?php else: ?>
+                        <span class="badge bg-info-subtle text-info border border-info border-opacity-25" id="soapReserveBadge" style="font-size: 0.7rem;">10% Reserve Armed</span>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
-
         <!-- Card 4: Peak Usage Window -->
         <div class="col-6 col-xl-3">
             <div class="vendoai-metric-box h-100">
@@ -950,3 +986,115 @@ $totalMaintCount = count($maintItems);
     </div>
     <?php endif; ?>
 </div>
+
+<script>
+(function() {
+    const card = document.getElementById('soapRefillCard');
+    if (!card) return;
+
+    const panel = document.getElementById('soapSettingsPanel');
+    const toggle = document.getElementById('soapSettingsToggle');
+    const cancel = document.getElementById('soapSettingsCancel');
+    const preset = document.getElementById('soapCapacityPreset');
+    const customWrap = document.getElementById('soapCustomCapacityWrap');
+    const customCapacity = document.getElementById('soapCustomCapacity');
+    const mlInput = document.getElementById('soapMlPerWash');
+    const error = document.getElementById('soapSettingsError');
+    const capacityLabels = card.querySelectorAll('[data-soap-capacity-value]');
+    const washLabels = card.querySelectorAll('[data-soap-total-washes]');
+    const value = document.getElementById('soapTankValue');
+    const badge = document.getElementById('soapReserveBadge');
+    const presets = [20, 40, 60, 100];
+    const storageKey = 'vendolink.soapEstimate.owner.' + (card.dataset.ownerId || 'default');
+    let settings = { capacityLiters: 20, mlPerWash: 100 };
+
+    function cleanNumber(number) {
+        return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(number);
+    }
+
+    function closePanel() {
+        panel.classList.add('d-none');
+        toggle.setAttribute('aria-expanded', 'false');
+        error.textContent = '';
+    }
+
+    function loadSettings() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+            if (saved && Number.isFinite(Number(saved.capacityLiters)) && Number(saved.capacityLiters) > 0 &&
+                Number.isFinite(Number(saved.mlPerWash)) && Number(saved.mlPerWash) > 0) {
+                settings = { capacityLiters: Number(saved.capacityLiters), mlPerWash: Number(saved.mlPerWash) };
+            }
+        } catch (e) {
+            // Keep the defaults if browser storage is unavailable or invalid.
+        }
+    }
+
+    function fillForm() {
+        const isPreset = presets.includes(settings.capacityLiters);
+        preset.value = isPreset ? String(settings.capacityLiters) : 'custom';
+        customWrap.classList.toggle('d-none', isPreset);
+        customCapacity.value = settings.capacityLiters;
+        mlInput.value = settings.mlPerWash;
+    }
+
+    function render() {
+        const reserveLiters = settings.capacityLiters * 0.1;
+        const totalWashes = Math.floor((settings.capacityLiters * 1000) / settings.mlPerWash);
+        const capacityText = cleanNumber(settings.capacityLiters) + 'L';
+        capacityLabels.forEach(function(label) {
+            label.textContent = value && value.dataset.view === 'low'
+                ? cleanNumber(reserveLiters) + 'L'
+                : capacityText;
+        });
+        washLabels.forEach(function(label) { label.textContent = cleanNumber(totalWashes); });
+        if (badge) {
+            const reserveText = cleanNumber(reserveLiters) + 'L';
+            badge.textContent = (value && value.dataset.view === 'low' ? '10% Reserve Triggered' : '10% Reserve Armed') + ' - ' + reserveText;
+        }
+    }
+
+    preset.addEventListener('change', function() {
+        const isCustom = preset.value === 'custom';
+        customWrap.classList.toggle('d-none', !isCustom);
+        if (isCustom) customCapacity.focus();
+    });
+
+    toggle.addEventListener('click', function() {
+        const opening = panel.classList.contains('d-none');
+        if (opening) fillForm();
+        panel.classList.toggle('d-none', !opening);
+        toggle.setAttribute('aria-expanded', String(opening));
+        error.textContent = '';
+        if (opening) preset.focus();
+    });
+
+    cancel.addEventListener('click', closePanel);
+
+    panel.addEventListener('submit', function(event) {
+        event.preventDefault();
+        const capacity = preset.value === 'custom' ? Number(customCapacity.value) : Number(preset.value);
+        const mlPerWash = Number(mlInput.value);
+        if (!Number.isFinite(capacity) || capacity < 0.1 || capacity > 10000) {
+            error.textContent = 'Enter a tank capacity from 0.1 to 10,000 liters.';
+            return;
+        }
+        if (!Number.isInteger(mlPerWash) || mlPerWash < 1 || mlPerWash > 100000) {
+            error.textContent = 'Enter soap per wash from 1 to 100,000 mL.';
+            return;
+        }
+
+        settings = { capacityLiters: capacity, mlPerWash: mlPerWash };
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(settings));
+        } catch (e) {
+            // The values still apply for this page session if storage is blocked.
+        }
+        render();
+        closePanel();
+    });
+
+    loadSettings();
+    render();
+})();
+</script>
