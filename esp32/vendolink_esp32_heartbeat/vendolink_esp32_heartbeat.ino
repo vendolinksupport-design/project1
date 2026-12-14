@@ -676,6 +676,7 @@ int   waterServiceSec       = 120; // Default: 2:00
 int   soapServiceSec        = 60;  // Default: 1:00
 bool  isWaterServiceEnabled = true;
 bool  isSoapServiceEnabled  = true;
+bool  machineMaintenanceLocked = false;
 
 // 📺 20x4 LCD Screen Customizer Lines (Synced from Website)
 String customLcdLine1 = "== VendoLink v" + String(FIRMWARE_VERSION).substring(0, 3) + " ==";
@@ -1460,6 +1461,14 @@ void networkWorkerTask(void *pvParameters) {
 
                     String responseBody = http.getString();
 
+                    bool newMaintenanceLock = responseBody.indexOf("\"maintenance_locked\":true") != -1;
+                    if (newMaintenanceLock != machineMaintenanceLocked) {
+                        machineMaintenanceLocked = newMaintenanceLock;
+                        Serial.println(machineMaintenanceLocked
+                            ? F("[Maintenance] Machine locked: maintenance reminder is due.")
+                            : F("[Maintenance] Machine lock cleared."));
+                    }
+
                     // 1. Extract Machine Profile Type ("carwash", "air_blower", "tire_air")
                     bool configChanged = false;
 
@@ -1565,6 +1574,7 @@ void networkWorkerTask(void *pvParameters) {
                     // 💾 Persist to NVS if any machine rate, time, profile, or LCD customized lines changed
                     if (configChanged) {
                         saveServiceConfigToNVS();
+                        updateCoinSlotPower();
                     }
 
                     // ⚡ Check for Wireless OTA Firmware Update
@@ -1663,6 +1673,19 @@ void networkWorkerTask(void *pvParameters) {
                         bool confirmed = (httpCode == 200 || httpCode == 201 || httpCode == 409);
                         if (httpCode == 200 && responseBody.indexOf("\"success\":false") != -1) {
                             confirmed = false;
+                        }
+
+                        if (httpCode == 200 && responseBody.indexOf("\"maintenance_locked\":true") != -1) {
+                            machineMaintenanceLocked = true;
+                            isWaterServiceEnabled = false;
+                            isSoapServiceEnabled = false;
+                            customLcdLine2 = "UNDER MAINTENANCE";
+                            customLcdLine3 = "UNAVAILABLE - DUE";
+                            saveServiceConfigToNVS();
+                            updateCoinSlotPower();
+                            printLCDLine(1, "UNDER MAINTENANCE");
+                            printLCDLine(2, "UNAVAILABLE - DUE");
+                            lcdNeedsRefresh = true;
                         }
 
                         if (confirmed) {
@@ -2217,6 +2240,16 @@ void handleServiceButtonPress(String serviceKeyName, int relayPin, float service
                 }
             }
         }
+        return;
+    }
+
+    if (machineMaintenanceLocked) {
+        Serial.println(F("[Maintenance] Customer service blocked until reminder is completed."));
+        playBeep(120, 3);
+        printLCDLine(1, "UNDER MAINTENANCE");
+        printLCDLine(2, "PLEASE TRY LATER");
+        delay(2000);
+        updateLCDDisplay();
         return;
     }
 

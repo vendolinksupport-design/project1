@@ -22,6 +22,7 @@ require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../models/Machine.php';
 require_once __DIR__ . '/../models/Report.php';
 require_once __DIR__ . '/../models/Transaction.php';
+require_once __DIR__ . '/../models/Maintenance.php';
 
 // Auth Guard
 require_auth();
@@ -41,6 +42,8 @@ try {
         ]);
         exit;
     }
+
+    $maintenanceLocked = (new Maintenance())->isMachineLocked((int)$machine['id']);
 
     $mStatus     = $machine['calculated_status'] ?? 'offline';
     $isConnected = ($mStatus === 'online');
@@ -86,6 +89,7 @@ try {
     echo json_encode([
         'success'         => true,
         'machine_id'      => (int)$machine['id'],
+        'maintenance_locked' => $maintenanceLocked,
         'machine_code'    => $machine['machine_code'] ?? 'MACHINE-01',
         'status'          => $mStatus,
         'is_connected'    => $isConnected,

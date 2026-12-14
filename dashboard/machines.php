@@ -38,6 +38,7 @@ $machine = null;
 if ($selectedMachineId > 0) {
     $machine = $machineModel->getByIdWithServices($selectedMachineId, $ownerId);
 }
+$maintenanceLocked = $machine ? (new Maintenance())->isMachineLocked((int)$machine['id']) : false;
 if (!$machine && !empty($allMachines)) {
     $machine = $machineModel->getByIdWithServices((int)$allMachines[0]['id'], $ownerId);
 }
@@ -306,6 +307,9 @@ function runtime_clock_label(int $seconds): string {
                                             <span class="badge bg-<?= $typeBadge['color'] ?>-subtle text-<?= $typeBadge['color'] ?> border border-<?= $typeBadge['color'] ?> border-opacity-25 rounded-pill px-2.5 py-0.5" style="font-size: 0.72rem;">
                                                 <i class="bi <?= $typeBadge['icon'] ?> me-1"></i><?= e($typeBadge['label']) ?>
                                             </span>
+                                            <?php if ($maintenanceLocked): ?>
+                                            <span class="badge bg-warning-subtle text-warning border border-warning border-opacity-25 rounded-pill px-2.5 py-0.5" style="font-size: 0.72rem;"><i class="bi bi-tools me-1"></i>Unavailable — Under Maintenance</span>
+                                            <?php endif; ?>
                                         </div>
                                         <span class="mh-code"><?= e($machine['machine_code']) ?> &bull; KEY: <?= e($machine['machine_key']) ?></span>
                                     </div>

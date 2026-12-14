@@ -62,6 +62,7 @@ class MaintenanceController
             $date = date('Y-m-d');
         }
         $serviceId = filter_var($_POST['service_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+        $machineId = filter_var($_POST['machine_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
         $calendarValue = filter_var($_POST['calendar_interval_value'] ?? null, FILTER_VALIDATE_INT) ?: null;
         $calendarUnit = $_POST['calendar_interval_unit'] ?? null;
         $runtimeMinutes = filter_var($_POST['runtime_interval_minutes'] ?? null, FILTER_VALIDATE_INT) ?: null;
@@ -84,7 +85,8 @@ class MaintenanceController
         }
 
         $maintenance->add([
-            'name' => $name, 'type' => $type, 'service_id' => $serviceId, 'enabled' => isset($_POST['is_enabled']) ? (int)!empty($_POST['is_enabled']) : 1,
+            'machine_id' => $machineId, 'name' => $name, 'type' => $type, 'service_id' => $serviceId, 'enabled' => isset($_POST['is_enabled']) ? (int)!empty($_POST['is_enabled']) : 1,
+            'disable_machine_when_due' => isset($_POST['disable_machine_when_due']) ? 1 : 0,
             'last_completed' => $lastDate->format('Y-m-d 00:00:00'), 'calendar_value' => in_array($type, ['calendar', 'both'], true) ? $calendarValue : null,
             'calendar_unit' => in_array($type, ['calendar', 'both'], true) ? $calendarUnit : null,
             'runtime_interval' => in_array($type, ['runtime', 'both'], true) ? $runtimeMinutes * 60 : null,
@@ -100,6 +102,7 @@ class MaintenanceController
             $date = date('Y-m-d');
         }
         $serviceId = filter_var($_POST['service_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+        $disableMachineWhenDue = isset($_POST['disable_machine_when_due']) ? 1 : 0;
         $calendarValue = filter_var($_POST['calendar_interval_value'] ?? null, FILTER_VALIDATE_INT) ?: null;
         $calendarUnit = $_POST['calendar_interval_unit'] ?? null;
         $runtimeMinutes = filter_var($_POST['runtime_interval_minutes'] ?? null, FILTER_VALIDATE_INT) ?: null;
@@ -115,6 +118,7 @@ class MaintenanceController
 
         $maintenance->edit($itemId, [
             'name' => $name, 'type' => $type, 'service_id' => $serviceId, 'enabled' => isset($_POST['is_enabled']) ? 1 : 0,
+            'disable_machine_when_due' => $disableMachineWhenDue,
             'last_completed' => $lastDate->format('Y-m-d 00:00:00'), 'calendar_value' => in_array($type, ['calendar', 'both'], true) ? $calendarValue : null,
             'calendar_unit' => in_array($type, ['calendar', 'both'], true) ? $calendarUnit : null,
             'runtime_interval' => in_array($type, ['runtime', 'both'], true) ? $runtimeMinutes * 60 : null,

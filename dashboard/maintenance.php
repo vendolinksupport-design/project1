@@ -42,6 +42,11 @@ $activeCount = $maintenance->countActive($ownerId);
 $isLimitReached = ($activeCount >= Maintenance::MAX_ACTIVE_REMINDERS);
 
 $services    = $maintenance->services($ownerId);
+$machines    = $maintenance->machines($ownerId);
+$machinesById = [];
+foreach ($machines as $machineOption) $machinesById[(int)$machineOption['id']] = $machineOption;
+$selectedReminderMachineId = (int) (current_selected_machine_id($ownerId) ?? ($machines[0]['id'] ?? 0));
+$maintenanceLocked = $selectedReminderMachineId > 0 ? $maintenance->isMachineLocked($selectedReminderMachineId) : false;
 $machineRuntimeSeconds = $maintenance->getMachineRuntime($ownerId);
 $machineRuntimeMinutes = (int) floor($machineRuntimeSeconds / 60);
 
@@ -112,6 +117,11 @@ if (!function_exists('runtime_label')) {
                     <p class="page-subtitle text-light">
                         Manage service schedules and keep your machine running smoothly.
                     </p>
+                    <?php if ($maintenanceLocked): ?>
+                    <div class="alert alert-warning mt-3 mb-0" role="status">
+                        <i class="bi bi-tools me-2"></i><strong><?= e($machinesById[$selectedReminderMachineId]['name'] ?? 'Selected machine') ?></strong> is unavailable to customers because a maintenance reminder is due.
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -125,7 +135,7 @@ if (!function_exists('runtime_label')) {
                                 <p class="text-muted small mb-0">Manage your scheduled maintenance tasks.</p>
                             </div>
                             <div>
-                                <button type="button" class="btn-maintenance-primary d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#addReminderModal"<?= $isLimitReached ? ' title="Maximum 50 active reminders reached"' : '' ?>>
+                                <button type="button" class="btn-maintenance-primary d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#addReminderModal"<?= ($isLimitReached || empty($machines)) ? ' disabled' : '' ?><?= $isLimitReached ? ' title="Maximum 50 active reminders reached"' : (empty($machines) ? ' title="Add or claim a machine first"' : '') ?>>
                                     <i class="bi bi-plus-circle me-1.5"></i>Add Reminder
                                 </button>
                             </div>
@@ -155,7 +165,7 @@ if (!function_exists('runtime_label')) {
                                 <p class="maintenance-empty-desc">You haven't scheduled any service reminders yet.</p>
                                 <p class="maintenance-empty-subtext">Create one to keep your machine in good condition.</p>
                                 <div class="mt-3">
-                                    <button type="button" class="btn-maintenance-primary d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#addReminderModal" id="btnCreateFirstReminder">
+                                    <button type="button" class="btn-maintenance-primary d-inline-flex align-items-center" data-bs-toggle="modal" data-bs-target="#addReminderModal" id="btnCreateFirstReminder"<?= empty($machines) ? ' disabled' : '' ?>>
                                         <i class="bi bi-plus-circle me-1.5"></i>Create First Reminder
                                     </button>
                                 </div>
@@ -183,7 +193,7 @@ if (!function_exists('runtime_label')) {
                                         <span><?= e($item['name']) ?></span>
                                     </h3>
                                     <p class="text-muted small mb-0">
-                                        <?= e($item['service_name'] ?: 'Entire Machine') ?> &bull; <?= e(ucfirst($item['reminder_type'])) ?> reminder
+                                        <?= e($item['machine_name'] ?? $item['machine_code'] ?? 'Machine') ?> &bull; <?= e($item['service_name'] ?: 'Entire Machine') ?> &bull; <?= e(ucfirst($item['reminder_type'])) ?> reminder
                                     </p>
                                 </div>
                                 <span class="maintenance-status status-<?= e($item['status']) ?>">
@@ -365,10 +375,17 @@ if (!function_exists('runtime_label')) {
 
                             <!-- Applies To -->
                             <div class="mb-3">
+                                <label class="form-label text-light small fw-semibold mb-1" for="edit_machine_<?= (int)$item['id'] ?>">Machine</label>
+                                <input class="form-control dark-input mt-0" id="edit_machine_<?= (int)$item['id'] ?>" value="<?= e($item['machine_name'] ?? $item['machine_code'] ?? 'Machine') ?>" readonly>
+                                <small class="text-muted">This reminder stays bound to this machine.</small>
+                            </div>
+
+                            <!-- Applies To -->
+                            <div class="mb-3">
                                 <label class="form-label text-light small fw-semibold mb-1" for="edit_service_<?= (int)$item['id'] ?>">Applies To</label>
                                 <select class="form-select dark-input mt-0" id="edit_service_<?= (int)$item['id'] ?>" name="service_id">
                                     <option value="">Entire Machine</option>
-                                    <?php foreach ($services as $service): ?>
+                                    <?php foreach ($services as $service): if ((int)$service['machine_id'] !== (int)$item['machine_id']) continue; ?>
                                         <option value="<?= (int) $service['id'] ?>" <?= $item['service_id'] == $service['id'] ? 'selected' : '' ?>>
                                             <?= e($service['name']) ?>
                                         </option>
@@ -429,6 +446,10 @@ if (!function_exists('runtime_label')) {
                                 <input class="form-check-input" type="checkbox" role="switch" name="is_enabled" id="edit-enabled-<?= (int) $item['id'] ?>" <?= $item['is_enabled'] ? 'checked' : '' ?>>
                                 <label class="form-check-label text-light small" for="edit-enabled-<?= (int) $item['id'] ?>">Reminder enabled</label>
                             </div>
+                            <div class="form-check form-switch mt-2">
+                                <input class="form-check-input" type="checkbox" role="switch" name="disable_machine_when_due" id="edit-auto-disable-<?= (int)$item['id'] ?>" <?= !empty($item['disable_machine_when_due']) ? 'checked' : '' ?>>
+                                <label class="form-check-label text-light small" for="edit-auto-disable-<?= (int)$item['id'] ?>">Disable this machine for customers when due</label>
+                            </div>
                         </div>
 
                         <div class="modal-footer border-secondary border-opacity-25 px-4 py-3 d-flex flex-column gap-3">
@@ -485,11 +506,22 @@ if (!function_exists('runtime_label')) {
 
                             <!-- Applies To -->
                             <div class="mb-3">
+                                <label class="form-label text-light small fw-semibold mb-1" for="modal_rem_machine">Machine <span class="text-danger">*</span></label>
+                                <select class="form-select dark-input mt-0" id="modal_rem_machine" name="machine_id" required <?= empty($machines) ? 'disabled' : '' ?>>
+                                    <option value="">Select a machine</option>
+                                    <?php foreach ($machines as $machineOption): ?>
+                                        <option value="<?= (int)$machineOption['id'] ?>" <?= (int)$machineOption['id'] === $selectedReminderMachineId ? 'selected' : '' ?>><?= e($machineOption['name'] ?: $machineOption['machine_code']) ?> (<?= e($machineOption['machine_code']) ?>)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <?php if (empty($machines)): ?><small class="text-warning">Add or claim a machine before creating a reminder.</small><?php endif; ?>
+                            </div>
+
+                            <div class="mb-3">
                                 <label class="form-label text-light small fw-semibold mb-1" for="modal_rem_service">Applies To</label>
                                 <select class="form-select dark-input mt-0" id="modal_rem_service" name="service_id">
                                     <option value="">Entire Machine</option>
                                     <?php foreach ($services as $service): ?>
-                                        <option value="<?= (int) $service['id'] ?>">
+                                        <option value="<?= (int) $service['id'] ?>" data-machine-id="<?= (int)$service['machine_id'] ?>">
                                             <?= e($service['name']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -544,6 +576,12 @@ if (!function_exists('runtime_label')) {
                                 <input class="form-control dark-input mt-0" id="modal_rem_run_val" type="number" min="1" step="1" name="runtime_interval_minutes" placeholder="e.g. 500" disabled>
                                 <div class="invalid-feedback d-none" id="modalRunFeedback">Please enter a valid runtime interval in minutes (at least 1).</div>
                             </div>
+
+                            <div class="form-check form-switch mt-3">
+                                <input class="form-check-input" type="checkbox" role="switch" name="disable_machine_when_due" id="modal_rem_auto_disable" checked>
+                                <label class="form-check-label text-light small" for="modal_rem_auto_disable">Disable this machine for customers when due</label>
+                                <small class="text-muted d-block mt-1">Only the selected machine is locked. Other machines remain available.</small>
+                            </div>
                         </div>
 
                         <div class="modal-footer border-secondary border-opacity-25 px-4 py-3">
@@ -583,6 +621,22 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalCalUnitSelect  = document.getElementById('modal_rem_cal_unit');
     const modalRunGroup       = document.getElementById('modalRuntimeGroup');
     const modalRunValInput    = document.getElementById('modal_rem_run_val');
+    const modalMachineSelect  = document.getElementById('modal_rem_machine');
+    const modalServiceSelect  = document.getElementById('modal_rem_service');
+
+    function filterServicesForSelectedMachine() {
+        if (!modalMachineSelect || !modalServiceSelect) return;
+        const machineId = modalMachineSelect.value;
+        Array.from(modalServiceSelect.options).forEach(function (option) {
+            if (!option.value) return;
+            const matches = option.dataset.machineId === machineId;
+            option.hidden = !matches;
+            option.disabled = !matches;
+            if (!matches && option.selected) modalServiceSelect.value = '';
+        });
+    }
+    modalMachineSelect?.addEventListener('change', filterServicesForSelectedMachine);
+    filterServicesForSelectedMachine();
 
     function updateModalTypeVisibility() {
         if (!modalForm) return;
@@ -647,6 +701,13 @@ document.addEventListener('DOMContentLoaded', function () {
             let isValid = true;
             const checkedRadio = modalForm.querySelector('input[name="reminder_type"]:checked');
             const type = checkedRadio ? checkedRadio.value : 'calendar';
+
+            if (!modalMachineSelect || !modalMachineSelect.value) {
+                modalMachineSelect?.classList.add('is-invalid');
+                isValid = false;
+            } else {
+                modalMachineSelect.classList.remove('is-invalid');
+            }
 
             // 1. Validate Name
             const name = modalNameInput ? modalNameInput.value.trim() : '';

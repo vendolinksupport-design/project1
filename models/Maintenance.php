@@ -28,7 +28,7 @@ class Maintenance
     {
         if ($ownerId !== null && $ownerId > 0) {
             return $this->db->query(
-                'SELECT DISTINCT s.id, s.name, COALESCE(s.runtime_seconds, 0) AS runtime_seconds, s.service_key 
+                'SELECT DISTINCT s.id, s.machine_id, s.name, COALESCE(s.runtime_seconds, 0) AS runtime_seconds, s.service_key
                  FROM services s 
                  INNER JOIN machines m ON s.machine_id = m.id
                  LEFT JOIN product_keys pk ON (pk.hardware_serial = m.machine_code OR pk.hardware_serial = m.machine_key)
@@ -39,8 +39,90 @@ class Maintenance
         }
 
         return $this->db->query(
-            'SELECT id, name, COALESCE(runtime_seconds, 0) AS runtime_seconds, service_key FROM services ORDER BY FIELD(service_key, "water", "soap"), id'
+            'SELECT id, machine_id, name, COALESCE(runtime_seconds, 0) AS runtime_seconds, service_key FROM services ORDER BY FIELD(service_key, "water", "soap"), id'
         )->fetchAll();
+    }
+
+    /** Machines available to the current owner for machine-bound reminders. */
+    public function machines(?int $ownerId = null): array
+    {
+        if ($ownerId !== null && $ownerId > 0) {
+            return $this->db->query(
+                'SELECT DISTINCT m.id, m.name, m.machine_code, m.maintenance_locked
+                 FROM machines m
+                 LEFT JOIN product_keys pk ON (pk.machine_id = m.id OR pk.hardware_serial = m.machine_code OR pk.hardware_serial = m.machine_key)
+                 WHERE m.owner_id = :owner_id OR pk.owner_id = :owner_id2
+                 ORDER BY m.id ASC',
+                [':owner_id' => $ownerId, ':owner_id2' => $ownerId]
+            )->fetchAll();
+        }
+        return $this->db->query('SELECT id, name, machine_code, maintenance_locked FROM machines ORDER BY id ASC')->fetchAll();
+    }
+
+    /** Confirm a selected machine belongs to the owner (or their claimed key). */
+    public function machineBelongsToOwner(int $machineId, ?int $ownerId): bool
+    {
+        if ($machineId <= 0) return false;
+        if ($ownerId === null || $ownerId <= 0) {
+            return (bool) $this->db->query('SELECT id FROM machines WHERE id = :id', [':id' => $machineId])->fetch();
+        }
+        return (bool) $this->db->query(
+            'SELECT m.id FROM machines m
+             LEFT JOIN product_keys pk ON (pk.machine_id = m.id OR pk.hardware_serial = m.machine_code OR pk.hardware_serial = m.machine_key)
+             WHERE m.id = :id AND (m.owner_id = :owner_id OR pk.owner_id = :owner_id2) LIMIT 1',
+            [':id' => $machineId, ':owner_id' => $ownerId, ':owner_id2' => $ownerId]
+        )->fetch();
+    }
+
+    /** Refresh a machine's lock from all enabled, auto-disable reminders. */
+    public function refreshMachineLock(int $machineId): bool
+    {
+        $rows = $this->db->query(
+            'SELECT mi.*, m.runtime_seconds AS machine_runtime_seconds,
+                    COALESCE(s.runtime_seconds, 0) AS service_runtime_seconds
+             FROM maintenance_items mi
+             INNER JOIN machines m ON m.id = mi.machine_id
+             LEFT JOIN services s ON s.id = mi.service_id
+             WHERE mi.machine_id = :machine_id AND mi.is_deleted = 0 AND mi.is_enabled = 1
+                   AND mi.disable_machine_when_due = 1',
+            [':machine_id' => $machineId]
+        )->fetchAll();
+
+        $locked = false;
+        $now = new DateTimeImmutable();
+        foreach ($rows as $item) {
+            if (in_array($item['reminder_type'], ['calendar', 'both'], true)
+                && !empty($item['calendar_interval_value']) && !empty($item['calendar_interval_unit'])) {
+                $dueAt = (new DateTimeImmutable($item['last_completed_at']))
+                    ->modify('+' . (int)$item['calendar_interval_value'] . ' ' . $item['calendar_interval_unit']);
+                if ($dueAt <= $now) {
+                    $locked = true;
+                    break;
+                }
+            }
+
+            if (in_array($item['reminder_type'], ['runtime', 'both'], true)
+                && (int)$item['runtime_interval_seconds'] > 0) {
+                $currentRuntime = $item['service_id']
+                    ? (int)$item['service_runtime_seconds']
+                    : (int)$item['machine_runtime_seconds'];
+                if (max(0, $currentRuntime - (int)$item['runtime_baseline_seconds']) >= (int)$item['runtime_interval_seconds']) {
+                    $locked = true;
+                    break;
+                }
+            }
+        }
+
+        $this->db->query('UPDATE machines SET maintenance_locked = :locked WHERE id = :id', [
+            ':locked' => $locked ? 1 : 0,
+            ':id' => $machineId,
+        ]);
+        return $locked;
+    }
+
+    public function isMachineLocked(int $machineId): bool
+    {
+        return $this->refreshMachineLock($machineId);
     }
 
     public function getMachineRuntime(?int $ownerId = null): int
@@ -70,7 +152,7 @@ class Maintenance
         }
 
         $items = $this->db->query(
-            "SELECT mi.*, s.name AS service_name, m.runtime_seconds AS machine_runtime_seconds,
+            "SELECT mi.*, s.name AS service_name, m.name AS machine_name, m.machine_code, m.runtime_seconds AS machine_runtime_seconds,
                     COALESCE(s.runtime_seconds, 0) AS service_runtime_seconds
              FROM maintenance_items mi
              INNER JOIN machines m ON m.id = mi.machine_id
@@ -153,23 +235,22 @@ class Maintenance
 
     public function add(array $data, ?int $ownerId = null): void
     {
-        $machine = null;
-        if ($ownerId !== null && $ownerId > 0) {
-            $machine = $this->db->query(
-                'SELECT id, runtime_seconds FROM machines 
-                 WHERE owner_id = :owner_id OR id IN (SELECT m2.id FROM machines m2 JOIN product_keys pk ON (pk.hardware_serial = m2.machine_code OR pk.hardware_serial = m2.machine_key) WHERE pk.owner_id = :owner_id2)
-                 ORDER BY id ASC LIMIT 1',
-                [':owner_id' => $ownerId, ':owner_id2' => $ownerId]
-            )->fetch();
-        } else {
-            $machine = $this->db->query('SELECT id, runtime_seconds FROM machines ORDER BY id ASC LIMIT 1')->fetch();
+        $machineId = (int)($data['machine_id'] ?? 0);
+        if (!$this->machineBelongsToOwner($machineId, $ownerId)) {
+            throw new InvalidArgumentException('Choose a machine that belongs to this account.');
         }
+        $machine = $this->db->query('SELECT id, runtime_seconds FROM machines WHERE id = :id', [':id' => $machineId])->fetch();
 
         if (!$machine) {
             throw new RuntimeException('No active vending machine found for this account.');
         }
 
-        $machineId = (int) $machine['id'];
+        if (!empty($data['service_id'])) {
+            $validService = $this->db->query('SELECT id FROM services WHERE id = :service_id AND machine_id = :machine_id', [
+                ':service_id' => (int)$data['service_id'], ':machine_id' => $machineId,
+            ])->fetch();
+            if (!$validService) throw new InvalidArgumentException('Choose a service belonging to the selected machine.');
+        }
         $pdo = $this->db->getConnection();
         $pdo->beginTransaction();
         try {
@@ -197,9 +278,9 @@ class Maintenance
             $this->db->query(
                 'INSERT INTO maintenance_items
                  (machine_id, service_id, name, reminder_type, is_enabled, last_completed_at,
-                  calendar_interval_value, calendar_interval_unit, runtime_interval_seconds, runtime_baseline_seconds)
+                  calendar_interval_value, calendar_interval_unit, runtime_interval_seconds, runtime_baseline_seconds, disable_machine_when_due)
                  VALUES (:machine_id, :service_id, :name, :type, :enabled, :last_completed,
-                         :calendar_value, :calendar_unit, :runtime_interval, :runtime_baseline)',
+                         :calendar_value, :calendar_unit, :runtime_interval, :runtime_baseline, :disable_machine_when_due)',
                 [
                     ':machine_id'       => $machineId, 
                     ':service_id'       => $data['service_id'] ?: null,
@@ -211,8 +292,11 @@ class Maintenance
                     ':calendar_unit'    => $data['calendar_unit'], 
                     ':runtime_interval' => $data['runtime_interval'],
                     ':runtime_baseline' => $baseline,
+                    ':disable_machine_when_due' => !empty($data['disable_machine_when_due']) ? 1 : 0,
                 ]
             );
+
+            $this->refreshMachineLock($machineId);
 
             $pdo->commit();
         } catch (Throwable $e) {
@@ -225,25 +309,27 @@ class Maintenance
 
     public function delete(int $itemId): void
     {
+        $item = $this->db->query('SELECT machine_id FROM maintenance_items WHERE id = :id', [':id' => $itemId])->fetch();
         $this->db->query('UPDATE maintenance_items SET is_deleted = 1 WHERE id = :id', [':id' => $itemId]);
+        if ($item) $this->refreshMachineLock((int)$item['machine_id']);
     }
 
     public function edit(int $itemId, array $data, ?int $ownerId = null): void
     {
-        $machine = null;
-        if ($ownerId !== null && $ownerId > 0) {
-            $machine = $this->db->query(
-                'SELECT id, runtime_seconds FROM machines 
-                 WHERE owner_id = :owner_id OR id IN (SELECT m2.id FROM machines m2 JOIN product_keys pk ON (pk.hardware_serial = m2.machine_code OR pk.hardware_serial = m2.machine_key) WHERE pk.owner_id = :owner_id2)
-                 ORDER BY id ASC LIMIT 1',
-                [':owner_id' => $ownerId, ':owner_id2' => $ownerId]
-            )->fetch();
-        } else {
-            $machine = $this->db->query('SELECT id, runtime_seconds FROM machines ORDER BY id ASC LIMIT 1')->fetch();
-        }
+        $item = $this->db->query('SELECT machine_id FROM maintenance_items WHERE id = :id AND is_deleted = 0', [':id' => $itemId])->fetch();
+        if (!$item || !$this->machineBelongsToOwner((int)$item['machine_id'], $ownerId)) throw new InvalidArgumentException('Maintenance item not found for this account.');
+        $machineId = (int)$item['machine_id'];
+        $machine = $this->db->query('SELECT id, runtime_seconds FROM machines WHERE id = :id', [':id' => $machineId])->fetch();
 
         if (!$machine) {
             throw new RuntimeException('No active vending machine found for this account.');
+        }
+
+        if (!empty($data['service_id'])) {
+            $validService = $this->db->query('SELECT id FROM services WHERE id = :service_id AND machine_id = :machine_id', [
+                ':service_id' => (int)$data['service_id'], ':machine_id' => $machineId,
+            ])->fetch();
+            if (!$validService) throw new InvalidArgumentException('Choose a service belonging to this reminder\'s machine.');
         }
 
         $baseline = (int) $machine['runtime_seconds'];
@@ -254,7 +340,8 @@ class Maintenance
         $this->db->query(
             'UPDATE maintenance_items
              SET service_id = :service_id, name = :name, reminder_type = :type, is_enabled = :enabled, last_completed_at = :last_completed,
-                 calendar_interval_value = :calendar_value, calendar_interval_unit = :calendar_unit, runtime_interval_seconds = :runtime_interval, runtime_baseline_seconds = :runtime_baseline
+                 calendar_interval_value = :calendar_value, calendar_interval_unit = :calendar_unit, runtime_interval_seconds = :runtime_interval, runtime_baseline_seconds = :runtime_baseline,
+                 disable_machine_when_due = :disable_machine_when_due
              WHERE id = :id',
             [
                 ':id'               => $itemId,
@@ -267,13 +354,17 @@ class Maintenance
                 ':calendar_unit'    => $data['calendar_unit'], 
                 ':runtime_interval' => $data['runtime_interval'],
                 ':runtime_baseline' => $baseline,
+                ':disable_machine_when_due' => !empty($data['disable_machine_when_due']) ? 1 : 0,
             ]
         );
+        $this->refreshMachineLock($machineId);
     }
 
     public function setEnabled(int $itemId, bool $enabled): void
     {
+        $item = $this->db->query('SELECT machine_id FROM maintenance_items WHERE id = :id', [':id' => $itemId])->fetch();
         $this->db->query('UPDATE maintenance_items SET is_enabled = :enabled WHERE id = :id', [':enabled' => $enabled ? 1 : 0, ':id' => $itemId]);
+        if ($item) $this->refreshMachineLock((int)$item['machine_id']);
     }
 
     public function complete(int $itemId, ?int $userId, string $notes): void
@@ -310,6 +401,7 @@ class Maintenance
             );
             $this->db->query('UPDATE maintenance_items SET last_completed_at = NOW(), runtime_baseline_seconds = :runtime WHERE id = :id', [':runtime' => $runtime, ':id' => $itemId]);
             $pdo->commit();
+            $this->refreshMachineLock((int)$item['machine_id']);
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $e;

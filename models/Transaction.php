@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/Notification.php';
+require_once __DIR__ . '/Maintenance.php';
 
 
 class Transaction
@@ -140,6 +141,7 @@ class Transaction
                         );
 
                         $pdo->commit();
+                        (new Maintenance())->refreshMachineLock((int)$service['machine_id']);
                         return $existingId;
                     }
 
@@ -218,6 +220,9 @@ class Transaction
             }
 
             $pdo->commit();
+            if ($status === 'completed') {
+                (new Maintenance())->refreshMachineLock((int)$service['machine_id']);
+            }
             return $transactionId;
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {

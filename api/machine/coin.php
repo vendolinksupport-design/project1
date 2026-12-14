@@ -29,6 +29,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../models/Machine.php';
 require_once __DIR__ . '/../../models/Transaction.php';
+require_once __DIR__ . '/../../models/Maintenance.php';
 
 // 1. Validate HTTP Request Method
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -120,6 +121,8 @@ try {
         !empty($reason) ? $reason : null,
         $actualSecs
     );
+    // Runtime reminders are evaluated after the transaction updates this machine's counters.
+    $maintenanceLocked = (new Maintenance())->isMachineLocked((int)$machine['id']);
 
     if ($status === 'completed') {
         log_activity('SERVICE_COMPLETED', "{$service['name']} completed");
@@ -140,6 +143,7 @@ try {
         'amount_paid'           => $coinAmount,
         'status'                => $status,
         'status_reason'         => !empty($reason) ? $reason : null,
+        'maintenance_locked'    => $maintenanceLocked,
         'actual_runtime_seconds'=> $actualSecs,
         'server_time'           => date('Y-m-d H:i:s')
     ]);

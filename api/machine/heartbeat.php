@@ -30,6 +30,7 @@ require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../models/Machine.php';
+require_once __DIR__ . '/../../models/Maintenance.php';
 
 // 1. Validate HTTP Request Method
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -153,10 +154,16 @@ if (!empty($data['recovery_mode']) && !empty($data['interrupted_session']) && is
 
 // 8. Fetch Active Services & Rates for Controller Config Sync
 $db = Database::getInstance();
+$maintenanceModel = new Maintenance();
+$maintenanceLocked = $maintenanceModel->isMachineLocked((int)$machine['id']);
 $services = $db->query(
     'SELECT id, service_key, name, is_enabled, coin_value, service_seconds FROM services WHERE machine_id = :mid ORDER BY FIELD(service_key, "water", "soap"), id',
     [':mid' => $machine['id']]
 )->fetchAll();
+if ($maintenanceLocked) {
+    foreach ($services as &$serviceRow) $serviceRow['is_enabled'] = 0;
+    unset($serviceRow);
+}
 
 // 9. Check for Pending Wireless OTA Firmware Update
 require_once ROOT_PATH . '/models/AdminDashboard.php';
@@ -196,14 +203,15 @@ echo json_encode([
     'display_name'     => $machine['name'] ?? $machine['machine_code'],
     'machine_type'     => $machine['machine_type'] ?? 'carwash',
     'status'           => $status,
+    'maintenance_locked' => $maintenanceLocked,
     'ip_address'       => $ipAddress,
     'firmware_version' => $currentFw,
     'last_seen'        => $now,
     'server_time'      => $now,
     'lcd_custom'       => [
         'line1' => $line1,
-        'line2' => !empty($machine['lcd_line2']) ? $machine['lcd_line2'] : 'WELCOME CUSTOMER!',
-        'line3' => !empty($machine['lcd_line3']) ? $machine['lcd_line3'] : 'INSERT COIN FIRST!',
+        'line2' => $maintenanceLocked ? 'UNDER MAINTENANCE' : (!empty($machine['lcd_line2']) ? $machine['lcd_line2'] : 'WELCOME CUSTOMER!'),
+        'line3' => $maintenanceLocked ? 'UNAVAILABLE - DUE' : (!empty($machine['lcd_line3']) ? $machine['lcd_line3'] : 'INSERT COIN FIRST!'),
         'line4' => !empty($machine['lcd_line4']) ? $machine['lcd_line4'] : 'WATER:P5 | SOAP:P5',
     ],
     'services'         => $services,
