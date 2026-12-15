@@ -77,8 +77,8 @@ function httpGetRaw(string $url): array
 
 echo "=== STARTING END-TO-END OTA DEMO VERIFICATION ===\n\n";
 
-$baseBinPath = ROOT_PATH . '/esp32/build/vendolink_esp32_v3.5.0.bin';
-$demoBinPath = ROOT_PATH . '/esp32/test/vendolink_esp32_presentation_v3.6.0.bin';
+$baseBinPath = ROOT_PATH . '/esp32/build/v3.5.0/via_ota/vendolink_esp32_v3.5.0.bin';
+$demoBinPath = ROOT_PATH . '/esp32/test/v3.6.0/vendolink_esp32_presentation_v3.6.0.bin';
 
 // 1. Verify Binary Artifacts
 echo "1. Validating compiled ESP32 firmware binaries...\n";
@@ -173,7 +173,7 @@ try {
     assertTrue($dl['code'] === 200, "OTA binary download returned HTTP 200 ({$dlUrl})");
     assertTrue(
         hash('sha256', $dl['body']) === hash_file('sha256', $demoBinPath),
-        "Downloaded OTA binary matches esp32/test/vendolink_esp32_presentation_v3.6.0.bin SHA-256"
+        "Downloaded OTA binary matches esp32/test/v3.6.0/vendolink_esp32_presentation_v3.6.0.bin SHA-256"
     );
 
     // 5. Simulate post-OTA reboot heartbeat reporting 3.6.0

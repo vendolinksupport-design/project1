@@ -55,8 +55,8 @@ if (!empty($origLatestIds)) {
 // 4. Verify compiled presentation & base firmware artifacts exist
 echo "4. Verifying ESP32 base (v3.5.0) & presentation demo (v3.6.0) binaries...\n";
 $binArtifacts = [
-    'v3.5.0 base' => ROOT_PATH . '/esp32/build/vendolink_esp32_v3.5.0.bin',
-    'v3.6.0 demo' => ROOT_PATH . '/esp32/test/vendolink_esp32_presentation_v3.6.0.bin',
+    'v3.5.0 base' => ROOT_PATH . '/esp32/build/v3.5.0/via_ota/vendolink_esp32_v3.5.0.bin',
+    'v3.6.0 demo' => ROOT_PATH . '/esp32/test/v3.6.0/vendolink_esp32_presentation_v3.6.0.bin',
 ];
 foreach ($binArtifacts as $label => $binPath) {
     if (!is_file($binPath)) {
