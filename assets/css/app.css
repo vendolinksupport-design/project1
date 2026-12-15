@@ -364,6 +364,16 @@ a:hover { color: var(--vl-primary-dark); }
 }
 .btn-auth-submit:active { transform: translateY(0); }
 .btn-auth-submit:disabled { opacity: .6; cursor: not-allowed; }
+.btn-auth-submit.btn-consent-locked,
+.btn-auth-submit:disabled:not(.is-submitting) {
+    background: #334155;
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    box-shadow: none;
+    opacity: 0.78;
+    cursor: not-allowed;
+    transform: none;
+}
 
 .auth-footer-text {
     text-align: center;

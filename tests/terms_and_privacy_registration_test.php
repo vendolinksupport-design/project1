@@ -56,6 +56,11 @@ try {
     assertOk(strpos($html, '6. Data Privacy &amp; Support Contact') !== false, "All 6 Data Privacy Policy clauses rendered");
     assertOk(strpos($html, 'id="btnAcceptLegalAgreement"') !== false, "Modal 'I Agree & Accept' button present");
     assertOk(strpos($html, 'form-check auth-check') !== false, "Checkbox reuses dark theme .auth-check styling");
+    assertOk(
+        preg_match('/<button[^>]*id="regBtn"[^>]*btn-consent-locked[^>]*disabled/is', $html) === 1
+        || preg_match('/<button[^>]*btn-consent-locked[^>]*id="regBtn"[^>]*disabled/is', $html) === 1,
+        "#regBtn renders disabled with btn-consent-locked on initial load"
+    );
 
     if (!preg_match('/name="csrf_token"\s+value="([^"]+)"/', $html, $m)) {
         throw new RuntimeException("Could not extract csrf_token from register.php");
@@ -134,6 +139,10 @@ try {
     assertOk(
         preg_match('/id="accept_terms"[^>]*checked/i', $resHtml2) === 1,
         "#accept_terms remains checked after validation redirect"
+    );
+    assertOk(
+        preg_match('/<button[^>]*id="regBtn"[^>]*btn-consent-locked/is', $resHtml2) === 0,
+        "#regBtn removes btn-consent-locked when consent was checked before redirect"
     );
 
     // 5. Verify AuthController audit trail tag

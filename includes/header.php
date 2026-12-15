@@ -45,7 +45,7 @@ $pageTitle = $pageTitle ?? APP_NAME;
           rel="stylesheet">
 
     <!-- VendoLink Custom CSS -->
-    <link rel="stylesheet" href="<?= ASSETS_URL ?>/css/app.css">
+    <link rel="stylesheet" href="<?= ASSETS_URL ?>/css/app.css?v=<?= e((string) filemtime(ROOT_PATH . '/assets/css/app.css')) ?>">
 
     <!-- Favicon placeholder -->
     <link rel="icon" type="image/svg+xml"

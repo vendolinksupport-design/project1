@@ -581,7 +581,10 @@ function initFormLoadingState() {
             const btnText = btn?.querySelector('.btn-text');
             const btnLoad = btn?.querySelector('.btn-loading');
 
-            if (btn)     btn.disabled = true;
+            if (btn) {
+                btn.classList.add('is-submitting');
+                btn.disabled = true;
+            }
             if (btnText) btnText.classList.add('d-none');
             if (btnLoad) btnLoad.classList.remove('d-none');
         });

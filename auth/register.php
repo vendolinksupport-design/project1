@@ -212,7 +212,11 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                 <!-- Submit Button -->
-                <button type="submit" class="btn-auth-submit" id="regBtn">
+                <button type="submit"
+                        class="btn-auth-submit <?= $acceptTerms ? '' : 'btn-consent-locked' ?>"
+                        id="regBtn"
+                        <?= $acceptTerms ? '' : 'disabled' ?>
+                        title="<?= $acceptTerms ? '' : 'Accept Terms & Conditions and Privacy Policy to continue' ?>">
                     <span class="btn-text">
                         <i class="bi bi-person-plus me-2"></i>Create Owner Account
                     </span>
@@ -1148,10 +1152,23 @@ window.extractActivationKey = extractActivationKey;
 <script>
 (function() {
     var regForm         = document.getElementById('registerForm');
+    var regBtn          = document.getElementById('regBtn');
     var acceptCheckbox  = document.getElementById('accept_terms');
     var consentErrorBox = document.getElementById('termsConsentError');
     var legalModalEl    = document.getElementById('legalAgreementModal');
     var btnAcceptLegal  = document.getElementById('btnAcceptLegalAgreement');
+
+    function syncConsentButtonState() {
+        if (!acceptCheckbox || !regBtn) return;
+        var agreed = !!acceptCheckbox.checked;
+        regBtn.disabled = !agreed;
+        regBtn.classList.toggle('btn-consent-locked', !agreed);
+        if (agreed) {
+            regBtn.removeAttribute('title');
+        } else {
+            regBtn.setAttribute('title', 'Accept Terms & Conditions and Privacy Policy to continue');
+        }
+    }
 
     function showLegalTab(tabKey) {
         if (!legalModalEl || !window.bootstrap) return;
@@ -1177,6 +1194,7 @@ window.extractActivationKey = extractActivationKey;
             if (consentErrorBox) {
                 consentErrorBox.classList.add('d-none');
             }
+            syncConsentButtonState();
             if (legalModalEl && window.bootstrap) {
                 var instance = bootstrap.Modal.getInstance(legalModalEl);
                 if (instance) instance.hide();
@@ -1184,13 +1202,18 @@ window.extractActivationKey = extractActivationKey;
         });
     }
 
-    if (acceptCheckbox && consentErrorBox) {
+    if (acceptCheckbox) {
         acceptCheckbox.addEventListener('change', function() {
-            if (this.checked) {
+            if (this.checked && consentErrorBox) {
                 consentErrorBox.classList.add('d-none');
             }
+            syncConsentButtonState();
         });
+        acceptCheckbox.addEventListener('input', syncConsentButtonState);
     }
+
+    syncConsentButtonState();
+    window.addEventListener('pageshow', syncConsentButtonState);
 
     if (regForm) {
         regForm.addEventListener('submit', function(e) {
@@ -1199,6 +1222,7 @@ window.extractActivationKey = extractActivationKey;
                 if (consentErrorBox) {
                     consentErrorBox.classList.remove('d-none');
                 }
+                syncConsentButtonState();
                 acceptCheckbox.focus();
             }
         });
