@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $msg .= "<li><strong>Admin Account Preserved:</strong> " . e($report['preserved']['admin_email']) . " (ID #" . (int)$report['preserved']['admin_id'] . ")</li>";
             $msg .= "<li><strong>Settings Preserved:</strong> " . (int)$report['preserved']['settings_count'] . " system configuration entries</li>";
             $msg .= "<li><strong>Machine ID Counter:</strong> Reset to <strong>#1</strong> (clean demonstration state)</li>";
-            $msg .= "<li><strong>OTA Releases Preserved:</strong> <strong class='text-info'>v3.3.0</strong> (Default Latest Build) &amp; <strong class='text-info'>v3.4.0</strong> (Available Update Build)</li>";
+            $msg .= "<li><strong>OTA Releases Preserved:</strong> <strong class='text-info'>v3.5.0</strong> (Default Latest Build) &amp; <strong class='text-info'>v3.6.0</strong> (Available Presentation Update Build)</li>";
             $msg .= "</ul>";
 
             flash('success', $msg, true);
@@ -283,7 +283,7 @@ $currentDir  = 'system';
                                 <i class="bi bi-check-circle-fill text-success me-2 mt-1"></i>
                                 <div>
                                     <strong class="text-light">OTA Firmware Releases:</strong><br>
-                                    Firmware packages are preserved with <strong class="text-info">v3.3.0</strong> set as default Latest Build, and <strong class="text-info">v3.4.0</strong> available for presentation update deployments.
+                                    Firmware packages are preserved with <strong class="text-info">v3.5.0</strong> set as default Latest Build, and <strong class="text-info">v3.6.0</strong> available for presentation update deployments.
                                 </div>
                             </li>
                             <li class="mb-2.5 d-flex align-items-start">

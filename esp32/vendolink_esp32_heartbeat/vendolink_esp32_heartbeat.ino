@@ -1590,8 +1590,13 @@ void networkWorkerTask(void *pvParameters) {
                         if (otaChunk.indexOf("\"available\":true") != -1) {
                             String targetVer   = extractJsonString(otaChunk, "target_version", "");
                             String downloadUrl = extractJsonString(otaChunk, "download_url", "");
+                            String cleanTargetVer = targetVer;
+                            cleanTargetVer.trim();
+                            if (cleanTargetVer.startsWith("v") || cleanTargetVer.startsWith("V")) {
+                                cleanTargetVer = cleanTargetVer.substring(1);
+                            }
 
-                            if (targetVer.length() > 0 && downloadUrl.length() > 0 && targetVer != String(FIRMWARE_VERSION)) {
+                            if (cleanTargetVer.length() > 0 && downloadUrl.length() > 0 && !cleanTargetVer.equalsIgnoreCase(String(FIRMWARE_VERSION))) {
                                 Serial.print(F("⚡ [OTA] Pending Update: v"));
                                 Serial.print(targetVer);
                                 Serial.print(F(" | URL: "));
@@ -2749,7 +2754,7 @@ void setup() {
     // Display boot screen on LCD (Owner custom Line 1 displayed immediately)
     printLCDLine(0, customLcdLine1);
     printLCDLine(1, "BOOTING SYSTEM...");
-    printLCDLine(2, "INIT HARDWARE...");
+    printLCDLine(2, "FIRMWARE v" + String(FIRMWARE_VERSION));
     printLCDLine(3, "PLEASE WAIT...");
 
     unsigned long lcdDuration = millis() - stepStartMs;

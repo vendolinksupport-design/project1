@@ -194,25 +194,14 @@ class SystemReset
             $delUsers->execute([':admin_id' => $adminUserId]);
             $deletedCounts['users']                 = $delUsers->rowCount();
 
-            // Set v3.3.0 as the default Latest Build, while preserving v3.4.0 as available update build
-            $this->pdo->exec("UPDATE `ota_releases` SET `is_latest` = 0");
-            $upd330 = $this->pdo->exec("UPDATE `ota_releases` SET `is_latest` = 1 WHERE `version` LIKE '%3.3.0%'");
-            if ($upd330 === 0) {
-                // Seed v3.3.0 if missing
-                $this->pdo->exec("INSERT INTO `ota_releases` (`version`, `filename`, `filesize`, `changelog`, `is_latest`, `created_at`) 
-                                  VALUES ('v3.3.0', 'vendolink_esp32_v3.3.0.bin', 1221147, 'Baseline Production Build', 1, NOW())");
-            }
-            // Ensure v3.4.0 is preserved as update build
-            $has340 = $this->pdo->query("SELECT id FROM `ota_releases` WHERE `version` LIKE '%3.4.0%' LIMIT 1")->fetchColumn();
-            if (!$has340) {
-                $this->pdo->exec("INSERT INTO `ota_releases` (`version`, `filename`, `filesize`, `changelog`, `is_latest`, `created_at`) 
-                                  VALUES ('v3.4.0', 'vendolink_esp32_v3.4.0.bin', 1221296, 'Hardware Diagnostic Screen & Outage Persistence Update', 0, NOW())");
-            } else {
-                $this->pdo->exec("UPDATE `ota_releases` SET `is_latest` = 0 WHERE `version` LIKE '%3.4.0%'");
-            }
+            // Restore baseline OTA releases: v3.5.0 (Latest) & v3.6.0 (Presentation Demo Update)
+            $this->restoreDefaultOtaReleases(false);
 
             // Commit transaction
             $this->pdo->commit();
+
+            // Sync compiled OTA .bin artifacts to uploads/firmware/ after commit
+            $this->syncDefaultOtaBinaries();
 
             // Reset AUTO_INCREMENT counters to 1 for clean demonstration deployments
             $tablesToReset = [
@@ -272,5 +261,103 @@ class SystemReset
             'after_counts'   => $afterSummary,
             'timestamp'      => date('Y-m-d H:i:s'),
         ];
+    }
+
+    /**
+     * Get the baseline OTA release definitions for clean pre-sale / demo resets.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getDefaultOtaDefinitions(): array
+    {
+        return [
+            [
+                'version'   => 'v3.5.0',
+                'match'     => '%3.5.0%',
+                'filename'  => 'vendolink_esp32_v3.5.0.bin',
+                'source'    => ROOT_PATH . '/esp32/build/vendolink_esp32_v3.5.0.bin',
+                'fallback_size' => 1221296,
+                'changelog' => 'Baseline Production Build (Maintenance Lock & Live Sync Telemetry)',
+                'is_latest' => 1,
+            ],
+            [
+                'version'   => 'v3.6.0',
+                'match'     => '%3.6.0%',
+                'filename'  => 'vendolink_esp32_presentation_v3.6.0.bin',
+                'source'    => ROOT_PATH . '/esp32/test/vendolink_esp32_presentation_v3.6.0.bin',
+                'fallback_size' => 1221296,
+                'changelog' => 'Presentation OTA Demo Build (Upgrade Target)',
+                'is_latest' => 0,
+            ],
+        ];
+    }
+
+    /**
+     * Restore baseline OTA release rows (v3.5.0 Latest + v3.6.0 Presentation Demo).
+     */
+    public function restoreDefaultOtaReleases(bool $syncBinaries = true): void
+    {
+        if ($syncBinaries) {
+            $this->syncDefaultOtaBinaries();
+        }
+
+        $this->pdo->exec("UPDATE `ota_releases` SET `is_latest` = 0");
+
+        $findStmt = $this->pdo->prepare("SELECT id FROM `ota_releases` WHERE `version` LIKE :match ORDER BY id DESC LIMIT 1");
+        $updStmt  = $this->pdo->prepare(
+            "UPDATE `ota_releases`
+             SET `version` = :version, `filename` = :filename, `filesize` = :filesize, `changelog` = :changelog, `is_latest` = :is_latest
+             WHERE `id` = :id"
+        );
+        $insStmt  = $this->pdo->prepare(
+            "INSERT INTO `ota_releases` (`version`, `filename`, `filesize`, `changelog`, `is_latest`, `created_at`)
+             VALUES (:version, :filename, :filesize, :changelog, :is_latest, NOW())"
+        );
+
+        foreach ($this->getDefaultOtaDefinitions() as $def) {
+            $uploadFile = ROOT_PATH . '/uploads/firmware/' . $def['filename'];
+            $sizePath   = is_file($def['source']) ? $def['source'] : (is_file($uploadFile) ? $uploadFile : '');
+            $filesize   = ($sizePath !== '' && @filesize($sizePath)) ? (int)@filesize($sizePath) : (int)$def['fallback_size'];
+
+            $findStmt->execute([':match' => $def['match']]);
+            $existingId = $findStmt->fetchColumn();
+
+            $params = [
+                ':version'   => $def['version'],
+                ':filename'  => $def['filename'],
+                ':filesize'  => $filesize,
+                ':changelog' => $def['changelog'],
+                ':is_latest' => (int)$def['is_latest'],
+            ];
+
+            if ($existingId) {
+                $params[':id'] = (int)$existingId;
+                $updStmt->execute($params);
+            } else {
+                $insStmt->execute($params);
+            }
+        }
+    }
+
+    /**
+     * Ensure compiled baseline .bin artifacts are available under uploads/firmware/.
+     */
+    public function syncDefaultOtaBinaries(): void
+    {
+        $uploadDir = ROOT_PATH . '/uploads/firmware';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+
+        foreach ($this->getDefaultOtaDefinitions() as $def) {
+            if (!is_file($def['source'])) {
+                continue;
+            }
+            $dest = $uploadDir . '/' . $def['filename'];
+            $needsCopy = !is_file($dest) || (@filesize($dest) !== @filesize($def['source']));
+            if ($needsCopy) {
+                @copy($def['source'], $dest);
+            }
+        }
     }
 }

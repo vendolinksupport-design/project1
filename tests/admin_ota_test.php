@@ -24,6 +24,7 @@ echo "✅ Retrieved " . count($releases) . " firmware release build(s).\n\n";
 // 2. Test createOtaRelease
 echo "2. Testing createOtaRelease()...\n";
 $db = Database::getInstance();
+$origLatestIds = $db->query("SELECT id FROM ota_releases WHERE is_latest = 1")->fetchAll(PDO::FETCH_COLUMN);
 $db->query("DELETE FROM ota_releases WHERE version = 'v2.3.0-test'");
 $testVer = 'v2.3.0-test';
 $createSuccess = $dashboardModel->createOtaRelease($testVer, 'vendolink_esp32_v2.3.0_test.bin', 1070000, 'Test release');
@@ -45,5 +46,31 @@ if ($newTestRel) {
     // Clean up fallback
     $db->query("DELETE FROM ota_releases WHERE version = 'v2.3.0-test'");
 }
+if (!empty($origLatestIds)) {
+    $db->query("UPDATE ota_releases SET is_latest = 0");
+    $inIds = implode(',', array_map('intval', $origLatestIds));
+    $db->query("UPDATE ota_releases SET is_latest = 1 WHERE id IN ({$inIds})");
+}
 
-echo "🎉 ALL ADMIN OTA FIRMWARE CENTER TESTS PASSED 100% SUCCESSFULLY!\n";
+// 4. Verify compiled presentation & base firmware artifacts exist
+echo "4. Verifying ESP32 base (v3.5.0) & presentation demo (v3.6.0) binaries...\n";
+$binArtifacts = [
+    'v3.5.0 base' => ROOT_PATH . '/esp32/build/vendolink_esp32_v3.5.0.bin',
+    'v3.6.0 demo' => ROOT_PATH . '/esp32/test/vendolink_esp32_presentation_v3.6.0.bin',
+];
+foreach ($binArtifacts as $label => $binPath) {
+    if (!is_file($binPath)) {
+        throw new RuntimeException("Missing {$label} firmware binary at: {$binPath}");
+    }
+    $size = filesize($binPath);
+    if ($size < 500000 || $size > 4194304) {
+        throw new RuntimeException("Invalid binary size for {$label}: {$size} bytes");
+    }
+    $magic = ord(file_get_contents($binPath, false, null, 0, 1));
+    if ($magic !== 0xE9) {
+        throw new RuntimeException(sprintf("Invalid ESP32 image magic byte for %s: 0x%02X", $label, $magic));
+    }
+    echo "[PASS] Verified {$label} binary (" . number_format($size) . " bytes, magic 0xE9).\n";
+}
+
+echo "\nALL ADMIN OTA FIRMWARE CENTER TESTS PASSED 100% SUCCESSFULLY!\n";
