@@ -573,7 +573,10 @@ function initPasswordToggle() {
 // ============================================================
 function initFormLoadingState() {
     document.querySelectorAll('form[data-loading]').forEach(function (form) {
-        form.addEventListener('submit', function () {
+        form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) {
+                return;
+            }
             const btn     = form.querySelector('button[type="submit"]');
             const btnText = btn?.querySelector('.btn-text');
             const btnLoad = btn?.querySelector('.btn-loading');

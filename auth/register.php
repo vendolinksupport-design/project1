@@ -38,8 +38,9 @@ unset($_SESSION['reg_form_data']);
 $fullName   = e($_POST['full_name'] ?? $savedForm['full_name'] ?? '');
 $username   = e($_POST['username']  ?? $savedForm['username'] ?? '');
 $email      = e($_POST['email']     ?? $savedForm['email'] ?? '');
-$productKey = e($_POST['product_key'] ?? $savedForm['product_key'] ?? $_GET['key'] ?? '');
-$pageTitle  = 'Create Owner Account';
+$productKey  = e($_POST['product_key'] ?? $savedForm['product_key'] ?? $_GET['key'] ?? '');
+$acceptTerms = !empty($_POST['accept_terms'] ?? $savedForm['accept_terms'] ?? false);
+$pageTitle   = 'Create Owner Account';
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -189,6 +190,25 @@ require_once __DIR__ . '/../includes/header.php';
                         </button>
                     </div>
                     <div class="password-match-hint" id="pwMatchHint"></div>
+                </div>
+
+                <!-- Terms & Conditions + Privacy Policy Consent -->
+                <div class="form-group-auth mb-3">
+                    <div class="p-3 rounded-3" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.22);">
+                        <div class="form-check auth-check ps-0 mb-0 d-flex align-items-start gap-2">
+                            <input class="form-check-input ms-0 mt-1 flex-shrink-0 float-none" type="checkbox" id="accept_terms" name="accept_terms" value="1" <?= $acceptTerms ? 'checked' : '' ?> required style="cursor: pointer;">
+                            <label class="form-check-label small" for="accept_terms" style="line-height: 1.5; cursor: pointer;">
+                                I have read and agree to the
+                                <button type="button" class="btn btn-link p-0 align-baseline auth-link fw-semibold text-decoration-underline" data-legal-tab="terms" style="font-size: inherit;">Terms &amp; Conditions</button>
+                                and
+                                <button type="button" class="btn btn-link p-0 align-baseline auth-link fw-semibold text-decoration-underline" data-legal-tab="privacy" style="font-size: inherit;">Privacy Policy (RA 10173)</button>.
+                                <span class="text-danger">*</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div id="termsConsentError" class="alert alert-danger py-2 px-3 mt-2 mb-0 small d-none" role="alert">
+                        <i class="bi bi-exclamation-circle-fill me-1"></i>Please read and accept the Terms &amp; Conditions and Privacy Policy to create an account.
+                    </div>
                 </div>
 
                 <!-- Submit Button -->
@@ -1120,6 +1140,69 @@ window.extractActivationKey = extractActivationKey;
     window.categorizeCameraError = categorizeCameraError;
     window.requestCameraAndStartScanner = requestCameraAndStartScanner;
 
+})();
+</script>
+
+<?php require_once __DIR__ . '/../views/partials/legal_terms_modal.php'; ?>
+
+<script>
+(function() {
+    var regForm         = document.getElementById('registerForm');
+    var acceptCheckbox  = document.getElementById('accept_terms');
+    var consentErrorBox = document.getElementById('termsConsentError');
+    var legalModalEl    = document.getElementById('legalAgreementModal');
+    var btnAcceptLegal  = document.getElementById('btnAcceptLegalAgreement');
+
+    function showLegalTab(tabKey) {
+        if (!legalModalEl || !window.bootstrap) return;
+        var tabTriggerId = (tabKey === 'privacy') ? 'legal-privacy-tab' : 'legal-terms-tab';
+        var tabTriggerEl = document.getElementById(tabTriggerId);
+        if (tabTriggerEl) {
+            bootstrap.Tab.getOrCreateInstance(tabTriggerEl).show();
+        }
+        bootstrap.Modal.getOrCreateInstance(legalModalEl).show();
+    }
+
+    document.querySelectorAll('[data-legal-tab]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            showLegalTab(this.getAttribute('data-legal-tab'));
+        });
+    });
+
+    if (btnAcceptLegal) {
+        btnAcceptLegal.addEventListener('click', function() {
+            if (acceptCheckbox) {
+                acceptCheckbox.checked = true;
+            }
+            if (consentErrorBox) {
+                consentErrorBox.classList.add('d-none');
+            }
+            if (legalModalEl && window.bootstrap) {
+                var instance = bootstrap.Modal.getInstance(legalModalEl);
+                if (instance) instance.hide();
+            }
+        });
+    }
+
+    if (acceptCheckbox && consentErrorBox) {
+        acceptCheckbox.addEventListener('change', function() {
+            if (this.checked) {
+                consentErrorBox.classList.add('d-none');
+            }
+        });
+    }
+
+    if (regForm) {
+        regForm.addEventListener('submit', function(e) {
+            if (acceptCheckbox && !acceptCheckbox.checked) {
+                e.preventDefault();
+                if (consentErrorBox) {
+                    consentErrorBox.classList.remove('d-none');
+                }
+                acceptCheckbox.focus();
+            }
+        });
+    }
 })();
 </script>
 

@@ -460,13 +460,15 @@ TEXT;
         $productKey      = trim($_POST['product_key'] ?? '');
         $password        = $_POST['password'] ?? '';
         $confirmPassword = $_POST['confirm_password'] ?? '';
+        $acceptTerms     = !empty($_POST['accept_terms']);
 
-        $setFormData = function() use ($fullName, $username, $email, $productKey) {
+        $setFormData = function() use ($fullName, $username, $email, $productKey, $acceptTerms) {
             $_SESSION['reg_form_data'] = [
-                'full_name'   => $fullName,
-                'username'    => $username,
-                'email'       => $email,
-                'product_key' => $productKey,
+                'full_name'    => $fullName,
+                'username'     => $username,
+                'email'        => $email,
+                'product_key'  => $productKey,
+                'accept_terms' => $acceptTerms,
             ];
         };
 
@@ -474,6 +476,13 @@ TEXT;
         if (empty($fullName) || empty($username) || empty($email) || empty($productKey) || empty($password) || empty($confirmPassword)) {
             $setFormData();
             flash('danger', 'Please fill in all required fields.');
+            redirect('auth/register.php');
+        }
+
+        // Validate Terms & Conditions and Privacy Policy acceptance
+        if (!$acceptTerms) {
+            $setFormData();
+            flash('danger', 'Please read and accept the Terms & Conditions and Privacy Policy to create an account.');
             redirect('auth/register.php');
         }
 
@@ -561,7 +570,7 @@ TEXT;
         // Send OTP email
         $sent = $this->sendOtpEmail($email, $fullName, $otp);
 
-        log_activity('REGISTER_INITIATED', 'Owner account registration initiated with product key ' . e($keyData['product_key']), $userId);
+        log_activity('REGISTER_INITIATED', 'Owner account registration initiated with product key ' . e($keyData['product_key']) . ' (Terms & Privacy v1.0 accepted)', $userId);
 
         if ($sent) {
             flash('info', 'We sent a 6-digit verification code to ' . e(mask_email($email)));
