@@ -213,10 +213,10 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Submit Button -->
                 <button type="submit"
-                        class="btn-auth-submit <?= $acceptTerms ? '' : 'btn-consent-locked' ?>"
+                        class="btn-auth-submit btn-consent-locked"
                         id="regBtn"
-                        <?= $acceptTerms ? '' : 'disabled' ?>
-                        title="<?= $acceptTerms ? '' : 'Accept Terms & Conditions and Privacy Policy to continue' ?>">
+                        disabled
+                        title="Complete all required fields and accept Terms & Conditions to continue">
                     <span class="btn-text">
                         <i class="bi bi-person-plus me-2"></i>Create Owner Account
                     </span>
@@ -1153,18 +1153,54 @@ window.extractActivationKey = extractActivationKey;
 (function() {
     var regForm         = document.getElementById('registerForm');
     var regBtn          = document.getElementById('regBtn');
+    var fullNameEl      = document.getElementById('full_name');
+    var usernameEl      = document.getElementById('username');
+    var emailEl         = document.getElementById('email');
+    var productKeyEl    = document.getElementById('product_key');
+    var pwEl            = document.getElementById('password');
+    var confirmPwEl     = document.getElementById('confirm_password');
     var acceptCheckbox  = document.getElementById('accept_terms');
     var consentErrorBox = document.getElementById('termsConsentError');
     var legalModalEl    = document.getElementById('legalAgreementModal');
     var btnAcceptLegal  = document.getElementById('btnAcceptLegalAgreement');
 
-    function syncConsentButtonState() {
-        if (!acceptCheckbox || !regBtn) return;
-        var agreed = !!acceptCheckbox.checked;
-        regBtn.disabled = !agreed;
-        regBtn.classList.toggle('btn-consent-locked', !agreed);
-        if (agreed) {
+    var watchedFields = [fullNameEl, usernameEl, emailEl, productKeyEl, pwEl, confirmPwEl];
+
+    function areFormFieldsValid() {
+        var fullName   = fullNameEl ? fullNameEl.value.trim() : '';
+        var username   = usernameEl ? usernameEl.value.trim() : '';
+        var email      = emailEl ? emailEl.value.trim() : '';
+        var productKey = productKeyEl ? productKeyEl.value.trim() : '';
+        var pw         = pwEl ? pwEl.value : '';
+        var confirmPw  = confirmPwEl ? confirmPwEl.value : '';
+
+        if (fullName.length === 0) return false;
+        if (!/^[a-zA-Z0-9_]{3,}$/.test(username)) return false;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+        if (emailEl && typeof emailEl.checkValidity === 'function' && !emailEl.checkValidity()) return false;
+        if (productKey.length === 0) return false;
+        if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return false;
+        if (confirmPw.length === 0 || confirmPw !== pw) return false;
+        return true;
+    }
+
+    function isRegistrationReady() {
+        return areFormFieldsValid() && !!(acceptCheckbox && acceptCheckbox.checked);
+    }
+
+    function syncCreateAccountButtonState() {
+        if (!regBtn) return;
+        var fieldsValid = areFormFieldsValid();
+        var agreed      = !!(acceptCheckbox && acceptCheckbox.checked);
+        var ready       = fieldsValid && agreed;
+
+        regBtn.disabled = !ready;
+        regBtn.classList.toggle('btn-consent-locked', !ready);
+
+        if (ready) {
             regBtn.removeAttribute('title');
+        } else if (!fieldsValid) {
+            regBtn.setAttribute('title', 'Complete all required fields correctly and accept Terms & Conditions to continue');
         } else {
             regBtn.setAttribute('title', 'Accept Terms & Conditions and Privacy Policy to continue');
         }
@@ -1186,6 +1222,12 @@ window.extractActivationKey = extractActivationKey;
         });
     });
 
+    watchedFields.forEach(function(field) {
+        if (!field) return;
+        field.addEventListener('input', syncCreateAccountButtonState);
+        field.addEventListener('change', syncCreateAccountButtonState);
+    });
+
     if (btnAcceptLegal) {
         btnAcceptLegal.addEventListener('click', function() {
             if (acceptCheckbox) {
@@ -1194,7 +1236,7 @@ window.extractActivationKey = extractActivationKey;
             if (consentErrorBox) {
                 consentErrorBox.classList.add('d-none');
             }
-            syncConsentButtonState();
+            syncCreateAccountButtonState();
             if (legalModalEl && window.bootstrap) {
                 var instance = bootstrap.Modal.getInstance(legalModalEl);
                 if (instance) instance.hide();
@@ -1207,23 +1249,27 @@ window.extractActivationKey = extractActivationKey;
             if (this.checked && consentErrorBox) {
                 consentErrorBox.classList.add('d-none');
             }
-            syncConsentButtonState();
+            syncCreateAccountButtonState();
         });
-        acceptCheckbox.addEventListener('input', syncConsentButtonState);
+        acceptCheckbox.addEventListener('input', syncCreateAccountButtonState);
     }
 
-    syncConsentButtonState();
-    window.addEventListener('pageshow', syncConsentButtonState);
+    syncCreateAccountButtonState();
+    window.addEventListener('DOMContentLoaded', syncCreateAccountButtonState);
+    window.addEventListener('pageshow', syncCreateAccountButtonState);
+    setTimeout(syncCreateAccountButtonState, 250);
 
     if (regForm) {
         regForm.addEventListener('submit', function(e) {
-            if (acceptCheckbox && !acceptCheckbox.checked) {
+            if (!isRegistrationReady()) {
                 e.preventDefault();
-                if (consentErrorBox) {
-                    consentErrorBox.classList.remove('d-none');
+                if (acceptCheckbox && !acceptCheckbox.checked) {
+                    if (consentErrorBox) {
+                        consentErrorBox.classList.remove('d-none');
+                    }
+                    acceptCheckbox.focus();
                 }
-                syncConsentButtonState();
-                acceptCheckbox.focus();
+                syncCreateAccountButtonState();
             }
         });
     }
