@@ -43,7 +43,9 @@ try {
         exit;
     }
 
-    $maintenanceLocked = (new Maintenance())->isMachineLocked((int)$machine['id']);
+    $lockDetails = (new Maintenance())->getLockDetails((int)$machine['id']);
+    $maintenanceLocked = $lockDetails['locked'];
+    $maintenanceReason = $lockDetails['primary_reason'];
 
     $mStatus     = $machine['calculated_status'] ?? 'offline';
     $isConnected = ($mStatus === 'online');
@@ -64,12 +66,14 @@ try {
 
     $waterSvc     = $servicesByKey['water'] ?? ($machine['services'][0] ?? null);
     $soapSvc      = $servicesByKey['soap']  ?? ($machine['services'][1] ?? null);
-    $waterEnabled = !empty($waterSvc['is_enabled']);
-    $soapEnabled  = !empty($soapSvc['is_enabled']);
+    $waterEnabled = !$maintenanceLocked && !empty($waterSvc['is_enabled']);
+    $soapEnabled  = !$maintenanceLocked && !empty($soapSvc['is_enabled']);
     $waterTankLow = !empty($machine['water_tank_low']);
 
-    // Coin slot logic
-    if ($machType === 'carwash') {
+    // Coin slot logic (locked machine cuts 12V coin power)
+    if ($maintenanceLocked) {
+        $coinSlotPowered = false;
+    } elseif ($machType === 'carwash') {
         $coinSlotPowered = $isConnected && $waterEnabled && !$waterTankLow;
     } else {
         $coinSlotPowered = $isConnected && ($waterEnabled || $soapEnabled);
@@ -90,6 +94,7 @@ try {
         'success'         => true,
         'machine_id'      => (int)$machine['id'],
         'maintenance_locked' => $maintenanceLocked,
+        'maintenance_reason' => $maintenanceReason,
         'machine_code'    => $machine['machine_code'] ?? 'MACHINE-01',
         'status'          => $mStatus,
         'is_connected'    => $isConnected,
@@ -100,8 +105,10 @@ try {
         'coin_slot'       => [
             'powered' => $coinSlotPowered,
             'label'   => $isConnected ? ($coinSlotPowered ? '12V Powered' : 'Disabled') : 'OFF',
-            'subtext' => $isConnected 
-                ? ($coinSlotPowered ? 'HW-482 relay closed - 12V coin acceptance active' : '12V supply cut off')
+            'subtext' => $isConnected
+                ? ($maintenanceLocked
+                    ? ('Under maintenance: Needs ' . ($maintenanceReason ?: 'service'))
+                    : ($coinSlotPowered ? 'HW-482 relay closed - 12V coin acceptance active' : '12V supply cut off'))
                 : 'No controller heartbeat - 12V coin power disconnected'
         ],
         'outlet1'         => [

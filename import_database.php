@@ -31,10 +31,13 @@ header('Content-Type: text/html; charset=UTF-8');
 <?php
 try {
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=%s', DB_HOST, DB_PORT, DB_NAME, DB_CHARSET);
+    $multiStmtAttr = defined('Pdo\\Mysql::ATTR_MULTI_STATEMENTS')
+        ? \Pdo\Mysql::ATTR_MULTI_STATEMENTS
+        : PDO::MYSQL_ATTR_MULTI_STATEMENTS;
     $pdo = new PDO($dsn, DB_USER, DB_PASS, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::MYSQL_ATTR_MULTI_STATEMENTS => true,
+        $multiStmtAttr => true,
     ]);
     echo "<p class='success'>✅ Connected to database: <strong>" . htmlspecialchars(DB_NAME) . "</strong> as <strong>" . htmlspecialchars(DB_USER) . "</strong></p>";
 

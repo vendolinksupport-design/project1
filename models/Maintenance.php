@@ -17,11 +17,70 @@ class Maintenance
 {
     public const MAX_ACTIVE_REMINDERS = 50;
 
+    private static bool $schemaChecked = false;
+    private static bool $hasMaintenanceLockedCol = false;
+    private static bool $hasDisableWhenDueCol = false;
+
     private Database $db;
 
     public function __construct()
     {
         $this->db = Database::getInstance();
+        $this->ensureMaintenanceLockSchema();
+    }
+
+    /**
+     * Safely ensure schema_v8 columns exist across MySQL and MariaDB,
+     * degrading cleanly instead of throwing HTTP 500 if ALTER is restricted.
+     */
+    public function ensureMaintenanceLockSchema(): void
+    {
+        if (self::$schemaChecked) {
+            return;
+        }
+        self::$schemaChecked = true;
+
+        try {
+            $pdo = $this->db->getConnection();
+
+            $hasLocked = (bool) $pdo->query("SHOW COLUMNS FROM `machines` LIKE 'maintenance_locked'")->fetch();
+            if (!$hasLocked && !$pdo->inTransaction()) {
+                try {
+                    $pdo->exec("ALTER TABLE `machines` ADD COLUMN `maintenance_locked` TINYINT(1) NOT NULL DEFAULT 0 AFTER `registration_status`");
+                    $hasLocked = (bool) $pdo->query("SHOW COLUMNS FROM `machines` LIKE 'maintenance_locked'")->fetch();
+                } catch (Throwable $e) {
+                    error_log('[VendoLink][Maintenance] Could not auto-add machines.maintenance_locked: ' . $e->getMessage());
+                }
+            }
+            self::$hasMaintenanceLockedCol = $hasLocked;
+
+            $hasDisableCol = (bool) $pdo->query("SHOW COLUMNS FROM `maintenance_items` LIKE 'disable_machine_when_due'")->fetch();
+            if (!$hasDisableCol && !$pdo->inTransaction()) {
+                try {
+                    $pdo->exec("ALTER TABLE `maintenance_items` ADD COLUMN `disable_machine_when_due` TINYINT(1) NOT NULL DEFAULT 1 AFTER `is_deleted`");
+                    $hasDisableCol = (bool) $pdo->query("SHOW COLUMNS FROM `maintenance_items` LIKE 'disable_machine_when_due'")->fetch();
+                } catch (Throwable $e) {
+                    error_log('[VendoLink][Maintenance] Could not auto-add maintenance_items.disable_machine_when_due: ' . $e->getMessage());
+                }
+            }
+            self::$hasDisableWhenDueCol = $hasDisableCol;
+
+            $unitCol = $pdo->query("SHOW COLUMNS FROM `maintenance_items` LIKE 'calendar_interval_unit'")->fetch();
+            if ($unitCol && stripos((string)($unitCol['Type'] ?? ''), "'years'") === false && !$pdo->inTransaction()) {
+                try {
+                    $pdo->exec("ALTER TABLE `maintenance_items` MODIFY COLUMN `calendar_interval_unit` ENUM('days', 'weeks', 'months', 'years') NULL DEFAULT NULL");
+                } catch (Throwable $e) {
+                    error_log('[VendoLink][Maintenance] Could not widen calendar_interval_unit enum: ' . $e->getMessage());
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[VendoLink][Maintenance] Schema check warning: ' . $e->getMessage());
+        }
+    }
+
+    public static function hasLockSchema(): bool
+    {
+        return self::$hasMaintenanceLockedCol && self::$hasDisableWhenDueCol;
     }
 
     public function services(?int $ownerId = null): array
@@ -46,17 +105,18 @@ class Maintenance
     /** Machines available to the current owner for machine-bound reminders. */
     public function machines(?int $ownerId = null): array
     {
+        $lockedSelect = self::$hasMaintenanceLockedCol ? 'm.maintenance_locked' : '0 AS maintenance_locked';
         if ($ownerId !== null && $ownerId > 0) {
             return $this->db->query(
-                'SELECT DISTINCT m.id, m.name, m.machine_code, m.maintenance_locked
+                "SELECT DISTINCT m.id, m.name, m.machine_code, {$lockedSelect}
                  FROM machines m
                  LEFT JOIN product_keys pk ON (pk.machine_id = m.id OR pk.hardware_serial = m.machine_code OR pk.hardware_serial = m.machine_key)
                  WHERE m.owner_id = :owner_id OR pk.owner_id = :owner_id2
-                 ORDER BY m.id ASC',
+                 ORDER BY m.id ASC",
                 [':owner_id' => $ownerId, ':owner_id2' => $ownerId]
             )->fetchAll();
         }
-        return $this->db->query('SELECT id, name, machine_code, maintenance_locked FROM machines ORDER BY id ASC')->fetchAll();
+        return $this->db->query("SELECT id, name, machine_code, {$lockedSelect} FROM machines ORDER BY id ASC")->fetchAll();
     }
 
     /** Confirm a selected machine belongs to the owner (or their claimed key). */
@@ -74,50 +134,120 @@ class Maintenance
         )->fetch();
     }
 
-    /** Refresh a machine's lock from all enabled, auto-disable reminders. */
-    public function refreshMachineLock(int $machineId): bool
+    /**
+     * Evaluate due state and lock eligibility for a single reminder row.
+     * Locks immediately once the calendar due date arrives or runtime reaches interval.
+     *
+     * @return array{is_due: bool, status: string, next_due_date: ?DateTime}
+     */
+    private function evaluateItemState(array $item, ?DateTimeImmutable $now = null): array
     {
+        $now = $now ?? new DateTimeImmutable();
+        $nextDue = $this->nextDueDate($item);
+
+        if (!(int) ($item['is_enabled'] ?? 0)) {
+            return ['is_due' => false, 'status' => 'off', 'next_due_date' => $nextDue];
+        }
+
+        $rank = 0;
+        $todayStr = $now->format('Y-m-d');
+
+        if ($nextDue !== null) {
+            $dueStr = $nextDue->format('Y-m-d');
+            if ($dueStr < $todayStr) {
+                $rank = 3; // overdue
+            } elseif ($dueStr === $todayStr) {
+                $rank = max($rank, 2); // due today
+            } elseif ($nextDue <= $now->modify('+7 days')) {
+                $rank = max($rank, 1); // due soon
+            }
+        }
+
+        $runtimeInterval = (int) ($item['runtime_interval_seconds'] ?? 0);
+        if (in_array($item['reminder_type'] ?? '', ['runtime', 'both'], true) && $runtimeInterval > 0) {
+            $currentRuntime = !empty($item['service_id'])
+                ? (int) ($item['service_runtime_seconds'] ?? $item['current_runtime_seconds'] ?? 0)
+                : (int) ($item['machine_runtime_seconds'] ?? $item['current_runtime_seconds'] ?? 0);
+            $used = max(0, $currentRuntime - (int) ($item['runtime_baseline_seconds'] ?? 0));
+            $ratio = $used / $runtimeInterval;
+            if ($ratio > 1.10) {
+                $rank = max($rank, 3);
+            } elseif ($ratio >= 1.0) {
+                $rank = max($rank, 2);
+            } elseif ($ratio >= 0.8) {
+                $rank = max($rank, 1);
+            }
+        }
+
+        $statusLabel = ['ok', 'soon', 'due', 'overdue'][$rank];
+        return [
+            'is_due'        => ($rank >= 2),
+            'status'        => $statusLabel,
+            'next_due_date' => $nextDue,
+        ];
+    }
+
+    /**
+     * Evaluate and persist lock state for a machine, returning full due-task details.
+     *
+     * @return array{locked: bool, due_items: array, primary_reason: ?string}
+     */
+    public function getLockDetails(int $machineId): array
+    {
+        if ($machineId <= 0) {
+            return ['locked' => false, 'due_items' => [], 'primary_reason' => null];
+        }
+
+        $autoDisableFilter = self::$hasDisableWhenDueCol ? 'AND mi.disable_machine_when_due = 1' : '';
         $rows = $this->db->query(
-            'SELECT mi.*, m.runtime_seconds AS machine_runtime_seconds,
+            "SELECT mi.*, s.name AS service_name,
+                    m.runtime_seconds AS machine_runtime_seconds,
                     COALESCE(s.runtime_seconds, 0) AS service_runtime_seconds
              FROM maintenance_items mi
              INNER JOIN machines m ON m.id = mi.machine_id
              LEFT JOIN services s ON s.id = mi.service_id
-             WHERE mi.machine_id = :machine_id AND mi.is_deleted = 0 AND mi.is_enabled = 1
-                   AND mi.disable_machine_when_due = 1',
+             WHERE mi.machine_id = :machine_id
+               AND mi.is_deleted = 0
+               AND mi.is_enabled = 1
+               {$autoDisableFilter}
+             ORDER BY mi.last_completed_at ASC, mi.id ASC",
             [':machine_id' => $machineId]
         )->fetchAll();
 
-        $locked = false;
         $now = new DateTimeImmutable();
+        $dueItems = [];
         foreach ($rows as $item) {
-            if (in_array($item['reminder_type'], ['calendar', 'both'], true)
-                && !empty($item['calendar_interval_value']) && !empty($item['calendar_interval_unit'])) {
-                $dueAt = (new DateTimeImmutable($item['last_completed_at']))
-                    ->modify('+' . (int)$item['calendar_interval_value'] . ' ' . $item['calendar_interval_unit']);
-                if ($dueAt <= $now) {
-                    $locked = true;
-                    break;
-                }
-            }
-
-            if (in_array($item['reminder_type'], ['runtime', 'both'], true)
-                && (int)$item['runtime_interval_seconds'] > 0) {
-                $currentRuntime = $item['service_id']
-                    ? (int)$item['service_runtime_seconds']
-                    : (int)$item['machine_runtime_seconds'];
-                if (max(0, $currentRuntime - (int)$item['runtime_baseline_seconds']) >= (int)$item['runtime_interval_seconds']) {
-                    $locked = true;
-                    break;
-                }
+            $eval = $this->evaluateItemState($item, $now);
+            if ($eval['is_due']) {
+                $dueItems[] = [
+                    'id'            => (int) $item['id'],
+                    'name'          => $item['name'],
+                    'service_name'  => $item['service_name'] ?: 'Entire Machine',
+                    'status'        => $eval['status'],
+                    'next_due_date' => $eval['next_due_date'],
+                ];
             }
         }
 
-        $this->db->query('UPDATE machines SET maintenance_locked = :locked WHERE id = :id', [
-            ':locked' => $locked ? 1 : 0,
-            ':id' => $machineId,
-        ]);
-        return $locked;
+        $locked = !empty($dueItems);
+        if (self::$hasMaintenanceLockedCol) {
+            $this->db->query('UPDATE machines SET maintenance_locked = :locked WHERE id = :id', [
+                ':locked' => $locked ? 1 : 0,
+                ':id'     => $machineId,
+            ]);
+        }
+
+        return [
+            'locked'         => $locked,
+            'due_items'      => $dueItems,
+            'primary_reason' => $locked ? (string) $dueItems[0]['name'] : null,
+        ];
+    }
+
+    /** Refresh a machine's lock from all enabled, auto-disable reminders. */
+    public function refreshMachineLock(int $machineId): bool
+    {
+        return $this->getLockDetails($machineId)['locked'];
     }
 
     public function isMachineLocked(int $machineId): bool
@@ -164,8 +294,13 @@ class Maintenance
 
         foreach ($items as &$item) {
             $item['current_runtime_seconds'] = $item['service_id'] ? (int) $item['service_runtime_seconds'] : (int) $item['machine_runtime_seconds'];
-            $item['next_due_date'] = $this->nextDueDate($item);
-            $item['status'] = $this->status($item);
+            $eval = $this->evaluateItemState($item);
+            $item['next_due_date'] = $eval['next_due_date'];
+            $item['status'] = $eval['status'];
+            $item['is_due'] = $eval['is_due'];
+            if (!isset($item['disable_machine_when_due'])) {
+                $item['disable_machine_when_due'] = 1;
+            }
         }
         unset($item);
         return $items;
@@ -236,6 +371,12 @@ class Maintenance
     public function add(array $data, ?int $ownerId = null): void
     {
         $machineId = (int)($data['machine_id'] ?? 0);
+        if ($machineId <= 0 && !empty($data['service_id'])) {
+            $machineId = (int) $this->db->query(
+                'SELECT machine_id FROM services WHERE id = :id LIMIT 1',
+                [':id' => (int)$data['service_id']]
+            )->fetchColumn();
+        }
         if (!$this->machineBelongsToOwner($machineId, $ownerId)) {
             throw new InvalidArgumentException('Choose a machine that belongs to this account.');
         }
@@ -275,26 +416,39 @@ class Maintenance
                 $baseline = (int) $this->db->query('SELECT runtime_seconds FROM services WHERE id = :id', [':id' => $data['service_id']])->fetchColumn();
             }
 
-            $this->db->query(
-                'INSERT INTO maintenance_items
-                 (machine_id, service_id, name, reminder_type, is_enabled, last_completed_at,
-                  calendar_interval_value, calendar_interval_unit, runtime_interval_seconds, runtime_baseline_seconds, disable_machine_when_due)
-                 VALUES (:machine_id, :service_id, :name, :type, :enabled, :last_completed,
-                         :calendar_value, :calendar_unit, :runtime_interval, :runtime_baseline, :disable_machine_when_due)',
-                [
-                    ':machine_id'       => $machineId, 
-                    ':service_id'       => $data['service_id'] ?: null,
-                    ':name'             => $data['name'], 
-                    ':type'             => $data['type'], 
-                    ':enabled'          => $data['enabled'],
-                    ':last_completed'   => $data['last_completed'], 
-                    ':calendar_value'   => $data['calendar_value'],
-                    ':calendar_unit'    => $data['calendar_unit'], 
-                    ':runtime_interval' => $data['runtime_interval'],
-                    ':runtime_baseline' => $baseline,
-                    ':disable_machine_when_due' => !empty($data['disable_machine_when_due']) ? 1 : 0,
-                ]
-            );
+            $insertParams = [
+                ':machine_id'       => $machineId,
+                ':service_id'       => $data['service_id'] ?: null,
+                ':name'             => $data['name'],
+                ':type'             => $data['type'],
+                ':enabled'          => $data['enabled'],
+                ':last_completed'   => $data['last_completed'],
+                ':calendar_value'   => $data['calendar_value'],
+                ':calendar_unit'    => $data['calendar_unit'],
+                ':runtime_interval' => $data['runtime_interval'],
+                ':runtime_baseline' => $baseline,
+            ];
+
+            if (self::$hasDisableWhenDueCol) {
+                $insertParams[':disable_machine_when_due'] = !empty($data['disable_machine_when_due']) ? 1 : 0;
+                $this->db->query(
+                    'INSERT INTO maintenance_items
+                     (machine_id, service_id, name, reminder_type, is_enabled, last_completed_at,
+                      calendar_interval_value, calendar_interval_unit, runtime_interval_seconds, runtime_baseline_seconds, disable_machine_when_due)
+                     VALUES (:machine_id, :service_id, :name, :type, :enabled, :last_completed,
+                             :calendar_value, :calendar_unit, :runtime_interval, :runtime_baseline, :disable_machine_when_due)',
+                    $insertParams
+                );
+            } else {
+                $this->db->query(
+                    'INSERT INTO maintenance_items
+                     (machine_id, service_id, name, reminder_type, is_enabled, last_completed_at,
+                      calendar_interval_value, calendar_interval_unit, runtime_interval_seconds, runtime_baseline_seconds)
+                     VALUES (:machine_id, :service_id, :name, :type, :enabled, :last_completed,
+                             :calendar_value, :calendar_unit, :runtime_interval, :runtime_baseline)',
+                    $insertParams
+                );
+            }
 
             $this->refreshMachineLock($machineId);
 
@@ -307,11 +461,17 @@ class Maintenance
         }
     }
 
-    public function delete(int $itemId): void
+    public function delete(int $itemId, ?int $ownerId = null): void
     {
         $item = $this->db->query('SELECT machine_id FROM maintenance_items WHERE id = :id', [':id' => $itemId])->fetch();
+        if (!$item) {
+            throw new InvalidArgumentException('Maintenance item not found.');
+        }
+        if ($ownerId !== null && $ownerId > 0 && !$this->machineBelongsToOwner((int)$item['machine_id'], $ownerId)) {
+            throw new InvalidArgumentException('Maintenance item not found for this account.');
+        }
         $this->db->query('UPDATE maintenance_items SET is_deleted = 1 WHERE id = :id', [':id' => $itemId]);
-        if ($item) $this->refreshMachineLock((int)$item['machine_id']);
+        $this->refreshMachineLock((int)$item['machine_id']);
     }
 
     public function edit(int $itemId, array $data, ?int $ownerId = null): void
@@ -337,37 +497,55 @@ class Maintenance
             $baseline = (int) $this->db->query('SELECT runtime_seconds FROM services WHERE id = :id', [':id' => $data['service_id']])->fetchColumn();
         }
 
-        $this->db->query(
-            'UPDATE maintenance_items
-             SET service_id = :service_id, name = :name, reminder_type = :type, is_enabled = :enabled, last_completed_at = :last_completed,
-                 calendar_interval_value = :calendar_value, calendar_interval_unit = :calendar_unit, runtime_interval_seconds = :runtime_interval, runtime_baseline_seconds = :runtime_baseline,
-                 disable_machine_when_due = :disable_machine_when_due
-             WHERE id = :id',
-            [
-                ':id'               => $itemId,
-                ':service_id'       => $data['service_id'] ?: null,
-                ':name'             => $data['name'], 
-                ':type'             => $data['type'], 
-                ':enabled'          => $data['enabled'],
-                ':last_completed'   => $data['last_completed'], 
-                ':calendar_value'   => $data['calendar_value'],
-                ':calendar_unit'    => $data['calendar_unit'], 
-                ':runtime_interval' => $data['runtime_interval'],
-                ':runtime_baseline' => $baseline,
-                ':disable_machine_when_due' => !empty($data['disable_machine_when_due']) ? 1 : 0,
-            ]
-        );
+        $updateParams = [
+            ':id'               => $itemId,
+            ':service_id'       => $data['service_id'] ?: null,
+            ':name'             => $data['name'],
+            ':type'             => $data['type'],
+            ':enabled'          => $data['enabled'],
+            ':last_completed'   => $data['last_completed'],
+            ':calendar_value'   => $data['calendar_value'],
+            ':calendar_unit'    => $data['calendar_unit'],
+            ':runtime_interval' => $data['runtime_interval'],
+            ':runtime_baseline' => $baseline,
+        ];
+
+        if (self::$hasDisableWhenDueCol) {
+            $updateParams[':disable_machine_when_due'] = !empty($data['disable_machine_when_due']) ? 1 : 0;
+            $this->db->query(
+                'UPDATE maintenance_items
+                 SET service_id = :service_id, name = :name, reminder_type = :type, is_enabled = :enabled, last_completed_at = :last_completed,
+                     calendar_interval_value = :calendar_value, calendar_interval_unit = :calendar_unit, runtime_interval_seconds = :runtime_interval, runtime_baseline_seconds = :runtime_baseline,
+                     disable_machine_when_due = :disable_machine_when_due
+                 WHERE id = :id',
+                $updateParams
+            );
+        } else {
+            $this->db->query(
+                'UPDATE maintenance_items
+                 SET service_id = :service_id, name = :name, reminder_type = :type, is_enabled = :enabled, last_completed_at = :last_completed,
+                     calendar_interval_value = :calendar_value, calendar_interval_unit = :calendar_unit, runtime_interval_seconds = :runtime_interval, runtime_baseline_seconds = :runtime_baseline
+                 WHERE id = :id',
+                $updateParams
+            );
+        }
         $this->refreshMachineLock($machineId);
     }
 
-    public function setEnabled(int $itemId, bool $enabled): void
+    public function setEnabled(int $itemId, bool $enabled, ?int $ownerId = null): void
     {
         $item = $this->db->query('SELECT machine_id FROM maintenance_items WHERE id = :id', [':id' => $itemId])->fetch();
+        if (!$item) {
+            throw new InvalidArgumentException('Maintenance item not found.');
+        }
+        if ($ownerId !== null && $ownerId > 0 && !$this->machineBelongsToOwner((int)$item['machine_id'], $ownerId)) {
+            throw new InvalidArgumentException('Maintenance item not found for this account.');
+        }
         $this->db->query('UPDATE maintenance_items SET is_enabled = :enabled WHERE id = :id', [':enabled' => $enabled ? 1 : 0, ':id' => $itemId]);
-        if ($item) $this->refreshMachineLock((int)$item['machine_id']);
+        $this->refreshMachineLock((int)$item['machine_id']);
     }
 
-    public function complete(int $itemId, ?int $userId, string $notes): void
+    public function complete(int $itemId, ?int $userId, string $notes, ?int $ownerId = null): void
     {
         $pdo = $this->db->getConnection();
         $pdo->beginTransaction();
@@ -379,6 +557,9 @@ class Maintenance
                 [':id' => $itemId]
             )->fetch();
             if (!$item) throw new InvalidArgumentException('Maintenance item was not found.');
+            if ($ownerId !== null && $ownerId > 0 && !$this->machineBelongsToOwner((int)$item['machine_id'], $ownerId)) {
+                throw new InvalidArgumentException('Maintenance item not found for this account.');
+            }
 
             // Prevent duplicate records from rapid repeated clicks or page refreshes (within 10 seconds)
             $recentCheck = $this->db->query(
@@ -390,6 +571,7 @@ class Maintenance
             )->fetch();
             if ($recentCheck) {
                 $pdo->commit();
+                $this->refreshMachineLock((int)$item['machine_id']);
                 return;
             }
 
@@ -404,6 +586,74 @@ class Maintenance
             $this->refreshMachineLock((int)$item['machine_id']);
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Localhost testing helper: advance a reminder's schedule or runtime counter so it
+     * becomes immediately due and triggers machine maintenance lock verification.
+     */
+    public function simulateDue(int $itemId, ?int $ownerId = null): void
+    {
+        $pdo = $this->db->getConnection();
+        $pdo->beginTransaction();
+        try {
+            $item = $this->db->query(
+                'SELECT mi.*, m.runtime_seconds AS machine_runtime_seconds, COALESCE(s.runtime_seconds, 0) AS service_runtime_seconds
+                 FROM maintenance_items mi
+                 INNER JOIN machines m ON m.id = mi.machine_id
+                 LEFT JOIN services s ON s.id = mi.service_id
+                 WHERE mi.id = :id AND mi.is_deleted = 0 FOR UPDATE',
+                [':id' => $itemId]
+            )->fetch();
+            if (!$item) {
+                throw new InvalidArgumentException('Maintenance item was not found.');
+            }
+            if ($ownerId !== null && $ownerId > 0 && !$this->machineBelongsToOwner((int) $item['machine_id'], $ownerId)) {
+                throw new InvalidArgumentException('Maintenance item not found for this account.');
+            }
+            if (!(int) ($item['is_enabled'] ?? 0)) {
+                throw new InvalidArgumentException('Turn the reminder on before simulating due state.');
+            }
+
+            $type = $item['reminder_type'] ?? 'calendar';
+            if (in_array($type, ['calendar', 'both'], true) && (int) ($item['calendar_interval_value'] ?? 0) > 0 && !empty($item['calendar_interval_unit'])) {
+                $val = (int) $item['calendar_interval_value'];
+                $unit = $item['calendar_interval_unit'];
+                $targetCompleted = (new DateTimeImmutable())->modify('-' . $val . ' ' . $unit);
+                // Ensure edge-of-month date math still evaluates due today or earlier.
+                $today = new DateTimeImmutable('today');
+                if ($targetCompleted->modify('+' . $val . ' ' . $unit)->format('Y-m-d') > $today->format('Y-m-d')) {
+                    $targetCompleted = $targetCompleted->modify('-1 day');
+                }
+                $this->db->query(
+                    'UPDATE maintenance_items SET last_completed_at = :completed_at WHERE id = :id',
+                    [':completed_at' => $targetCompleted->format('Y-m-d H:i:s'), ':id' => $itemId]
+                );
+            }
+
+            if (in_array($type, ['runtime', 'both'], true) && (int) ($item['runtime_interval_seconds'] ?? 0) > 0) {
+                $targetRuntime = (int) ($item['runtime_baseline_seconds'] ?? 0) + (int) $item['runtime_interval_seconds'];
+                if (!empty($item['service_id'])) {
+                    $this->db->query(
+                        'UPDATE services SET runtime_seconds = GREATEST(runtime_seconds, :target_runtime) WHERE id = :service_id',
+                        [':target_runtime' => $targetRuntime, ':service_id' => (int) $item['service_id']]
+                    );
+                } else {
+                    $this->db->query(
+                        'UPDATE machines SET runtime_seconds = GREATEST(runtime_seconds, :target_runtime) WHERE id = :machine_id',
+                        [':target_runtime' => $targetRuntime, ':machine_id' => (int) $item['machine_id']]
+                    );
+                }
+            }
+
+            $pdo->commit();
+            $this->refreshMachineLock((int) $item['machine_id']);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
@@ -490,6 +740,50 @@ class Maintenance
         return $summaries;
     }
 
+    /**
+     * Return active maintenance alert summaries strictly for a specific machine,
+     * including both service-specific and "Entire Machine" reminders.
+     */
+    public function summariesByMachine(int $machineId): array
+    {
+        if ($machineId <= 0) {
+            return [];
+        }
+
+        $rows = $this->db->query(
+            'SELECT mi.*, s.name AS service_name, s.service_key AS service_key,
+                    m.runtime_seconds AS machine_runtime_seconds,
+                    COALESCE(s.runtime_seconds, 0) AS service_runtime_seconds
+             FROM maintenance_items mi
+             INNER JOIN machines m ON m.id = mi.machine_id
+             LEFT JOIN services s ON s.id = mi.service_id
+             WHERE mi.machine_id = :mid AND mi.is_deleted = 0 AND mi.is_enabled = 1
+             ORDER BY mi.last_completed_at ASC, mi.id ASC',
+            [':mid' => $machineId]
+        )->fetchAll();
+
+        $rank = ['off' => 0, 'ok' => 1, 'soon' => 2, 'due' => 3, 'overdue' => 4];
+        $now = new DateTimeImmutable();
+        $list = [];
+        foreach ($rows as $row) {
+            $eval = $this->evaluateItemState($row, $now);
+            $list[] = [
+                'id'                       => (int) $row['id'],
+                'service_id'               => $row['service_id'] !== null ? (int) $row['service_id'] : null,
+                'service_key'              => $row['service_key'] ?? null,
+                'name'                     => $row['name'],
+                'service_name'             => $row['service_name'] ?: 'Entire Machine',
+                'status'                   => $eval['status'],
+                'is_due'                   => $eval['is_due'],
+                'disable_machine_when_due' => self::$hasDisableWhenDueCol ? !empty($row['disable_machine_when_due']) : true,
+                'next_due_date'            => $eval['next_due_date'],
+            ];
+        }
+
+        usort($list, fn($a, $b) => ($rank[$b['status']] ?? 0) <=> ($rank[$a['status']] ?? 0));
+        return $list;
+    }
+
     private function nextDueDate(array $item): ?DateTime
     {
         if (!in_array($item['reminder_type'], ['calendar', 'both'], true) || !$item['calendar_interval_value'] || !$item['calendar_interval_unit']) return null;
@@ -498,22 +792,6 @@ class Maintenance
 
     private function status(array $item): string
     {
-        if (!(int) $item['is_enabled']) return 'off';
-        $rank = 0;
-        $nextDate = $item['next_due_date'];
-        if ($nextDate) {
-            $now = new DateTime();
-            if ($nextDate < $now) $rank = 3;
-            elseif ($nextDate->format('Y-m-d') === $now->format('Y-m-d')) $rank = max($rank, 2);
-            elseif ($nextDate <= (clone $now)->modify('+7 days')) $rank = max($rank, 1);
-        }
-        if (in_array($item['reminder_type'], ['runtime', 'both'], true) && (int) $item['runtime_interval_seconds'] > 0) {
-            $used = max(0, (int) $item['current_runtime_seconds'] - (int) $item['runtime_baseline_seconds']);
-            $ratio = $used / (int) $item['runtime_interval_seconds'];
-            if ($ratio > 1.10) $rank = max($rank, 3);
-            elseif ($ratio >= 1) $rank = max($rank, 2);
-            elseif ($ratio >= .8) $rank = max($rank, 1);
-        }
-        return ['ok', 'soon', 'due', 'overdue'][$rank];
+        return $this->evaluateItemState($item)['status'];
     }
 }

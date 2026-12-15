@@ -822,8 +822,18 @@ $totalMaintCount = count($maintItems);
             </div>
         </div>
         <div id="rackControllerBadge" class="d-flex align-items-center">
-            <?php $mStatus = $machineInfo['calculated_status'] ?? 'offline'; ?>
-            <?php if ($mStatus === 'online'): ?>
+            <?php
+            $mStatus = $machineInfo['calculated_status'] ?? 'offline';
+            $cardMaintModel = $maintenanceModel ?? new Maintenance();
+            $cardLockDetails = !empty($machineInfo['id']) ? $cardMaintModel->getLockDetails((int)$machineInfo['id']) : ['locked' => false, 'primary_reason' => null];
+            $cardMaintLocked = $cardLockDetails['locked'];
+            $cardMaintReason = $cardLockDetails['primary_reason'];
+            ?>
+            <?php if ($cardMaintLocked): ?>
+                <span class="badge font-monospace" style="background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); color: #fbbf24;">
+                    <i class="bi bi-tools me-1"></i>Under Maintenance<?= $cardMaintReason ? ' &bull; Needs ' . e($cardMaintReason) : '' ?>
+                </span>
+            <?php elseif ($mStatus === 'online'): ?>
                 <span class="badge font-monospace" style="background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.35); color: #34d399;">
                     <i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #10b981;"></i>Online &bull; <?= e($machineInfo['ip_address'] ?? '192.168.x.x') ?>
                 </span>
@@ -892,10 +902,12 @@ $totalMaintCount = count($maintItems);
     <?php
     $waterSvc        = $servicesByKey['water'] ?? null;
     $soapSvc         = $servicesByKey['soap'] ?? null;
-    $waterEnabled    = !empty($waterSvc['is_enabled']);
-    $soapEnabled     = !empty($soapSvc['is_enabled']);
+    $waterEnabled    = !$cardMaintLocked && !empty($waterSvc['is_enabled']);
+    $soapEnabled     = !$cardMaintLocked && !empty($soapSvc['is_enabled']);
     $waterTankLow    = !empty($machineInfo['water_tank_low']);
-    if ($activeMachType === 'carwash') {
+    if ($cardMaintLocked) {
+        $coinSlotOn  = false;
+    } elseif ($activeMachType === 'carwash') {
         $coinSlotOn  = ($mStatus === 'online') && $waterEnabled && !$waterTankLow;
     } else {
         $coinSlotOn  = ($mStatus === 'online') && ($waterEnabled || $soapEnabled);
@@ -903,20 +915,24 @@ $totalMaintCount = count($maintItems);
     ?>
     <div id="rackCoinCard" class="mb-3 p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: rgba(15,23,42,.6); border: 1px solid var(--vl-border); <?= $mStatus !== 'online' ? 'opacity: 0.6;' : '' ?>">
         <div class="d-flex align-items-center gap-2.5">
-            <i id="rackCoinIcon" class="bi bi-cash-coin fs-5" style="color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : '#64748b' ?>;"></i>
+            <i id="rackCoinIcon" class="bi bi-cash-coin fs-5" style="color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#64748b') ?>;"></i>
             <div>
                 <span class="text-light small fw-medium">Coin Validator Line &bull; GPIO 14</span>
                 <p id="rackCoinSubtext" class="text-muted font-monospace mb-0" style="font-size: 0.72rem;">
                     <?php if ($mStatus === 'online'): ?>
-                        <?= $coinSlotOn ? 'HW-482 relay closed &bull; 12V coin acceptance active' : '12V supply cut off' ?>
+                        <?php if ($cardMaintLocked): ?>
+                            Under maintenance: Needs <?= e($cardMaintReason ?: 'service') ?>
+                        <?php else: ?>
+                            <?= $coinSlotOn ? 'HW-482 relay closed &bull; 12V coin acceptance active' : '12V supply cut off' ?>
+                        <?php endif; ?>
                     <?php else: ?>
                         No controller heartbeat &bull; 12V coin power disconnected
                     <?php endif; ?>
                 </p>
             </div>
         </div>
-        <span id="rackCoinBadge" class="badge font-monospace" style="background: <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.15)' : 'rgba(15,23,42,.8)' ?>; border: 1px solid <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.4)' : 'rgba(148,163,184,.3)' ?>; color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : '#94a3b8' ?>;">
-            <?= ($mStatus === 'online' && $coinSlotOn) ? '12V Powered' : 'OFF' ?>
+        <span id="rackCoinBadge" class="badge font-monospace" style="background: <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.15)' : ($cardMaintLocked ? 'rgba(239,68,68,.15)' : 'rgba(15,23,42,.8)') ?>; border: 1px solid <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.4)' : ($cardMaintLocked ? 'rgba(239,68,68,.4)' : 'rgba(148,163,184,.3)') ?>; color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#94a3b8') ?>;">
+            <?= $mStatus !== 'online' ? 'OFF' : ($coinSlotOn ? '12V Powered' : 'Disabled') ?>
         </span>
     </div>
 
@@ -975,8 +991,11 @@ $totalMaintCount = count($maintItems);
                     }
                     if (runtimeText) runtimeText.textContent = 'Unavailable (Awaiting ESP32)';
                 } else {
-                    if (chipIcon) chipIcon.style.color = '#38bdf8';
-                    if (data.is_dispensing) {
+                    if (chipIcon) chipIcon.style.color = data.maintenance_locked ? '#fbbf24' : '#38bdf8';
+                    if (data.maintenance_locked) {
+                        var safeReason = data.maintenance_reason ? String(data.maintenance_reason).replace(/[<>&"]/g, '') : '';
+                        if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); color: #fbbf24;"><i class="bi bi-tools me-1"></i>Under Maintenance' + (safeReason ? ' &bull; Needs ' + safeReason : '') + '</span>';
+                    } else if (data.is_dispensing) {
                         if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(6,182,212,.15); border: 1px solid rgba(6,182,212,.4); color: #22d3ee;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #06b6d4;"></i>Dispensing Active</span>';
                     } else {
                         if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.35); color: #34d399;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #10b981;"></i>Online &bull; ' + (data.ip_address || '192.168.x.x') + '</span>';

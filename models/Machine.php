@@ -476,15 +476,19 @@ class Machine
             }
         }
 
-        // Check Maintenance Alerts
+        // Check Maintenance Alerts (overdue & due today)
         foreach ($maintenanceSummaries as $m) {
-            if (($m['status'] ?? '') === 'overdue') {
+            $mStatus = $m['status'] ?? '';
+            if ($mStatus === 'overdue' || $mStatus === 'due') {
+                $isAutoLock = !array_key_exists('disable_machine_when_due', $m) || !empty($m['disable_machine_when_due']);
                 $alerts[] = [
-                    'type'        => 'warning',
-                    'title'       => 'Maintenance Overdue',
-                    'message'     => e($m['name']) . ' maintenance is overdue.',
+                    'type'        => $isAutoLock ? 'danger' : 'warning',
+                    'title'       => $mStatus === 'overdue' ? 'Maintenance Overdue' : 'Maintenance Due Today',
+                    'message'     => e($m['name']) . ($isAutoLock
+                        ? ' is due — this machine is locked for customers until marked completed.'
+                        : ' maintenance is due.'),
                     'icon'        => 'bi-wrench-adjustable-circle-fill',
-                    'is_critical' => false
+                    'is_critical' => $isAutoLock
                 ];
             }
         }

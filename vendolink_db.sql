@@ -181,6 +181,7 @@ CREATE TABLE `machines` (
   `api_token` varchar(255) DEFAULT NULL,
   `status` enum('online','offline','unknown','pending') NOT NULL DEFAULT 'unknown',
   `registration_status` enum('legacy','registered','key_issued','claimed','disabled') NOT NULL DEFAULT 'legacy' COMMENT 'Hardware lifecycle: legacy (pre-v5 machine), registered (auto-enrolled ESP32), key_issued (Product Key generated), claimed (customer redeemed), disabled (revoked).',
+  `maintenance_locked` tinyint(1) NOT NULL DEFAULT 0,
   `runtime_seconds` bigint(20) unsigned NOT NULL DEFAULT 0,
   `last_seen` datetime DEFAULT NULL,
   `ip_address` varchar(45) DEFAULT NULL,
@@ -212,7 +213,7 @@ CREATE TABLE `machines` (
 
 LOCK TABLES `machines` WRITE;
 /*!40000 ALTER TABLE `machines` DISABLE KEYS */;
-INSERT INTO `machines` VALUES (263,NULL,'Vendo Machine EA28','MCH-EA28','mch_87ea28_d269','20:9B:A9:87:EA:28','vl_dev_sec_1bf8d1661e561f86cb2b87f1a8c60f06','online','registered',0,'2026-10-17 22:03:24','192.168.100.4','3.0.0','Main Establishment',0,0,0.00,0.0,0.00,0.0,'== VendoLink v3.0 ==','WELCOME CUSTOMER!','INSERT COIN FIRST!','WATER:P5 | SOAP:P5','2026-10-17 22:01:49','2026-10-17 22:03:24');
+INSERT INTO `machines` VALUES (263,NULL,'Vendo Machine EA28','MCH-EA28','mch_87ea28_d269','20:9B:A9:87:EA:28','vl_dev_sec_1bf8d1661e561f86cb2b87f1a8c60f06','online','registered',0,0,'2026-10-17 22:03:24','192.168.100.4','3.0.0','Main Establishment',0,0,0.00,0.0,0.00,0.0,'== VendoLink v3.0 ==','WELCOME CUSTOMER!','INSERT COIN FIRST!','WATER:P5 | SOAP:P5','2026-10-17 22:01:49','2026-10-17 22:03:24');
 /*!40000 ALTER TABLE `machines` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -263,9 +264,10 @@ CREATE TABLE `maintenance_items` (
   `reminder_type` enum('calendar','runtime','both') NOT NULL DEFAULT 'calendar',
   `is_enabled` tinyint(1) NOT NULL DEFAULT 1,
   `is_deleted` tinyint(1) NOT NULL DEFAULT 0,
+  `disable_machine_when_due` tinyint(1) NOT NULL DEFAULT 1,
   `last_completed_at` datetime NOT NULL,
   `calendar_interval_value` smallint(5) unsigned DEFAULT NULL,
-  `calendar_interval_unit` enum('days','weeks','months') DEFAULT NULL,
+  `calendar_interval_unit` enum('days','weeks','months','years') DEFAULT NULL,
   `runtime_interval_seconds` bigint(20) unsigned DEFAULT NULL,
   `runtime_baseline_seconds` bigint(20) unsigned NOT NULL DEFAULT 0,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),

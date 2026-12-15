@@ -155,7 +155,9 @@ if (!empty($data['recovery_mode']) && !empty($data['interrupted_session']) && is
 // 8. Fetch Active Services & Rates for Controller Config Sync
 $db = Database::getInstance();
 $maintenanceModel = new Maintenance();
-$maintenanceLocked = $maintenanceModel->isMachineLocked((int)$machine['id']);
+$lockDetails = $maintenanceModel->getLockDetails((int)$machine['id']);
+$maintenanceLocked = $lockDetails['locked'];
+$maintenanceReason = $lockDetails['primary_reason'];
 $services = $db->query(
     'SELECT id, service_key, name, is_enabled, coin_value, service_seconds FROM services WHERE machine_id = :mid ORDER BY FIELD(service_key, "water", "soap"), id',
     [':mid' => $machine['id']]
@@ -163,6 +165,15 @@ $services = $db->query(
 if ($maintenanceLocked) {
     foreach ($services as &$serviceRow) $serviceRow['is_enabled'] = 0;
     unset($serviceRow);
+}
+
+$lcdDueLine = 'UNAVAILABLE - DUE';
+if ($maintenanceLocked && !empty($maintenanceReason)) {
+    $cleanReason = strtoupper(preg_replace('/[^a-zA-Z0-9\s\-\/]/', '', $maintenanceReason));
+    $cleanReason = trim(preg_replace('/\s+/', ' ', $cleanReason));
+    if ($cleanReason !== '') {
+        $lcdDueLine = substr('DUE: ' . $cleanReason, 0, 20);
+    }
 }
 
 // 9. Check for Pending Wireless OTA Firmware Update
@@ -202,16 +213,17 @@ echo json_encode([
     'machine_code'     => $machine['machine_code'],
     'display_name'     => $machine['name'] ?? $machine['machine_code'],
     'machine_type'     => $machine['machine_type'] ?? 'carwash',
-    'status'           => $status,
+    'status'             => $status,
     'maintenance_locked' => $maintenanceLocked,
-    'ip_address'       => $ipAddress,
-    'firmware_version' => $currentFw,
-    'last_seen'        => $now,
-    'server_time'      => $now,
-    'lcd_custom'       => [
+    'maintenance_reason' => $maintenanceReason,
+    'ip_address'         => $ipAddress,
+    'firmware_version'   => $currentFw,
+    'last_seen'          => $now,
+    'server_time'        => $now,
+    'lcd_custom'         => [
         'line1' => $line1,
         'line2' => $maintenanceLocked ? 'UNDER MAINTENANCE' : (!empty($machine['lcd_line2']) ? $machine['lcd_line2'] : 'WELCOME CUSTOMER!'),
-        'line3' => $maintenanceLocked ? 'UNAVAILABLE - DUE' : (!empty($machine['lcd_line3']) ? $machine['lcd_line3'] : 'INSERT COIN FIRST!'),
+        'line3' => $maintenanceLocked ? $lcdDueLine : (!empty($machine['lcd_line3']) ? $machine['lcd_line3'] : 'INSERT COIN FIRST!'),
         'line4' => !empty($machine['lcd_line4']) ? $machine['lcd_line4'] : 'WATER:P5 | SOAP:P5',
     ],
     'services'         => $services,

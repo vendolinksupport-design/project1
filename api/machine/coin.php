@@ -122,7 +122,9 @@ try {
         $actualSecs
     );
     // Runtime reminders are evaluated after the transaction updates this machine's counters.
-    $maintenanceLocked = (new Maintenance())->isMachineLocked((int)$machine['id']);
+    $lockDetails = (new Maintenance())->getLockDetails((int)$machine['id']);
+    $maintenanceLocked = $lockDetails['locked'];
+    $maintenanceReason = $lockDetails['primary_reason'];
 
     if ($status === 'completed') {
         log_activity('SERVICE_COMPLETED', "{$service['name']} completed");
@@ -144,6 +146,7 @@ try {
         'status'                => $status,
         'status_reason'         => !empty($reason) ? $reason : null,
         'maintenance_locked'    => $maintenanceLocked,
+        'maintenance_reason'    => $maintenanceReason,
         'actual_runtime_seconds'=> $actualSecs,
         'server_time'           => date('Y-m-d H:i:s')
     ]);

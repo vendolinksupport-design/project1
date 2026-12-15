@@ -1065,3 +1065,34 @@ function sanitize_excel_cell(mixed $value): string
     return $str;
 }
 
+/**
+ * Determine strictly whether the current HTTP request is running on local development hosting.
+ * Never returns true on production or remote/public hosts.
+ *
+ * @return bool
+ */
+function is_local_dev_request(): bool
+{
+    if (defined('APP_ENV') && APP_ENV === 'production') {
+        return false;
+    }
+
+    $rawHost = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+    if ($rawHost === '') {
+        return false;
+    }
+
+    if (str_starts_with($rawHost, '[')) {
+        $endBracket = strpos($rawHost, ']');
+        $hostOnly = ($endBracket !== false) ? substr($rawHost, 0, $endBracket + 1) : $rawHost;
+    } else {
+        $hostOnly = explode(':', $rawHost, 2)[0];
+    }
+
+    $remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+
+    return in_array($hostOnly, ['localhost', '127.0.0.1', '[::1]'], true)
+        && in_array($remoteAddr, ['127.0.0.1', '::1'], true);
+}
+
+

@@ -38,7 +38,6 @@ $machine = null;
 if ($selectedMachineId > 0) {
     $machine = $machineModel->getByIdWithServices($selectedMachineId, $ownerId);
 }
-$maintenanceLocked = $machine ? (new Maintenance())->isMachineLocked((int)$machine['id']) : false;
 if (!$machine && !empty($allMachines)) {
     $machine = $machineModel->getByIdWithServices((int)$allMachines[0]['id'], $ownerId);
 }
@@ -46,7 +45,10 @@ if (!$machine) {
     $machine = $machineModel->primaryWithServices($ownerId);
 }
 
-$maintenanceSummaries = (new Maintenance())->summariesByService($ownerId);
+$maintenanceModel = new Maintenance();
+$lockDetails = $machine ? $maintenanceModel->getLockDetails((int)$machine['id']) : ['locked' => false, 'due_items' => [], 'primary_reason' => null];
+$maintenanceLocked = $lockDetails['locked'];
+$maintenanceSummaries = $machine ? $maintenanceModel->summariesByMachine((int)$machine['id']) : [];
 
 $machineAlerts = $machine ? $machineModel->getMachineAlerts($machine, $maintenanceSummaries) : [];
 $recentActivities = $machine ? $machineModel->getOperationalActivity(5, null, $ownerId) : [];
@@ -319,6 +321,18 @@ function runtime_clock_label(int $seconds): string {
                                 </span>
                             </div>
 
+                            <?php if ($maintenanceLocked && !empty($lockDetails['due_items'])):
+                                $dueTaskLabels = array_map(fn($d) => $d['name'], $lockDetails['due_items']);
+                            ?>
+                            <div class="alert alert-warning py-2 px-3 mb-3 small d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <i class="bi bi-tools me-1"></i>
+                                    <strong>Needs: <?= e(implode(', ', $dueTaskLabels)) ?></strong> — This machine is disabled for customers until completed.
+                                </div>
+                                <a href="<?= BASE_URL ?>/dashboard/maintenance.php" class="btn btn-sm btn-warning text-dark fw-semibold py-0.5 px-2.5">Mark Done</a>
+                            </div>
+                            <?php endif; ?>
+
                             <div class="mh-grid">
                                 <div class="mh-box">
                                     <span class="mh-box-label">ESP32 Controller</span>
@@ -470,6 +484,26 @@ function runtime_clock_label(int $seconds): string {
                                 $serviceIcon = $service['icon'] ?? ($outletNum === 1 ? 'water' : 'soap');
                                 $isRunning = (bool)($service['is_running'] ?? false);
                                 $maintenanceSummary = $maintenanceSummaries[$service['service_key']] ?? null;
+                                if (!$maintenanceSummary && is_array($maintenanceSummaries)) {
+                                    $machineWideDueSummary = null;
+                                    foreach ($maintenanceSummaries as $sumItem) {
+                                        if (!is_array($sumItem)) {
+                                            continue;
+                                        }
+                                        $sumServiceId = (int) ($sumItem['service_id'] ?? 0);
+                                        $sumServiceKey = $sumItem['service_key'] ?? '';
+                                        if ($sumServiceId === $serviceId || ($sumServiceKey !== '' && $sumServiceKey === $service['service_key'])) {
+                                            $maintenanceSummary = $sumItem;
+                                            break;
+                                        }
+                                        if ($sumServiceId === 0 && !empty($sumItem['is_due']) && $machineWideDueSummary === null) {
+                                            $machineWideDueSummary = $sumItem;
+                                        }
+                                    }
+                                    if (!$maintenanceSummary && !empty($maintenanceLocked) && $machineWideDueSummary !== null) {
+                                        $maintenanceSummary = $machineWideDueSummary;
+                                    }
+                                }
                                 $sensorStatus = Machine::getOutletSensorStatus($machine, $service, $outletNum);
                             ?>
                                 <div class="col-12 col-lg-6">
@@ -571,7 +605,7 @@ function runtime_clock_label(int $seconds): string {
                                         <div class="service-runtime-grid runtime-summary mb-3">
                                             <div><span><?= term('current_session_time', 'Current Session Time') ?></span><strong><?= $isRunning ? runtime_clock_label((int) ($service['remaining_runtime_seconds'] ?? 0)) : '00:00' ?></strong></div>
                                             <div><span><?= term('total_runtime', 'Total Runtime') ?></span><strong><?= service_runtime_label((int) ($service['runtime_seconds'] ?? 0)) ?></strong></div>
-                                            <div><span><?= term('machine_status', 'Machine Status') ?></span><strong class="runtime-status <?= $isRunning ? 'runtime-running' : '' ?>"><?= $isRunning ? 'Running' : 'Idle' ?></strong></div>
+                                            <div><span><?= term('machine_status', 'Machine Status') ?></span><strong class="runtime-status <?= !empty($maintenanceLocked) ? 'text-warning' : ($isRunning ? 'runtime-running' : '') ?>"><?= !empty($maintenanceLocked) ? 'Locked (Maintenance)' : ($isRunning ? 'Running' : 'Idle') ?></strong></div>
                                         </div>
 
                                         <!-- Maintenance Summary (if configured) -->

@@ -4,7 +4,7 @@
  */
 
 $secret = 'vl_deploy_secret_2026_x89q';
-$deployUrl = 'https://vendolink.online/deploy.php';
+$deployUrl = 'http://vendolink.online/deploy.php';
 $rootDir = realpath(__DIR__);
 $zipPath = $rootDir . '/sync_payload.zip';
 $listPath = $rootDir . '/sync_files.txt';
@@ -84,7 +84,9 @@ curl_setopt_array($ch, [
     CURLOPT_POSTFIELDS     => $postData,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 30,
+    CURLOPT_FOLLOWLOCATION => false,
     CURLOPT_SSL_VERIFYPEER => false,
+    CURLOPT_SSL_VERIFYHOST => 0,
 ]);
 
 $response = curl_exec($ch);

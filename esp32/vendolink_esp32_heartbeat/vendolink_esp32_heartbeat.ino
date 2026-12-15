@@ -1467,6 +1467,8 @@ void networkWorkerTask(void *pvParameters) {
                         Serial.println(machineMaintenanceLocked
                             ? F("[Maintenance] Machine locked: maintenance reminder is due.")
                             : F("[Maintenance] Machine lock cleared."));
+                        updateCoinSlotPower();
+                        lcdNeedsRefresh = true;
                     }
 
                     // 1. Extract Machine Profile Type ("carwash", "air_blower", "tire_air")
@@ -1679,12 +1681,15 @@ void networkWorkerTask(void *pvParameters) {
                             machineMaintenanceLocked = true;
                             isWaterServiceEnabled = false;
                             isSoapServiceEnabled = false;
+                            String mReason = extractJsonString(responseBody, "maintenance_reason", "");
+                            mReason.trim();
+                            mReason.toUpperCase();
                             customLcdLine2 = "UNDER MAINTENANCE";
-                            customLcdLine3 = "UNAVAILABLE - DUE";
+                            customLcdLine3 = (mReason.length() > 0) ? String("DUE: " + mReason).substring(0, 20) : "UNAVAILABLE - DUE";
                             saveServiceConfigToNVS();
                             updateCoinSlotPower();
                             printLCDLine(1, "UNDER MAINTENANCE");
-                            printLCDLine(2, "UNAVAILABLE - DUE");
+                            printLCDLine(2, customLcdLine3);
                             lcdNeedsRefresh = true;
                         }
 
@@ -1857,9 +1862,11 @@ void updateCoinSlotPower() {
         return;
     }
 
-    bool serviceAvail = (machineType != "carwash")
-        ? (isWaterServiceEnabled || isSoapServiceEnabled)
-        : isWaterAvailable();
+    bool serviceAvail = !machineMaintenanceLocked && (
+        (machineType != "carwash")
+            ? (isWaterServiceEnabled || isSoapServiceEnabled)
+            : isWaterAvailable()
+    );
 
     if (currentCredit >= CREDIT_CUTOFF_LIMIT) {
         if (!creditCutoffActive) {
@@ -1996,6 +2003,14 @@ void updateLCDDisplay() {
     bool soapAvail    = isSoapAvailable();
 
     printLCDLine(0, customLcdLine1);
+
+    if (machineMaintenanceLocked) {
+        String dueMsg = (customLcdLine3.length() > 0) ? customLcdLine3 : String("UNAVAILABLE - DUE");
+        printLCDLine(1, "UNDER MAINTENANCE");
+        printLCDLine(2, dueMsg);
+        printLCDLine(3, "COIN SLOT: DISABLED");
+        return;
+    }
 
     // Multi-Profile Handling for Tire Air & Blower or Solo Tire Inflator (No floater alerts)
     if (machineType != "carwash") {

@@ -44,9 +44,16 @@ $isLimitReached = ($activeCount >= Maintenance::MAX_ACTIVE_REMINDERS);
 $services    = $maintenance->services($ownerId);
 $machines    = $maintenance->machines($ownerId);
 $machinesById = [];
-foreach ($machines as $machineOption) $machinesById[(int)$machineOption['id']] = $machineOption;
+$lockedMachineDetails = [];
+foreach ($machines as $machineOption) {
+    $mid = (int) $machineOption['id'];
+    $machinesById[$mid] = $machineOption;
+    $lockInfo = $maintenance->getLockDetails($mid);
+    if ($lockInfo['locked']) {
+        $lockedMachineDetails[$mid] = $lockInfo;
+    }
+}
 $selectedReminderMachineId = (int) (current_selected_machine_id($ownerId) ?? ($machines[0]['id'] ?? 0));
-$maintenanceLocked = $selectedReminderMachineId > 0 ? $maintenance->isMachineLocked($selectedReminderMachineId) : false;
 $machineRuntimeSeconds = $maintenance->getMachineRuntime($ownerId);
 $machineRuntimeMinutes = (int) floor($machineRuntimeSeconds / 60);
 
@@ -117,10 +124,19 @@ if (!function_exists('runtime_label')) {
                     <p class="page-subtitle text-light">
                         Manage service schedules and keep your machine running smoothly.
                     </p>
-                    <?php if ($maintenanceLocked): ?>
-                    <div class="alert alert-warning mt-3 mb-0" role="status">
-                        <i class="bi bi-tools me-2"></i><strong><?= e($machinesById[$selectedReminderMachineId]['name'] ?? 'Selected machine') ?></strong> is unavailable to customers because a maintenance reminder is due.
-                    </div>
+                    <?php if (!empty($lockedMachineDetails)): ?>
+                        <?php foreach ($lockedMachineDetails as $lockedMid => $lockInfo):
+                            $lockedName = $machinesById[$lockedMid]['name'] ?? ($machinesById[$lockedMid]['machine_code'] ?? 'Selected machine');
+                            $taskNames = array_map(fn($d) => $d['name'], $lockInfo['due_items']);
+                        ?>
+                        <div class="alert alert-warning mt-3 mb-0 d-flex align-items-start gap-2" role="status">
+                            <i class="bi bi-tools mt-0.5 flex-shrink-0"></i>
+                            <div>
+                                <strong><?= e($lockedName) ?></strong> is unavailable to customers — needs: <strong><?= e(implode(', ', $taskNames)) ?></strong>.
+                                <span class="d-block small opacity-90">Complete the due reminder below to resume operation on this machine.</span>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -184,6 +200,7 @@ if (!function_exists('runtime_label')) {
                                 $serviceIcon = 'bi-sparkles';
                                 $serviceIconColor = '#f59e0b';
                             }
+                            $isLockingItem = !empty($item['is_due']) && !empty($item['disable_machine_when_due']) && !empty($item['is_enabled']);
                         ?>
                         <article class="maintenance-item">
                             <div class="maintenance-item-main">
@@ -198,14 +215,21 @@ if (!function_exists('runtime_label')) {
                                 </div>
                                 <span class="maintenance-status status-<?= e($item['status']) ?>">
                                     <?= match($item['status']) {
-                                        'soon', 'due' => 'Due Soon',
+                                        'soon'    => 'Due Soon',
+                                        'due'     => 'Due Today',
                                         'overdue' => 'Overdue',
-                                        'ok' => 'Normal',
-                                        'off' => 'Turned Off',
-                                        default => ucfirst(e($item['status']))
+                                        'ok'      => 'Normal',
+                                        'off'     => 'Turned Off',
+                                        default   => ucfirst(e($item['status']))
                                     } ?>
                                 </span>
                             </div>
+                            <?php if ($isLockingItem): ?>
+                            <div class="mt-2 px-2.5 py-1.5 rounded border border-warning border-opacity-25 bg-warning bg-opacity-10 text-warning small d-flex align-items-center gap-2">
+                                <i class="bi bi-lock-fill"></i>
+                                <span>Needs <strong><?= e($item['name']) ?></strong> &mdash; <?= e($item['machine_name'] ?? 'Machine') ?> is paused until marked completed.</span>
+                            </div>
+                            <?php endif; ?>
 
                             <div class="maintenance-details d-flex flex-wrap align-items-center gap-2 mt-3">
                                 <div class="d-flex align-items-center gap-1.5">
@@ -245,6 +269,18 @@ if (!function_exists('runtime_label')) {
                                         <?= $item['is_enabled'] ? 'Turn Off' : 'Turn On' ?>
                                     </button>
                                 </form>
+
+                                <?php if (function_exists('is_local_dev_request') && is_local_dev_request() && !empty($item['is_enabled']) && empty($item['is_due'])): ?>
+                                <form method="post" class="d-inline">
+                                    <input type="hidden" name="action" value="simulate_due">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="item_id" value="<?= (int) $item['id'] ?>">
+                                    <input type="hidden" name="page" value="<?= (int) $page ?>">
+                                    <button class="btn btn-sm btn-outline-warning" type="submit" title="Localhost testing helper: advance this reminder to due now">
+                                        <i class="bi bi-fast-forward-fill me-1"></i>Simulate Due
+                                    </button>
+                                </form>
+                                <?php endif; ?>
 
                                 <button class="btn-maintenance-primary" type="button" data-bs-toggle="collapse" data-bs-target="#complete-<?= (int) $item['id'] ?>">
                                     Mark Completed
@@ -373,7 +409,7 @@ if (!function_exists('runtime_label')) {
                                 <input class="form-control dark-input mt-0" id="edit_name_<?= (int)$item['id'] ?>" name="name" required minlength="2" maxlength="120" value="<?= e($item['name']) ?>">
                             </div>
 
-                            <!-- Applies To -->
+                            <!-- Machine -->
                             <div class="mb-3">
                                 <label class="form-label text-light small fw-semibold mb-1" for="edit_machine_<?= (int)$item['id'] ?>">Machine</label>
                                 <input class="form-control dark-input mt-0" id="edit_machine_<?= (int)$item['id'] ?>" value="<?= e($item['machine_name'] ?? $item['machine_code'] ?? 'Machine') ?>" readonly>
@@ -412,12 +448,12 @@ if (!function_exists('runtime_label')) {
                                 </div>
                             </div>
 
-                            <!-- Repeat Every (Calendar Interval Group) -->
+                            <!-- Repeat Every & Due Date (Calendar Interval Group) -->
                             <div class="mb-3 <?= $item['reminder_type'] === 'runtime' ? 'd-none' : '' ?>" id="editCalendarGroup-<?= (int)$item['id'] ?>">
                                 <label class="form-label text-light small fw-semibold mb-1" for="edit_cal_val_<?= (int)$item['id'] ?>">
                                     Repeat Every <span class="text-danger">*</span>
                                 </label>
-                                <div class="row g-2">
+                                <div class="row g-2 mb-2">
                                     <div class="col-6">
                                         <input class="form-control dark-input mt-0" id="edit_cal_val_<?= (int)$item['id'] ?>" type="number" min="1" step="1" name="calendar_interval_value" value="<?= e((string) $item['calendar_interval_value']) ?>" <?= $item['reminder_type'] === 'runtime' ? 'disabled' : '' ?>>
                                     </div>
@@ -430,6 +466,8 @@ if (!function_exists('runtime_label')) {
                                         </select>
                                     </div>
                                 </div>
+                                <label class="form-label text-light small fw-semibold mb-1" for="edit_due_date_<?= (int)$item['id'] ?>">Next Due Date</label>
+                                <input class="form-control dark-input mt-0" id="edit_due_date_<?= (int)$item['id'] ?>" type="date" name="due_date" value="<?= $item['next_due_date'] ? e($item['next_due_date']->format('Y-m-d')) : date('Y-m-d') ?>" <?= $item['reminder_type'] === 'runtime' ? 'disabled' : '' ?>>
                             </div>
 
                             <!-- Runtime Interval Group -->
@@ -441,7 +479,7 @@ if (!function_exists('runtime_label')) {
                                 <small class="text-muted d-block mt-1" style="font-size: 0.78rem;">Based on accumulated service runtime.</small>
                             </div>
 
-                            <!-- Reminder Enabled Toggle -->
+                            <!-- Reminder Enabled & Auto-Disable Toggles -->
                             <div class="form-check form-switch mt-3">
                                 <input class="form-check-input" type="checkbox" role="switch" name="is_enabled" id="edit-enabled-<?= (int) $item['id'] ?>" <?= $item['is_enabled'] ? 'checked' : '' ?>>
                                 <label class="form-check-label text-light small" for="edit-enabled-<?= (int) $item['id'] ?>">Reminder enabled</label>
@@ -504,7 +542,7 @@ if (!function_exists('runtime_label')) {
                                 <div class="invalid-feedback">Please enter a maintenance name (2–120 characters).</div>
                             </div>
 
-                            <!-- Applies To -->
+                            <!-- Machine -->
                             <div class="mb-3">
                                 <label class="form-label text-light small fw-semibold mb-1" for="modal_rem_machine">Machine <span class="text-danger">*</span></label>
                                 <select class="form-select dark-input mt-0" id="modal_rem_machine" name="machine_id" required <?= empty($machines) ? 'disabled' : '' ?>>
@@ -516,6 +554,7 @@ if (!function_exists('runtime_label')) {
                                 <?php if (empty($machines)): ?><small class="text-warning">Add or claim a machine before creating a reminder.</small><?php endif; ?>
                             </div>
 
+                            <!-- Applies To -->
                             <div class="mb-3">
                                 <label class="form-label text-light small fw-semibold mb-1" for="modal_rem_service">Applies To</label>
                                 <select class="form-select dark-input mt-0" id="modal_rem_service" name="service_id">
@@ -547,12 +586,12 @@ if (!function_exists('runtime_label')) {
                                 </div>
                             </div>
 
-                            <!-- Repeat Every (Calendar Interval Group) -->
+                            <!-- Repeat Every & Next Due Date (Calendar Interval Group) -->
                             <div class="mb-3" id="modalCalendarGroup">
                                 <label class="form-label text-light small fw-semibold mb-1" for="modal_rem_cal_val">
                                     Repeat Every <span class="text-danger">*</span>
                                 </label>
-                                <div class="row g-2">
+                                <div class="row g-2 mb-2">
                                     <div class="col-6">
                                         <input class="form-control dark-input mt-0" id="modal_rem_cal_val" type="number" min="1" step="1" name="calendar_interval_value" value="1" placeholder="e.g. 1">
                                     </div>
@@ -566,6 +605,10 @@ if (!function_exists('runtime_label')) {
                                     </div>
                                 </div>
                                 <div class="invalid-feedback d-none" id="modalCalFeedback">Please enter a valid interval (at least 1).</div>
+
+                                <label class="form-label text-light small fw-semibold mb-1" for="modal_rem_due_date">Next Due Date</label>
+                                <input class="form-control dark-input mt-0" id="modal_rem_due_date" type="date" name="due_date" value="<?= date('Y-m-d', strtotime('+1 month')) ?>">
+                                <small class="text-muted d-block mt-1" style="font-size: 0.78rem;">Select today's date to lock immediately until completed, or pick a future due date.</small>
                             </div>
 
                             <!-- Runtime Interval Group -->
@@ -623,6 +666,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalRunValInput    = document.getElementById('modal_rem_run_val');
     const modalMachineSelect  = document.getElementById('modal_rem_machine');
     const modalServiceSelect  = document.getElementById('modal_rem_service');
+    const modalDueDateInput   = document.getElementById('modal_rem_due_date');
+    let dueDateCustomized     = false;
 
     function filterServicesForSelectedMachine() {
         if (!modalMachineSelect || !modalServiceSelect) return;
@@ -638,6 +683,28 @@ document.addEventListener('DOMContentLoaded', function () {
     modalMachineSelect?.addEventListener('change', filterServicesForSelectedMachine);
     filterServicesForSelectedMachine();
 
+    function syncDefaultDueDate() {
+        if (!modalDueDateInput || dueDateCustomized) return;
+        const val = parseInt(modalCalValInput?.value || '1', 10);
+        const unit = modalCalUnitSelect?.value || 'months';
+        if (isNaN(val) || val < 1) return;
+        const d = new Date();
+        if (unit === 'days') d.setDate(d.getDate() + val);
+        else if (unit === 'weeks') d.setDate(d.getDate() + val * 7);
+        else if (unit === 'months') d.setMonth(d.getMonth() + val);
+        else if (unit === 'years') d.setFullYear(d.getFullYear() + val);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        modalDueDateInput.value = yyyy + '-' + mm + '-' + dd;
+    }
+
+    modalDueDateInput?.addEventListener('change', function () {
+        dueDateCustomized = true;
+    });
+    modalCalValInput?.addEventListener('input', syncDefaultDueDate);
+    modalCalUnitSelect?.addEventListener('change', syncDefaultDueDate);
+
     function updateModalTypeVisibility() {
         if (!modalForm) return;
         const checkedRadio = modalForm.querySelector('input[name="reminder_type"]:checked');
@@ -651,6 +718,7 @@ document.addEventListener('DOMContentLoaded', function () {
             modalCalGroup.classList.toggle('d-none', isRun);
             modalCalValInput.disabled = isRun;
             modalCalUnitSelect.disabled = isRun;
+            if (modalDueDateInput) modalDueDateInput.disabled = isRun;
             modalCalValInput.required = (isCal || isBoth);
             modalCalUnitSelect.required = (isCal || isBoth);
             if (isRun) {
@@ -683,14 +751,17 @@ document.addEventListener('DOMContentLoaded', function () {
     const addModalEl = document.getElementById('addReminderModal');
     if (addModalEl) {
         addModalEl.addEventListener('show.bs.modal', function () {
+            dueDateCustomized = false;
             if (modalForm) {
                 modalForm.classList.remove('was-validated');
                 modalNameInput?.classList.remove('is-invalid');
+                modalMachineSelect?.classList.remove('is-invalid');
                 modalCalValInput?.classList.remove('is-invalid');
                 modalRunValInput?.classList.remove('is-invalid');
                 document.getElementById('modalCalFeedback')?.classList.add('d-none');
                 document.getElementById('modalRunFeedback')?.classList.add('d-none');
             }
+            syncDefaultDueDate();
             updateModalTypeVisibility();
         });
     }
@@ -765,11 +836,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const cal = document.getElementById('editCalendarGroup-' + id);
             const run = document.getElementById('editRuntimeGroup-' + id);
             const calValInput = document.getElementById('edit_cal_val_' + id);
+            const dueDateInput = document.getElementById('edit_due_date_' + id);
             const runValInput = document.getElementById('edit_run_val_' + id);
             const val = this.value;
             if (cal) cal.classList.toggle('d-none', val === 'runtime');
             if (run) run.classList.toggle('d-none', val === 'calendar');
             if (calValInput) calValInput.disabled = (val === 'runtime');
+            if (dueDateInput) dueDateInput.disabled = (val === 'runtime');
             if (runValInput) runValInput.disabled = (val === 'calendar');
         });
     });
