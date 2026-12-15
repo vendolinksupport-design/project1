@@ -4,7 +4,7 @@
  */
 
 $secret = 'vl_deploy_secret_2026_x89q';
-$deployUrl = 'http://vendolink.online/deploy.php';
+$deployUrl = 'https://vendolink.online/deploy.php';
 $rootDir = realpath(__DIR__);
 $zipPath = $rootDir . '/sync_payload.zip';
 $listPath = $rootDir . '/sync_files.txt';
