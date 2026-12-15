@@ -121,6 +121,21 @@ try {
         !empty($reason) ? $reason : null,
         $actualSecs
     );
+    if (Machine::hasLiveSyncSchema()) {
+        $remCreditRaw = $data['remaining_credit'] ?? ($data['current_credit'] ?? null);
+        $remParsed = ($remCreditRaw !== null && $remCreditRaw !== '') ? filter_var($remCreditRaw, FILTER_VALIDATE_FLOAT) : false;
+        if ($remParsed !== false && $remParsed >= 0) {
+            $db->query(
+                'UPDATE machines SET live_credit = :rem, updated_at = NOW() WHERE id = :mid',
+                [':rem' => max(0.0, round((float)$remParsed, 2)), ':mid' => (int)$machine['id']]
+            );
+        } else {
+            $db->query(
+                'UPDATE machines SET live_credit = GREATEST(0, live_credit - :amt), updated_at = NOW() WHERE id = :mid',
+                [':amt' => $coinAmount, ':mid' => (int)$machine['id']]
+            );
+        }
+    }
     // Runtime reminders are evaluated after the transaction updates this machine's counters.
     $lockDetails = (new Maintenance())->getLockDetails((int)$machine['id']);
     $maintenanceLocked = $lockDetails['locked'];

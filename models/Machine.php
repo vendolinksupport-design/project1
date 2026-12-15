@@ -21,10 +21,51 @@ require_once __DIR__ . '/Setting.php';
 class Machine
 {
     private Database $db;
+    private static ?bool $hasLiveSyncCols = null;
 
     public function __construct()
     {
         $this->db = Database::getInstance();
+        $this->ensureLiveSyncSchema();
+    }
+
+    /** Idempotently verify or add live coin telemetry columns on machines. */
+    public static function ensureLiveSyncSchema(?Database $db = null): void
+    {
+        if (self::$hasLiveSyncCols !== null) {
+            return;
+        }
+        try {
+            $conn = $db ?? Database::getInstance();
+            $needed = [
+                'live_credit'      => "ALTER TABLE `machines` ADD COLUMN `live_credit` DECIMAL(8,2) NOT NULL DEFAULT 0.00",
+                'last_coin_amount' => "ALTER TABLE `machines` ADD COLUMN `last_coin_amount` DECIMAL(8,2) NULL DEFAULT NULL",
+                'last_coin_at'     => "ALTER TABLE `machines` ADD COLUMN `last_coin_at` DATETIME NULL DEFAULT NULL",
+                'coin_event_seq'   => "ALTER TABLE `machines` ADD COLUMN `coin_event_seq` BIGINT UNSIGNED NOT NULL DEFAULT 0",
+            ];
+            $allPresent = true;
+            foreach ($needed as $col => $alterSql) {
+                $exists = (bool) $conn->query("SHOW COLUMNS FROM `machines` LIKE '{$col}'")->fetch();
+                if (!$exists) {
+                    try {
+                        $conn->query($alterSql);
+                    } catch (Throwable $e) {
+                        $allPresent = false;
+                        error_log('[VendoLink][Schema] Unable to add machines.' . $col . ': ' . $e->getMessage());
+                    }
+                }
+            }
+            self::$hasLiveSyncCols = $allPresent && (bool) $conn->query("SHOW COLUMNS FROM `machines` LIKE 'coin_event_seq'")->fetch();
+        } catch (Throwable $e) {
+            self::$hasLiveSyncCols = false;
+            error_log('[VendoLink][Schema] Live sync schema check failed: ' . $e->getMessage());
+        }
+    }
+
+    public static function hasLiveSyncSchema(): bool
+    {
+        self::ensureLiveSyncSchema();
+        return (bool) self::$hasLiveSyncCols;
     }
 
     /**
@@ -284,7 +325,8 @@ class Machine
         string $machineKey,
         ?string $ipAddress = null,
         ?string $firmwareVersion = null,
-        string $status = 'online'
+        string $status = 'online',
+        ?float $currentCredit = null
     ): bool {
         $now = date('Y-m-d H:i:s');
         $machine = $this->findByKey($machineKey);
@@ -342,25 +384,100 @@ class Machine
             }
         }
 
+        $creditClause = '';
+        $params = [
+            ':status'           => $status,
+            ':last_seen'        => $now,
+            ':ip_address'       => $ipAddress,
+            ':firmware_version' => $firmwareVersion,
+            ':updated_at'       => $now,
+            ':machine_key'      => $machineKey,
+        ];
+        if ($currentCredit !== null && self::hasLiveSyncSchema()) {
+            $creditClause = ', live_credit = :live_credit';
+            $params[':live_credit'] = max(0.0, round($currentCredit, 2));
+        }
+
         $result = $this->db->query(
             "UPDATE machines
              SET status = :status,
                  last_seen = :last_seen,
                  ip_address = COALESCE(:ip_address, ip_address),
                  firmware_version = COALESCE(:firmware_version, firmware_version),
-                 updated_at = :updated_at
+                 updated_at = :updated_at{$creditClause}
              WHERE machine_key = :machine_key",
-            [
-                ':status'           => $status,
-                ':last_seen'        => $now,
-                ':ip_address'       => $ipAddress,
-                ':firmware_version' => $firmwareVersion,
-                ':updated_at'       => $now,
-                ':machine_key'      => $machineKey,
-            ]
+            $params
         );
 
         return $result->rowCount() > 0;
+    }
+
+    /**
+     * Record an immediate coin insertion pulse from an ESP32 controller without
+     * prematurely writing a revenue transaction before a wash service starts.
+     *
+     * @return array<string, mixed>
+     */
+    public function recordCoinInsertion(string $machineKey, float $coinAmount, ?float $currentCredit = null): array
+    {
+        $machine = $this->findByKey($machineKey);
+        if (!$machine) {
+            throw new InvalidArgumentException("Machine '{$machineKey}' not found.");
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $cleanCoin = max(0.0, round($coinAmount, 2));
+        $ownerId = $this->resolveOwnerId($machine);
+
+        if (self::hasLiveSyncSchema()) {
+            $nextCredit = ($currentCredit !== null)
+                ? max(0.0, round($currentCredit, 2))
+                : round(((float) ($machine['live_credit'] ?? 0.0)) + $cleanCoin, 2);
+
+            $this->db->query(
+                "UPDATE machines
+                 SET live_credit = :live_credit,
+                     last_coin_amount = :coin_amount,
+                     last_coin_at = :coin_at,
+                     coin_event_seq = coin_event_seq + 1,
+                     status = 'online',
+                     last_seen = :last_seen,
+                     updated_at = :updated_at
+                 WHERE machine_key = :machine_key",
+                [
+                    ':live_credit' => $nextCredit,
+                    ':coin_amount' => $cleanCoin,
+                    ':coin_at'     => $now,
+                    ':last_seen'   => $now,
+                    ':updated_at'  => $now,
+                    ':machine_key' => $machineKey,
+                ]
+            );
+            $updated = $this->findByKey($machineKey);
+        } else {
+            $nextCredit = $currentCredit ?? $cleanCoin;
+            $updated = $machine;
+        }
+
+        $machineName = $machine['name'] ?? ($machine['machine_code'] ?? 'Machine');
+        log_activity(
+            'COIN_INSERTED',
+            sprintf('Coin inserted on %s: PHP %.2f (Live credit: PHP %.2f)', $machineName, $cleanCoin, $nextCredit),
+            $ownerId > 0 ? $ownerId : null
+        );
+
+        return [
+            'success'          => true,
+            'machine_id'       => (int) $machine['id'],
+            'machine_key'      => $machineKey,
+            'machine_name'     => $machineName,
+            'coin_amount'      => $cleanCoin,
+            'live_credit'      => (float) ($updated['live_credit'] ?? $nextCredit),
+            'last_coin_amount' => (float) ($updated['last_coin_amount'] ?? $cleanCoin),
+            'last_coin_at'     => $updated['last_coin_at'] ?? $now,
+            'coin_event_seq'   => (int) ($updated['coin_event_seq'] ?? 1),
+            'server_time'      => $now,
+        ];
     }
 
     /**
@@ -424,6 +541,64 @@ class Machine
         } else {
             return 'offline';
         }
+    }
+
+    /**
+     * Detect machines still marked 'online' whose heartbeats have expired (> 3x timeout)
+     * and emit an accurate single 'Controller Offline' notification on transition.
+     */
+    public function reconcileOfflineMachines(?int $ownerId = null): int
+    {
+        $where = "status = 'online' AND last_seen IS NOT NULL AND machine_key != 'ghost_local_01' AND machine_code != 'GHOST-01'";
+        $params = [];
+        if ($ownerId !== null && $ownerId > 0) {
+            $where .= ' AND (owner_id = :owner_id OR id IN (SELECT m2.id FROM machines m2 JOIN product_keys pk ON (pk.machine_id = m2.id OR (pk.hardware_serial != "" AND (pk.hardware_serial = m2.machine_code OR pk.hardware_serial = m2.machine_key))) WHERE pk.owner_id = :owner_id2))';
+            $params[':owner_id'] = $ownerId;
+            $params[':owner_id2'] = $ownerId;
+        }
+
+        $candidates = $this->db->query("SELECT * FROM machines WHERE {$where}", $params)->fetchAll();
+        $transitioned = 0;
+
+        foreach ($candidates as $m) {
+            if ($this->evaluateOnlineStatus($m) !== 'offline') {
+                continue;
+            }
+            $stmt = $this->db->query(
+                "UPDATE machines SET status = 'offline', updated_at = NOW() WHERE id = :id AND status = 'online'",
+                [':id' => (int) $m['id']]
+            );
+            if ($stmt->rowCount() <= 0) {
+                continue;
+            }
+
+            $transitioned++;
+            $notifyOwnerId = $this->resolveOwnerId($m);
+            $machineName   = $m['name'] ?? ($m['machine_code'] ?? 'Machine Unit');
+            $machineCode   = $m['machine_code'] ?? 'Unit';
+
+            log_activity('MACHINE_DISCONNECTED', "Machine disconnected ({$machineName})", $notifyOwnerId > 0 ? $notifyOwnerId : null);
+
+            if ($notifyOwnerId > 0) {
+                $settingModel = new Setting();
+                if ($settingModel->get('notif_machine_online', '1') === '1') {
+                    (new Notification())->create([
+                        'user_id'     => $notifyOwnerId,
+                        'machine_id'  => (int) $m['id'],
+                        'category'    => 'hardware',
+                        'type'        => 'danger',
+                        'title'       => 'Controller Offline',
+                        'message'     => "{$machineName} ({$machineCode}) stopped sending heartbeats and is now offline.",
+                        'icon'        => 'bi-wifi-off',
+                        'badge'       => 'Connection Lost',
+                        'is_critical' => 1,
+                        'action_link' => BASE_URL . '/dashboard/machines.php',
+                    ]);
+                }
+            }
+        }
+
+        return $transitioned;
     }
 
     /**

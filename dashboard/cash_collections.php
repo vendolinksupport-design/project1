@@ -654,7 +654,7 @@ if (!function_exists('cc_url')) {
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <!-- VendoLink JS -->
-<script src="<?= ASSETS_URL ?>/js/app.js"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 
 <!-- Cash Collection Reconciliation Logic -->
 <script src="<?= ASSETS_URL ?>/js/cash-collection.js?v=<?= e((string)filemtime(ROOT_PATH . '/assets/js/cash-collection.js')) ?>"></script>

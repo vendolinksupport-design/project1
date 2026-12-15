@@ -199,6 +199,10 @@ CREATE TABLE `machines` (
   `lcd_line4` varchar(50) NOT NULL DEFAULT 'WATER:P5 | SOAP:P5',
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `live_credit` decimal(8,2) NOT NULL DEFAULT 0.00,
+  `last_coin_amount` decimal(8,2) DEFAULT NULL,
+  `last_coin_at` datetime DEFAULT NULL,
+  `coin_event_seq` bigint(20) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_machines_machine_key` (`machine_key`),
   UNIQUE KEY `uq_machines_machine_code` (`machine_code`),
@@ -213,7 +217,7 @@ CREATE TABLE `machines` (
 
 LOCK TABLES `machines` WRITE;
 /*!40000 ALTER TABLE `machines` DISABLE KEYS */;
-INSERT INTO `machines` VALUES (263,NULL,'Vendo Machine EA28','MCH-EA28','mch_87ea28_d269','20:9B:A9:87:EA:28','vl_dev_sec_1bf8d1661e561f86cb2b87f1a8c60f06','online','registered',0,0,'2026-10-17 22:03:24','192.168.100.4','3.0.0','Main Establishment',0,0,0.00,0.0,0.00,0.0,'== VendoLink v3.0 ==','WELCOME CUSTOMER!','INSERT COIN FIRST!','WATER:P5 | SOAP:P5','2026-10-17 22:01:49','2026-10-17 22:03:24');
+INSERT INTO `machines` VALUES (263,NULL,'Vendo Machine EA28','MCH-EA28','mch_87ea28_d269','20:9B:A9:87:EA:28','vl_dev_sec_1bf8d1661e561f86cb2b87f1a8c60f06','online','registered',0,0,'2026-10-17 22:03:24','192.168.100.4','3.0.0','Main Establishment',0,0,0.00,0.0,0.00,0.0,'== VendoLink v3.0 ==','WELCOME CUSTOMER!','INSERT COIN FIRST!','WATER:P5 | SOAP:P5','2026-10-17 22:01:49','2026-10-17 22:03:24',0.00,NULL,NULL,0);
 /*!40000 ALTER TABLE `machines` ENABLE KEYS */;
 UNLOCK TABLES;
 

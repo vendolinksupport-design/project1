@@ -395,26 +395,6 @@ class AiAssistant
             ];
         }
 
-        // Emit notifications only when a fresh insight set is generated,
-        // not on every dashboard render while the session cache is valid.
-        if ($ownerId !== null && $ownerId > 0) {
-            require_once __DIR__ . '/Notification.php';
-            $notificationModel = new Notification();
-            foreach ($tips as $tip) {
-                $notificationModel->create([
-                    'user_id'    => $ownerId,
-                    'category'   => 'system',
-                    'type'       => 'info',
-                    'title'      => 'VendoAI Priority Action: ' . $tip['category'],
-                    'message'    => $tip['text'],
-                    'icon'       => 'bi-lightbulb-fill',
-                    'badge'      => 'VendoAI Insight',
-                    'is_critical'=> 0,
-                    'action_link'=> BASE_URL . '/dashboard/index.php',
-                ]);
-            }
-        }
-
         return $tips;
     }
 

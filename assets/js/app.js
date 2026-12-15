@@ -922,166 +922,305 @@ function initInactivityTimer() {
 }
 
 // ============================================================
-// 13. Real-Time Operational Notification & Alerts Poller
+// 13. Global Real-Time Live Sync (Notifications, Coins & Telemetry)
 // ============================================================
 function initNotificationPoller() {
     const topnav = document.querySelector('.topnav');
     if (!topnav) return;
 
-    const baseUrl = (typeof BASE_URL !== 'undefined') ? BASE_URL : '/vendolink_claude_v1';
+    const baseUrl = (typeof window.BASE_URL !== 'undefined') ? window.BASE_URL : (typeof BASE_URL !== 'undefined' ? BASE_URL : '');
+    const storagePrefix = 'vl_live_' + (baseUrl || 'root') + '_';
     const streamList = document.getElementById('alertStreamList');
-    let lastSeenId = streamList && streamList.dataset.lastId ? parseInt(streamList.dataset.lastId, 10) : 0;
-    let isPolling = false;
 
-    async function pollNotifications(isManual = false) {
-        if (isPolling) return;
-        isPolling = true;
+    let cursorsInitialized = (sessionStorage.getItem(storagePrefix + 'inited') === '1');
+    let lastNotifId = Math.max(
+        parseInt(sessionStorage.getItem(storagePrefix + 'notif_id') || '0', 10) || 0,
+        streamList && streamList.dataset.lastId ? (parseInt(streamList.dataset.lastId, 10) || 0) : 0
+    );
+    let lastTxId = parseInt(sessionStorage.getItem(storagePrefix + 'tx_id') || '0', 10) || 0;
+    let lastCoinSeq = parseInt(sessionStorage.getItem(storagePrefix + 'coin_seq') || '0', 10) || 0;
+    let isSyncing = false;
+    let timerId = null;
 
+    function detectScope() {
+        const path = (window.location.pathname || '').toLowerCase();
+        if (path.endsWith('/dashboard/') || path.endsWith('/dashboard/index.php')) return 'dashboard';
+        if (path.endsWith('/dashboard/sales.php')) return 'sales';
+        if (path.endsWith('/dashboard/machines.php')) return 'machines';
+        if (path.endsWith('/dashboard/maintenance.php')) return 'maintenance';
+        if (path.endsWith('/dashboard/alerts.php')) return 'alerts';
+        return 'global';
+    }
+
+    function saveCursor(key, val) {
+        try {
+            sessionStorage.setItem(storagePrefix + key, String(val));
+        } catch (e) {}
+    }
+
+    function setSyncIndicator(syncing, healthy = true) {
+        const syncBtn = document.getElementById('topnavLiveSyncBtn');
         const refreshBtn = document.getElementById('btnRefreshAlerts');
-        if (isManual && refreshBtn) {
+        const dot = document.getElementById('topnavLiveDot');
+        const label = document.getElementById('topnavLiveLabel');
+        if (syncBtn) syncBtn.classList.toggle('is-syncing', syncing);
+        if (refreshBtn) {
             const icon = refreshBtn.querySelector('i, svg');
-            if (icon) icon.classList.add('spin-icon');
+            if (icon) icon.classList.toggle('spin-icon', syncing);
+        }
+        if (dot) {
+            dot.style.background = healthy ? 'var(--vl-online, #22c55e)' : '#f59e0b';
+        }
+        if (label) {
+            label.textContent = syncing ? 'Sync' : (healthy ? 'Live' : 'Retry');
+            label.style.color = healthy ? 'var(--vl-online, #22c55e)' : '#f59e0b';
+        }
+    }
+
+    function updateBellAndDropdown(notif) {
+        if (!notif) return;
+
+        const badge = document.getElementById('topnavNotifBadge');
+        if (badge) {
+            if (notif.unread_count > 0) {
+                badge.textContent = notif.unread_count;
+                badge.classList.remove('d-none');
+            } else {
+                badge.classList.add('d-none');
+            }
+        }
+
+        const countLabel = document.getElementById('topnavNotifCount');
+        if (countLabel) {
+            countLabel.textContent = `${notif.unread_count} unread`;
+        }
+
+        const notifList = document.getElementById('topnavNotifList');
+        if (notifList && Array.isArray(notif.dropdown_items)) {
+            let html = '';
+            notif.dropdown_items.forEach(item => {
+                html += `
+                    <div class="notif-item ${item.unread ? 'notif-unread' : ''}">
+                        <div class="notif-icon notif-icon-${escapeHtml(item.type || 'info')}">
+                            <i class="bi ${escapeHtml(item.icon || 'bi-bell')}"></i>
+                        </div>
+                        <div class="notif-body">
+                            <div class="notif-text">${escapeHtml(item.text || '')}</div>
+                            <div class="notif-time"><i class="bi bi-clock me-1"></i>${escapeHtml(item.time || '')}</div>
+                        </div>
+                    </div>`;
+            });
+            notifList.innerHTML = html;
+        }
+
+        if (notif.summary) {
+            const kpiTotal = document.getElementById('kpiTotalAlerts');
+            const kpiCrit  = document.getElementById('kpiCriticalCount');
+            const kpiHw    = document.getElementById('kpiHardwareCount');
+            if (kpiTotal) kpiTotal.textContent = notif.summary.total;
+            if (kpiCrit)  kpiCrit.textContent  = notif.summary.critical;
+            if (kpiHw)    kpiHw.textContent    = notif.summary.hardware;
+
+            const filterAll  = document.getElementById('filterAllCount');
+            const filterCrit = document.getElementById('filterCriticalCount');
+            const filterHw   = document.getElementById('filterHardwareCount');
+            if (filterAll)  filterAll.textContent  = notif.summary.total;
+            if (filterCrit) filterCrit.textContent = notif.summary.critical;
+            if (filterHw)   filterHw.textContent   = notif.summary.hardware;
+        }
+    }
+
+    function updateSwitcherStatuses(switcher, activeMachine) {
+        if (Array.isArray(switcher)) {
+            switcher.forEach(m => {
+                const st = m.status || 'offline';
+                const dotCls = st === 'online' ? 'status-online' : (st === 'stale' ? 'status-warning' : 'status-offline');
+                const badgeCls = st === 'online' ? 'bg-success text-success' : (st === 'stale' ? 'bg-warning text-warning' : 'bg-secondary text-secondary');
+                const dotEl = document.querySelector(`[data-switcher-dot="${m.id}"]`);
+                if (dotEl) dotEl.className = `status-dot ${dotCls}`;
+                const badgeEl = document.querySelector(`[data-switcher-badge="${m.id}"]`);
+                if (badgeEl) {
+                    badgeEl.className = `badge ${badgeCls} bg-opacity-10 border border-opacity-25 rounded-pill px-2 py-0.5`;
+                    badgeEl.textContent = st.charAt(0).toUpperCase() + st.slice(1);
+                }
+            });
+        }
+        const selectedDot = document.getElementById('topnavSelectedDot');
+        if (selectedDot && activeMachine && activeMachine.status) {
+            const st = activeMachine.status;
+            selectedDot.className = 'status-dot ' + (st === 'online' ? 'status-online' : (st === 'stale' ? 'status-warning' : 'status-offline'));
+        }
+    }
+
+    function appendAlertsToStream(newItems) {
+        const streamContainer = document.getElementById('alertStreamList');
+        const emptyState = document.getElementById('alertStreamEmpty');
+        if (!streamContainer || !Array.isArray(newItems) || newItems.length === 0) return;
+        if (emptyState) emptyState.classList.add('d-none');
+
+        newItems.forEach(alert => {
+            if (!document.getElementById(`alert-card-${alert.id}`)) {
+                const card = document.createElement('div');
+                card.className = 'alert-card-item p-3 rounded-3 d-flex align-items-start gap-3 border border-info border-opacity-50';
+                card.id = `alert-card-${alert.id}`;
+                card.innerHTML = `
+                    <div class="notif-icon notif-icon-${escapeHtml(alert.type)} p-2 rounded-3 flex-shrink-0">
+                        <i class="bi ${escapeHtml(alert.icon)} fs-5"></i>
+                    </div>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                            <h6 class="font-bold mb-0 text-light me-2">
+                                ${escapeHtml(alert.title)}
+                                <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 ms-1" style="font-size: 0.7rem;">NEW</span>
+                            </h6>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25">${escapeHtml(alert.badge)}</span>
+                                <span class="text-muted small"><i class="bi bi-clock me-1"></i>${escapeHtml(alert.formatted_time)}</span>
+                            </div>
+                        </div>
+                        <p class="text-muted mb-0 small line-height-md">${escapeHtml(alert.message)}</p>
+                    </div>`;
+                streamContainer.insertBefore(card, streamContainer.firstChild);
+                initLucideIcons(card);
+            }
+        });
+    }
+
+    async function syncNow(isManual = false) {
+        if (isSyncing) return;
+        if (!isManual && document.visibilityState === 'hidden') return;
+        isSyncing = true;
+        if (isManual) setSyncIndicator(true, true);
+
+        const isFirstPoll = !cursorsInitialized;
+        const scope = detectScope();
+        const params = new URLSearchParams({
+            scope: scope,
+            since_notif_id: String(lastNotifId),
+            since_tx_id: String(lastTxId),
+            since_coin_seq: String(lastCoinSeq)
+        });
+        if (isFirstPoll) {
+            params.set('init', '1');
+        }
+        if (scope === 'sales') {
+            const q = new URLSearchParams(window.location.search);
+            ['period', 'machine', 'service'].forEach(k => {
+                if (q.has(k)) params.set(k, q.get(k));
+            });
         }
 
         try {
-            const res = await fetch(`${baseUrl}/api/notifications.php?action=poll&last_id=${lastSeenId}`, {
-                headers: { 'Accept': 'application/json' }
+            const res = await fetch(`${baseUrl}/api/live_sync.php?${params.toString()}`, {
+                headers: { 'Accept': 'application/json' },
+                cache: 'no-store'
             });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
+            if (!data || !data.success) throw new Error('Sync returned unsuccessful payload');
 
-            if (data && data.success) {
-                // 1. Update Topnav Unread Badge
-                const badge = document.getElementById('topnavNotifBadge');
-                if (badge) {
-                    if (data.unread_count > 0) {
-                        badge.textContent = data.unread_count;
-                        badge.classList.remove('d-none');
-                    } else {
-                        badge.classList.add('d-none');
-                    }
-                }
+            setSyncIndicator(false, true);
 
-                // 2. Update Topnav Count Label
-                const countLabel = document.getElementById('topnavNotifCount');
-                if (countLabel) {
-                    countLabel.textContent = `${data.unread_count} unread`;
-                }
-
-                // 3. Update Dropdown Items List
-                const notifList = document.getElementById('topnavNotifList');
-                if (notifList && Array.isArray(data.dropdown_items) && data.dropdown_items.length > 0) {
-                    let html = '';
-                    data.dropdown_items.forEach(item => {
-                        html += `
-                            <div class="notif-item ${item.unread ? 'notif-unread' : ''}">
-                                <div class="notif-icon notif-icon-${escapeHtml(item.type)}">
-                                    <i class="bi ${escapeHtml(item.icon)}"></i>
-                                </div>
-                                <div class="notif-body">
-                                    <div class="notif-text">${escapeHtml(item.text)}</div>
-                                    <div class="notif-time"><i class="bi bi-clock me-1"></i>${escapeHtml(item.time)}</div>
-                                </div>
-                            </div>`;
-                    });
-                    notifList.innerHTML = html;
-                }
-
-                // 4. Update KPI Summary Counters if on Alerts Page
-                if (data.summary) {
-                    const kpiTotal = document.getElementById('kpiTotalAlerts');
-                    const kpiCrit  = document.getElementById('kpiCriticalCount');
-                    const kpiHw    = document.getElementById('kpiHardwareCount');
-
-                    if (kpiTotal) kpiTotal.textContent = data.summary.total;
-                    if (kpiCrit)  kpiCrit.textContent  = data.summary.critical;
-                    if (kpiHw)    kpiHw.textContent    = data.summary.hardware;
-
-                    const filterAll = document.getElementById('filterAllCount');
-                    const filterCrit = document.getElementById('filterCriticalCount');
-                    const filterHw = document.getElementById('filterHardwareCount');
-
-                    if (filterAll)  filterAll.textContent  = data.summary.total;
-                    if (filterCrit) filterCrit.textContent = data.summary.critical;
-                    if (filterHw)   filterHw.textContent   = data.summary.hardware;
-                }
-
-                // 5. Prepend New Alerts to Live Stream if present
-                if (Array.isArray(data.new_alerts) && data.new_alerts.length > 0) {
-                    const streamContainer = document.getElementById('alertStreamList');
-                    const emptyState = document.getElementById('alertStreamEmpty');
-                    if (emptyState) emptyState.classList.add('d-none');
-
-                    data.new_alerts.forEach(alert => {
-                        if (alert.id > lastSeenId) {
-                            lastSeenId = alert.id;
-                        }
-
-                        // Trigger Web Notification / Toast if enabled
-                        if (data.web_notif_enabled && window.VendoLink) {
+            // 1. Notifications & Header Bell
+            if (data.notif) {
+                updateBellAndDropdown(data.notif);
+                if (Array.isArray(data.notif.new_items) && data.notif.new_items.length > 0) {
+                    appendAlertsToStream(data.notif.new_items);
+                    if (data.events && data.events.web_notif_enabled && window.VendoLink) {
+                        data.notif.new_items.slice(0, 3).forEach(alert => {
                             if (typeof window.VendoLink.toast === 'function') {
-                                window.VendoLink.toast(alert.title + ': ' + alert.message, alert.type === 'danger' ? 'danger' : 'warning', 6000);
+                                window.VendoLink.toast(`${alert.title}: ${alert.message}`, alert.type === 'danger' ? 'danger' : 'warning', 6000);
                             }
                             if (typeof window.VendoLink.sendBackgroundNotification === 'function') {
                                 window.VendoLink.sendBackgroundNotification(alert.title, alert.message, alert.action_link || `${baseUrl}/dashboard/alerts.php`);
                             }
-                        }
+                        });
+                    }
+                }
+                if (typeof data.notif.latest_id === 'number' && data.notif.latest_id >= lastNotifId) {
+                    lastNotifId = data.notif.latest_id;
+                    saveCursor('notif_id', lastNotifId);
+                }
+            }
 
-                        // Prepend card to live stream if element exists and not already rendered
-                        if (streamContainer && !document.getElementById(`alert-card-${alert.id}`)) {
-                            const card = document.createElement('div');
-                            card.className = `alert-card-item p-3 rounded-3 d-flex align-items-start gap-3 border border-info border-opacity-50`;
-                            card.id = `alert-card-${alert.id}`;
-                            card.innerHTML = `
-                                <div class="notif-icon notif-icon-${escapeHtml(alert.type)} p-2 rounded-3 flex-shrink-0">
-                                    <i class="bi ${escapeHtml(alert.icon)} fs-5"></i>
-                                </div>
-                                <div class="flex-grow-1 min-w-0">
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                                        <h6 class="font-bold mb-0 text-light me-2">
-                                            ${escapeHtml(alert.title)}
-                                            <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 ms-1" style="font-size: 0.7rem;">NEW</span>
-                                        </h6>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25">
-                                                ${escapeHtml(alert.badge)}
-                                            </span>
-                                            <span class="text-muted small">
-                                                <i class="bi bi-clock me-1"></i>${escapeHtml(alert.formatted_time)}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <p class="text-muted mb-0 small line-height-md">
-                                        ${escapeHtml(alert.message)}
-                                    </p>
-                                </div>`;
-                            streamContainer.insertBefore(card, streamContainer.firstChild);
-                            initLucideIcons(card);
+            // 2. Coin Insertion & Transaction Toasts
+            if (data.events) {
+                if (!isFirstPoll && Array.isArray(data.events.coin_events) && data.events.coin_events.length > 0 && data.events.web_notif_enabled) {
+                    data.events.coin_events.slice(0, 2).forEach(ev => {
+                        if (window.VendoLink && typeof window.VendoLink.toast === 'function') {
+                            const amt = Number(ev.last_coin_amount || 0).toFixed(2);
+                            const crd = Number(ev.live_credit || 0).toFixed(2);
+                            window.VendoLink.toast(`Coin inserted on ${ev.machine_name}: +₱${amt} (Credit: ₱${crd})`, 'info', 5000);
                         }
                     });
                 }
+                if (!isFirstPoll && Array.isArray(data.events.new_transactions) && data.events.new_transactions.length > 0 && data.events.web_notif_enabled) {
+                    data.events.new_transactions.slice(0, 2).forEach(tx => {
+                        if (window.VendoLink && typeof window.VendoLink.toast === 'function') {
+                            window.VendoLink.toast(`Sale completed on ${tx.machine_name}: ${tx.service_name} (${tx.amount_formatted})`, 'success', 5000);
+                        }
+                    });
+                }
+
+                if (typeof data.events.latest_tx_id === 'number' && data.events.latest_tx_id >= lastTxId) {
+                    lastTxId = data.events.latest_tx_id;
+                    saveCursor('tx_id', lastTxId);
+                }
+                if (typeof data.events.latest_coin_seq === 'number' && data.events.latest_coin_seq >= lastCoinSeq) {
+                    lastCoinSeq = data.events.latest_coin_seq;
+                    saveCursor('coin_seq', lastCoinSeq);
+                }
+            }
+            if (isFirstPoll) {
+                cursorsInitialized = true;
+                saveCursor('inited', '1');
+            }
+
+            // 3. Machine Switcher & Active Unit Header
+            updateSwitcherStatuses(data.switcher, data.active_machine);
+
+            // 4. Notify Current Page Subscribers
+            document.dispatchEvent(new CustomEvent('vendolink:live-sync', { detail: data }));
+
+            if (isManual && window.VendoLink && typeof window.VendoLink.toast === 'function') {
+                window.VendoLink.toast('Live data synchronized.', 'success', 2000);
             }
         } catch (err) {
-            console.debug('[VendoLink] Notification poll notice:', err);
+            setSyncIndicator(false, false);
+            console.debug('[VendoLink] LiveSync retry notice:', err);
         } finally {
-            isPolling = false;
-            if (isManual && refreshBtn) {
-                const icon = refreshBtn.querySelector('i, svg');
-                if (icon) icon.classList.remove('spin-icon');
-            }
+            isSyncing = false;
         }
     }
 
-    // Expose manual trigger
+    function scheduleLoop() {
+        if (timerId) clearInterval(timerId);
+        timerId = setInterval(function () {
+            syncNow(false);
+        }, 4000);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            syncNow(false);
+        }
+    });
+    window.addEventListener('focus', function () {
+        syncNow(false);
+    });
+
     window.VendoLink = window.VendoLink || {};
+    window.VendoLink.LiveSync = {
+        syncNow: function () { return syncNow(true); },
+        getScope: detectScope
+    };
     window.VendoLink.refreshAlertsFeed = function () {
-        pollNotifications(true);
+        return syncNow(true);
     };
 
-    // Poll every 10 seconds in background
-    setInterval(function () {
-        pollNotifications(false);
-    }, 10000);
+    // Initial baseline sync right after page boot + background loop
+    setTimeout(function () { syncNow(false); }, 600);
+    scheduleLoop();
 }
 
 // ============================================================

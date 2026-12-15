@@ -43,6 +43,7 @@ if ($activeMachType === 'air_blower' || stripos($s2Title, 'Blower') !== false) {
 <!-- ============================================================
      0. Low Tank Alert Banners (Water / Soap Floaters)
      ============================================================ -->
+<div id="dashboardTankAlerts">
 <?php
 if (!empty($machineInfo) && $activeMachType === 'carwash') {
     $machineAlerts = (new Machine())->getMachineAlerts($machineInfo, $maintItems ?? []);
@@ -67,6 +68,7 @@ if (!empty($machineInfo) && $activeMachType === 'carwash') {
     endforeach;
 }
 ?>
+</div>
 
 <!-- ============================================================
      1. Maintenance — Compact Status Card
@@ -82,29 +84,23 @@ $hasDue = !empty($dueItems);
 $dueCount = count($dueItems);
 $totalMaintCount = count($maintItems);
 ?>
-<div class="report-section-card mb-4 p-3">
+<div class="report-section-card mb-4 p-3" id="dashboardMaintBanner">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div class="d-flex align-items-center gap-3">
-            <div class="stat-card-icon rounded-circle d-flex align-items-center justify-content-center"
+            <div id="dashMaintIconWrap" class="stat-card-icon rounded-circle d-flex align-items-center justify-content-center"
                  style="width: 42px; height: 42px; background: <?= $hasDue ? 'rgba(234, 179, 8, 0.15)' : 'rgba(34, 197, 94, 0.15)' ?>; color: <?= $hasDue ? '#eab308' : '#22c55e' ?>;">
-                <i class="bi <?= $hasDue ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill' ?> fs-5"></i>
+                <i id="dashMaintIcon" class="bi <?= $hasDue ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill' ?> fs-5"></i>
             </div>
             <div>
                 <div class="d-flex align-items-center gap-2">
-                    <h6 class="mb-0 fw-bold <?= $hasDue ? 'text-warning' : 'text-success' ?>">
+                    <h6 id="dashMaintHeading" class="mb-0 fw-bold <?= $hasDue ? 'text-warning' : 'text-success' ?>">
                         <?= $hasDue ? 'Maintenance due' : 'No maintenance due' ?>
                     </h6>
-                    <?php if ($hasDue): ?>
-                        <span class="badge bg-warning-subtle text-warning border border-warning" style="font-size: 0.72rem;">
-                            <?= $dueCount ?> pending reminder<?= $dueCount === 1 ? '' : 's' ?>
-                        </span>
-                    <?php else: ?>
-                        <span class="badge bg-success-subtle text-success border border-success" style="font-size: 0.72rem;">
-                            <?= $totalMaintCount ?> active reminder<?= $totalMaintCount === 1 ? '' : 's' ?>
-                        </span>
-                    <?php endif; ?>
+                    <span id="dashMaintBadge" class="badge <?= $hasDue ? 'bg-warning-subtle text-warning border border-warning' : 'bg-success-subtle text-success border border-success' ?>" style="font-size: 0.72rem;">
+                        <?= $hasDue ? ($dueCount . ' pending reminder' . ($dueCount === 1 ? '' : 's')) : ($totalMaintCount . ' active reminder' . ($totalMaintCount === 1 ? '' : 's')) ?>
+                    </span>
                 </div>
-                <div class="text-muted small mt-0.5">
+                <div id="dashMaintSubtext" class="text-muted small mt-0.5">
                     <?php if ($hasDue): ?>
                         <?= implode(', ', array_map(fn($it) => e($it['name']), array_slice($dueItems, 0, 3))) ?><?= count($dueItems) > 3 ? '...' : '' ?>
                     <?php else: ?>
@@ -114,7 +110,7 @@ $totalMaintCount = count($maintItems);
             </div>
         </div>
         <div>
-            <a href="<?= BASE_URL ?>/dashboard/maintenance.php" class="btn btn-sm <?= $hasDue ? 'btn-warning text-dark fw-semibold' : 'btn-outline-primary' ?>">
+            <a id="dashMaintBtn" href="<?= BASE_URL ?>/dashboard/maintenance.php" class="btn btn-sm <?= $hasDue ? 'btn-warning text-dark fw-semibold' : 'btn-outline-primary' ?>">
                 <i class="bi bi-wrench-adjustable me-1"></i><?= term('view_maintenance', 'View Maintenance') ?>
             </a>
         </div>
@@ -131,7 +127,7 @@ $totalMaintCount = count($maintItems);
         <a href="<?= BASE_URL ?>/dashboard/sales.php?date_from=<?= $today ?>&date_to=<?= $today ?>" class="admin-stat-card text-decoration-none" title="<?= term('view_sales', 'View Sales') ?>">
             <div>
                 <div class="admin-stat-label"><?= (!empty($allMachineMetrics) && count($allMachineMetrics) > 1) ? "Total Today's Revenue" : "Today's Revenue" ?></div>
-                <div class="admin-stat-value text-white">₱<?= number_format($todayStats['total_revenue'], 2) ?></div>
+                <div class="admin-stat-value text-white" id="kpiTodayRevenue">₱<?= number_format($todayStats['total_revenue'], 2) ?></div>
                 <div class="admin-stat-secondary text-success">
                     <i class="bi bi-calendar-event me-1"></i><?= (!empty($allMachineMetrics) && count($allMachineMetrics) > 1) ? count($allMachineMetrics) . ' Machines Total' : term('todays_sales', "Today's Sales") ?>
                 </div>
@@ -147,11 +143,11 @@ $totalMaintCount = count($maintItems);
         <a href="<?= BASE_URL ?>/dashboard/sales.php" class="admin-stat-card text-decoration-none" title="<?= term('view_history', 'View History') ?>">
             <div>
                 <div class="admin-stat-label">Today's Transactions</div>
-                <div class="admin-stat-value text-white"><?= number_format($todayStats['total_transactions']) ?></div>
+                <div class="admin-stat-value text-white" id="kpiTodayTxCount"><?= number_format($todayStats['total_transactions']) ?></div>
                 <div class="admin-stat-secondary">
                     <span class="text-info"><i class="bi bi-receipt me-1"></i>Completed</span>
                     <span class="text-slate-500 mx-1">&bull;</span>
-                    <span class="text-slate-400">Avg. ₱<?= number_format($todayStats['avg_transaction_value'], 2) ?></span>
+                    <span class="text-slate-400" id="kpiTodayAvg">Avg. ₱<?= number_format($todayStats['avg_transaction_value'], 2) ?></span>
                 </div>
             </div>
             <div class="admin-stat-icon" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.25); color: #38bdf8;">
@@ -165,11 +161,11 @@ $totalMaintCount = count($maintItems);
         <a href="<?= BASE_URL ?>/dashboard/sales.php?service=water" class="admin-stat-card text-decoration-none" title="<?= e($s1Title) ?> Sales">
             <div>
                 <div class="admin-stat-label"><?= e($s1Title) ?> Sales</div>
-                <div class="admin-stat-value text-white">₱<?= number_format($todayStats['water_revenue'], 2) ?></div>
+                <div class="admin-stat-value text-white" id="kpiWaterRevenue">₱<?= number_format($todayStats['water_revenue'], 2) ?></div>
                 <div class="admin-stat-secondary">
-                    <span style="color: #38bdf8;"><i class="bi <?= $s1Icon ?> me-1"></i><?= $todayStats['water_share'] ?>% Share</span>
+                    <span style="color: #38bdf8;"><i class="bi <?= $s1Icon ?> me-1"></i><span id="kpiWaterShare"><?= $todayStats['water_share'] ?>% Share</span></span>
                     <span class="text-slate-500 mx-1">&bull;</span>
-                    <span class="text-slate-400"><?= number_format($todayStats['water_count']) ?> txns</span>
+                    <span class="text-slate-400" id="kpiWaterCount"><?= number_format($todayStats['water_count']) ?> txns</span>
                 </div>
             </div>
             <div class="admin-stat-icon" style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); color: #38bdf8;">
@@ -183,11 +179,11 @@ $totalMaintCount = count($maintItems);
         <a href="<?= BASE_URL ?>/dashboard/sales.php?service=soap" class="admin-stat-card text-decoration-none" title="<?= e($s2Title) ?> Sales">
             <div>
                 <div class="admin-stat-label"><?= e($s2Title) ?> Sales</div>
-                <div class="admin-stat-value text-white">₱<?= number_format($todayStats['soap_revenue'], 2) ?></div>
+                <div class="admin-stat-value text-white" id="kpiSoapRevenue">₱<?= number_format($todayStats['soap_revenue'], 2) ?></div>
                 <div class="admin-stat-secondary">
-                    <span class="text-warning"><i class="bi <?= $s2Icon ?> me-1"></i><?= $todayStats['soap_share'] ?>% Share</span>
+                    <span class="text-warning"><i class="bi <?= $s2Icon ?> me-1"></i><span id="kpiSoapShare"><?= $todayStats['soap_share'] ?>% Share</span></span>
                     <span class="text-slate-500 mx-1">&bull;</span>
-                    <span class="text-slate-400"><?= number_format($todayStats['soap_count']) ?> txns</span>
+                    <span class="text-slate-400" id="kpiSoapCount"><?= number_format($todayStats['soap_count']) ?> txns</span>
                 </div>
             </div>
             <div class="admin-stat-icon" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24;">
@@ -734,7 +730,7 @@ $totalMaintCount = count($maintItems);
                         Comparison of customer utilization between Water and Soap services.
                     </p>
                 </div>
-                <span class="vl-badge-machine font-monospace">
+                <span class="vl-badge-machine font-monospace" id="perfTxBadge">
                     <?= number_format($todayStats['total_transactions']) ?> Tx
                 </span>
             </div>
@@ -751,17 +747,17 @@ $totalMaintCount = count($maintItems);
                             <span class="text-muted small ms-1">&bull; Current Rate: ₱<?= number_format((float)$waterService['coin_value'], 2) ?> / <?= Transaction::formatDuration((int)$waterService['service_seconds']) ?></span>
                         </div>
                     </div>
-                    <span class="badge bg-info-subtle text-info border border-info">
+                    <span class="badge bg-info-subtle text-info border border-info" id="perfWaterShare">
                         <?= $todayStats['water_share'] ?>% of Sales
                     </span>
                 </div>
                 <div class="d-flex justify-content-between text-light small mb-2">
-                    <span>Revenue: <strong class="text-info">₱<?= number_format($todayStats['water_revenue'], 2) ?></strong></span>
-                    <span>Volume: <strong><?= number_format($todayStats['water_count']) ?> tx</strong></span>
-                    <span>Purchased: <strong><?= e($todayStats['water_purchased_label']) ?></strong></span>
+                    <span>Revenue: <strong class="text-info" id="perfWaterRev">₱<?= number_format($todayStats['water_revenue'], 2) ?></strong></span>
+                    <span>Volume: <strong id="perfWaterVol"><?= number_format($todayStats['water_count']) ?> tx</strong></span>
+                    <span>Purchased: <strong id="perfWaterTime"><?= e($todayStats['water_purchased_label']) ?></strong></span>
                 </div>
                 <div class="progress bg-dark" style="height: 6px;">
-                    <div class="progress-bar bg-info" role="progressbar"
+                    <div class="progress-bar bg-info" role="progressbar" id="perfWaterBar"
                          style="width: <?= $todayStats['water_share'] ?>%;"
                          aria-valuenow="<?= $todayStats['water_share'] ?>" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
@@ -784,17 +780,17 @@ $totalMaintCount = count($maintItems);
                             <span class="text-muted small ms-1">&bull; Current Rate: ₱<?= number_format((float)$soapService['coin_value'], 2) ?> / <?= Transaction::formatDuration((int)$soapService['service_seconds']) ?></span>
                         </div>
                     </div>
-                    <span class="badge bg-warning-subtle text-warning border border-warning">
+                    <span class="badge bg-warning-subtle text-warning border border-warning" id="perfSoapShare">
                         <?= $todayStats['soap_share'] ?>% of Sales
                     </span>
                 </div>
                 <div class="d-flex justify-content-between text-light small mb-2">
-                    <span>Revenue: <strong class="text-warning">₱<?= number_format($todayStats['soap_revenue'], 2) ?></strong></span>
-                    <span>Volume: <strong><?= number_format($todayStats['soap_count']) ?> tx</strong></span>
-                    <span>Purchased: <strong><?= e($todayStats['soap_purchased_label']) ?></strong></span>
+                    <span>Revenue: <strong class="text-warning" id="perfSoapRev">₱<?= number_format($todayStats['soap_revenue'], 2) ?></strong></span>
+                    <span>Volume: <strong id="perfSoapVol"><?= number_format($todayStats['soap_count']) ?> tx</strong></span>
+                    <span>Purchased: <strong id="perfSoapTime"><?= e($todayStats['soap_purchased_label']) ?></strong></span>
                 </div>
                 <div class="progress bg-dark" style="height: 6px;">
-                    <div class="progress-bar bg-warning" role="progressbar"
+                    <div class="progress-bar bg-warning" role="progressbar" id="perfSoapBar"
                          style="width: <?= $todayStats['soap_share'] ?>%;"
                          aria-valuenow="<?= $todayStats['soap_share'] ?>" aria-valuemin="0" aria-valuemax="100"></div>
                 </div>
@@ -931,9 +927,15 @@ $totalMaintCount = count($maintItems);
                 </p>
             </div>
         </div>
-        <span id="rackCoinBadge" class="badge font-monospace" style="background: <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.15)' : ($cardMaintLocked ? 'rgba(239,68,68,.15)' : 'rgba(15,23,42,.8)') ?>; border: 1px solid <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.4)' : ($cardMaintLocked ? 'rgba(239,68,68,.4)' : 'rgba(148,163,184,.3)') ?>; color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#94a3b8') ?>;">
-            <?= $mStatus !== 'online' ? 'OFF' : ($coinSlotOn ? '12V Powered' : 'Disabled') ?>
-        </span>
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+            <?php $liveCreditNow = (float) ($machineInfo['live_credit'] ?? 0); ?>
+            <span id="rackLiveCreditBadge" class="badge font-monospace <?= $liveCreditNow > 0 ? '' : 'd-none' ?>" style="background: rgba(56,189,248,.16); border: 1px solid rgba(56,189,248,.4); color: #38bdf8;">
+                Credit: ₱<?= number_format($liveCreditNow, 2) ?>
+            </span>
+            <span id="rackCoinBadge" class="badge font-monospace" style="background: <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.15)' : ($cardMaintLocked ? 'rgba(239,68,68,.15)' : 'rgba(15,23,42,.8)') ?>; border: 1px solid <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.4)' : ($cardMaintLocked ? 'rgba(239,68,68,.4)' : 'rgba(148,163,184,.3)') ?>; color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#94a3b8') ?>;">
+                <?= $mStatus !== 'online' ? 'OFF' : ($coinSlotOn ? '12V Powered' : 'Disabled') ?>
+            </span>
+        </div>
     </div>
 
     <!-- Footer Strip: Today's Hardware Runtime & Action Button -->
@@ -954,98 +956,219 @@ $totalMaintCount = count($maintItems);
 <!-- Real-time Poller for Dashboard Machine Status -->
 <script>
 (function() {
-    function pollMachineTelemetry() {
-        fetch('<?= BASE_URL ?>/api/machine_status.php')
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (!data || !data.success) return;
-                var ctrlBadge = document.getElementById('rackControllerBadge');
-                var chipIcon = document.getElementById('rackChipIcon');
-                var o1Card = document.getElementById('rackCardOutlet1');
-                var o1Dot = document.getElementById('rackDotOutlet1');
-                var o1State = document.getElementById('rackStateOutlet1');
-                var o2Card = document.getElementById('rackCardOutlet2');
-                var o2Dot = document.getElementById('rackDotOutlet2');
-                var o2State = document.getElementById('rackStateOutlet2');
-                var coinCard = document.getElementById('rackCoinCard');
-                var coinIcon = document.getElementById('rackCoinIcon');
-                var coinSubtext = document.getElementById('rackCoinSubtext');
-                var coinBadge = document.getElementById('rackCoinBadge');
-                var runtimeText = document.getElementById('rackRuntimeText');
-
-                if (!data.is_connected) {
-                    if (chipIcon) chipIcon.style.color = '#64748b';
-                    if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #64748b;"></i>Offline &bull; Disconnected</span>';
-                    if (o1Card) o1Card.style.opacity = '0.55';
-                    if (o1Dot) o1Dot.style.background = '#64748b';
-                    if (o1State) o1State.innerHTML = '<span class="font-monospace text-muted small">DE-ENERGIZED (OFF)</span>';
-                    if (o2Card) o2Card.style.opacity = '0.55';
-                    if (o2Dot) o2Dot.style.background = '#64748b';
-                    if (o2State) o2State.innerHTML = '<span class="font-monospace text-muted small">DE-ENERGIZED (OFF)</span>';
-                    if (coinCard) coinCard.style.opacity = '0.6';
-                    if (coinIcon) coinIcon.style.color = '#64748b';
-                    if (coinSubtext) coinSubtext.textContent = 'No controller heartbeat \u2022 12V coin power disconnected';
-                    if (coinBadge) {
-                        coinBadge.style = 'background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;';
-                        coinBadge.textContent = 'OFF';
-                    }
-                    if (runtimeText) runtimeText.textContent = 'Unavailable (Awaiting ESP32)';
-                } else {
-                    if (chipIcon) chipIcon.style.color = data.maintenance_locked ? '#fbbf24' : '#38bdf8';
-                    if (data.maintenance_locked) {
-                        var safeReason = data.maintenance_reason ? String(data.maintenance_reason).replace(/[<>&"]/g, '') : '';
-                        if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); color: #fbbf24;"><i class="bi bi-tools me-1"></i>Under Maintenance' + (safeReason ? ' &bull; Needs ' + safeReason : '') + '</span>';
-                    } else if (data.is_dispensing) {
-                        if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(6,182,212,.15); border: 1px solid rgba(6,182,212,.4); color: #22d3ee;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #06b6d4;"></i>Dispensing Active</span>';
-                    } else {
-                        if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.35); color: #34d399;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #10b981;"></i>Online &bull; ' + (data.ip_address || '192.168.x.x') + '</span>';
-                    }
-
-                    if (o1Card) o1Card.style.opacity = '1';
-                    if (data.outlet1 && data.outlet1.is_running) {
-                        if (o1Dot) o1Dot.style.background = '#22d3ee';
-                        if (o1State) o1State.innerHTML = '<span class="font-monospace text-info fw-bold small"><i class="bi bi-activity me-1"></i>RUNNING ' + data.outlet1.remaining_clock + '</span>';
-                    } else {
-                        if (o1Dot) o1Dot.style.background = '#38bdf8';
-                        if (o1State) o1State.innerHTML = '<span class="font-monospace text-slate-300 small">STANDBY (IDLE)</span>';
-                    }
-
-                    if (o2Card) o2Card.style.opacity = '1';
-                    if (data.outlet2 && data.outlet2.is_running) {
-                        if (o2Dot) o2Dot.style.background = '#fbbf24';
-                        if (o2State) o2State.innerHTML = '<span class="font-monospace text-warning fw-bold small"><i class="bi bi-activity me-1"></i>RUNNING ' + data.outlet2.remaining_clock + '</span>';
-                    } else {
-                        if (o2Dot) o2Dot.style.background = '#fbbf24';
-                        if (o2State) o2State.innerHTML = '<span class="font-monospace text-slate-300 small">STANDBY (IDLE)</span>';
-                    }
-
-                    if (coinCard) coinCard.style.opacity = '1';
-                    if (data.coin_slot && data.coin_slot.powered) {
-                        if (coinIcon) coinIcon.style.color = '#22c55e';
-                        if (coinSubtext) coinSubtext.textContent = data.coin_slot.subtext;
-                        if (coinBadge) {
-                            coinBadge.style = 'background: rgba(34,197,94,.15); border: 1px solid rgba(34,197,94,.4); color: #22c55e;';
-                            coinBadge.textContent = '12V Powered';
-                        }
-                    } else {
-                        if (coinIcon) coinIcon.style.color = '#ef4444';
-                        if (coinSubtext) coinSubtext.textContent = (data.coin_slot && data.coin_slot.subtext) ? data.coin_slot.subtext : '12V supply cut off';
-                        if (coinBadge) {
-                            coinBadge.style = 'background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); color: #ef4444;';
-                            coinBadge.textContent = 'Disabled';
-                        }
-                    }
-
-                    if (runtimeText && data.runtime) {
-                        runtimeText.textContent = data.runtime.today_formatted;
-                    }
-                }
-            })
-            .catch(function(err) {
-                // Silently handle polling errors
-            });
+    function money(val) {
+        return '₱' + Number(val || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
-    setInterval(pollMachineTelemetry, 3000);
+    function esc(str) {
+        var d = document.createElement('div');
+        d.textContent = str == null ? '' : String(str);
+        return d.innerHTML;
+    }
+
+    function applyRackTelemetry(data) {
+        if (!data) return;
+        var ctrlBadge = document.getElementById('rackControllerBadge');
+        var chipIcon = document.getElementById('rackChipIcon');
+        var o1Card = document.getElementById('rackCardOutlet1');
+        var o1Dot = document.getElementById('rackDotOutlet1');
+        var o1State = document.getElementById('rackStateOutlet1');
+        var o2Card = document.getElementById('rackCardOutlet2');
+        var o2Dot = document.getElementById('rackDotOutlet2');
+        var o2State = document.getElementById('rackStateOutlet2');
+        var coinCard = document.getElementById('rackCoinCard');
+        var coinIcon = document.getElementById('rackCoinIcon');
+        var coinSubtext = document.getElementById('rackCoinSubtext');
+        var coinBadge = document.getElementById('rackCoinBadge');
+        var creditBadge = document.getElementById('rackLiveCreditBadge');
+        var runtimeText = document.getElementById('rackRuntimeText');
+
+        if (creditBadge) {
+            var creditNum = Number(data.live_credit || 0);
+            if (creditNum > 0) {
+                creditBadge.textContent = 'Credit: ' + money(creditNum);
+                creditBadge.classList.remove('d-none');
+            } else {
+                creditBadge.classList.add('d-none');
+            }
+        }
+
+        if (!data.is_connected) {
+            if (chipIcon) chipIcon.style.color = '#64748b';
+            if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #64748b;"></i>Offline &bull; Disconnected</span>';
+            if (o1Card) o1Card.style.opacity = '0.55';
+            if (o1Dot) o1Dot.style.background = '#64748b';
+            if (o1State) o1State.innerHTML = '<span class="font-monospace text-muted small">DE-ENERGIZED (OFF)</span>';
+            if (o2Card) o2Card.style.opacity = '0.55';
+            if (o2Dot) o2Dot.style.background = '#64748b';
+            if (o2State) o2State.innerHTML = '<span class="font-monospace text-muted small">DE-ENERGIZED (OFF)</span>';
+            if (coinCard) coinCard.style.opacity = '0.6';
+            if (coinIcon) coinIcon.style.color = '#64748b';
+            if (coinSubtext) coinSubtext.textContent = 'No controller heartbeat \u2022 12V coin power disconnected';
+            if (coinBadge) {
+                coinBadge.style = 'background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;';
+                coinBadge.textContent = 'OFF';
+            }
+            if (runtimeText) runtimeText.textContent = 'Unavailable (Awaiting ESP32)';
+            return;
+        }
+
+        if (chipIcon) chipIcon.style.color = data.maintenance_locked ? '#fbbf24' : '#38bdf8';
+        if (data.maintenance_locked) {
+            var safeReason = esc(data.maintenance_reason || '');
+            if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); color: #fbbf24;"><i class="bi bi-tools me-1"></i>Under Maintenance' + (safeReason ? ' &bull; Needs ' + safeReason : '') + '</span>';
+        } else if (data.is_dispensing) {
+            if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(6,182,212,.15); border: 1px solid rgba(6,182,212,.4); color: #22d3ee;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #06b6d4;"></i>Dispensing Active</span>';
+        } else {
+            if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.35); color: #34d399;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #10b981;"></i>Online &bull; ' + esc(data.ip_address || '192.168.x.x') + '</span>';
+        }
+
+        if (o1Card) o1Card.style.opacity = '1';
+        if (data.outlet1 && data.outlet1.is_running) {
+            if (o1Dot) o1Dot.style.background = '#22d3ee';
+            if (o1State) o1State.innerHTML = '<span class="font-monospace text-info fw-bold small"><i class="bi bi-activity me-1"></i>RUNNING ' + esc(data.outlet1.remaining_clock) + '</span>';
+        } else {
+            if (o1Dot) o1Dot.style.background = '#38bdf8';
+            if (o1State) o1State.innerHTML = '<span class="font-monospace text-slate-300 small">STANDBY (IDLE)</span>';
+        }
+
+        if (o2Card) o2Card.style.opacity = '1';
+        if (data.outlet2 && data.outlet2.is_running) {
+            if (o2Dot) o2Dot.style.background = '#fbbf24';
+            if (o2State) o2State.innerHTML = '<span class="font-monospace text-warning fw-bold small"><i class="bi bi-activity me-1"></i>RUNNING ' + esc(data.outlet2.remaining_clock) + '</span>';
+        } else {
+            if (o2Dot) o2Dot.style.background = '#fbbf24';
+            if (o2State) o2State.innerHTML = '<span class="font-monospace text-slate-300 small">STANDBY (IDLE)</span>';
+        }
+
+        if (coinCard) coinCard.style.opacity = '1';
+        if (data.coin_slot && data.coin_slot.powered) {
+            if (coinIcon) coinIcon.style.color = '#22c55e';
+            if (coinSubtext) coinSubtext.textContent = data.coin_slot.subtext;
+            if (coinBadge) {
+                coinBadge.style = 'background: rgba(34,197,94,.15); border: 1px solid rgba(34,197,94,.4); color: #22c55e;';
+                coinBadge.textContent = '12V Powered';
+            }
+        } else {
+            if (coinIcon) coinIcon.style.color = '#ef4444';
+            if (coinSubtext) coinSubtext.textContent = (data.coin_slot && data.coin_slot.subtext) ? data.coin_slot.subtext : '12V supply cut off';
+            if (coinBadge) {
+                coinBadge.style = 'background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); color: #ef4444;';
+                coinBadge.textContent = 'Disabled';
+            }
+        }
+
+        if (runtimeText && data.runtime) {
+            runtimeText.textContent = data.runtime.today_formatted;
+        }
+    }
+
+    function applyDashboardLiveSync(payload) {
+        if (!payload) return;
+        applyRackTelemetry(payload.active_machine);
+        if (payload.scope !== 'dashboard' || !payload.data) return;
+        var d = payload.data;
+
+        if (d.today_stats) {
+            var s = d.today_stats;
+            var el;
+            if ((el = document.getElementById('kpiTodayRevenue'))) el.textContent = money(s.total_revenue);
+            if ((el = document.getElementById('kpiTodayTxCount'))) el.textContent = Number(s.total_transactions || 0).toLocaleString();
+            if ((el = document.getElementById('kpiTodayAvg'))) el.textContent = 'Avg. ' + money(s.avg_transaction_value);
+            if ((el = document.getElementById('kpiWaterRevenue'))) el.textContent = money(s.water_revenue);
+            if ((el = document.getElementById('kpiWaterShare'))) el.textContent = (s.water_share || 0) + '% Share';
+            if ((el = document.getElementById('kpiWaterCount'))) el.textContent = Number(s.water_count || 0).toLocaleString() + ' txns';
+            if ((el = document.getElementById('kpiSoapRevenue'))) el.textContent = money(s.soap_revenue);
+            if ((el = document.getElementById('kpiSoapShare'))) el.textContent = (s.soap_share || 0) + '% Share';
+            if ((el = document.getElementById('kpiSoapCount'))) el.textContent = Number(s.soap_count || 0).toLocaleString() + ' txns';
+
+            if ((el = document.getElementById('perfTxBadge'))) el.textContent = Number(s.total_transactions || 0).toLocaleString() + ' Tx';
+            if ((el = document.getElementById('perfWaterRev'))) el.textContent = money(s.water_revenue);
+            if ((el = document.getElementById('perfWaterVol'))) el.textContent = Number(s.water_count || 0).toLocaleString() + ' tx';
+            if ((el = document.getElementById('perfWaterTime')) && s.water_purchased_label) el.textContent = s.water_purchased_label;
+            if ((el = document.getElementById('perfWaterShare'))) el.textContent = (s.water_share || 0) + '% of Sales';
+            if ((el = document.getElementById('perfWaterBar'))) el.style.width = (s.water_share || 0) + '%';
+
+            if ((el = document.getElementById('perfSoapRev'))) el.textContent = money(s.soap_revenue);
+            if ((el = document.getElementById('perfSoapVol'))) el.textContent = Number(s.soap_count || 0).toLocaleString() + ' tx';
+            if ((el = document.getElementById('perfSoapTime')) && s.soap_purchased_label) el.textContent = s.soap_purchased_label;
+            if ((el = document.getElementById('perfSoapShare'))) el.textContent = (s.soap_share || 0) + '% of Sales';
+            if ((el = document.getElementById('perfSoapBar'))) el.style.width = (s.soap_share || 0) + '%';
+        }
+
+        if (d.maintenance_banner) {
+            var mb = d.maintenance_banner;
+            var iconWrap = document.getElementById('dashMaintIconWrap');
+            var iconEl = document.getElementById('dashMaintIcon');
+            var headEl = document.getElementById('dashMaintHeading');
+            var badgeEl = document.getElementById('dashMaintBadge');
+            var subEl = document.getElementById('dashMaintSubtext');
+            var btnEl = document.getElementById('dashMaintBtn');
+            if (iconWrap && iconEl && headEl && badgeEl && subEl && btnEl) {
+                iconWrap.style.background = mb.has_due ? 'rgba(234, 179, 8, 0.15)' : 'rgba(34, 197, 94, 0.15)';
+                iconWrap.style.color = mb.has_due ? '#eab308' : '#22c55e';
+                iconEl.className = 'bi ' + (mb.has_due ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill') + ' fs-5';
+                headEl.className = 'mb-0 fw-bold ' + (mb.has_due ? 'text-warning' : 'text-success');
+                headEl.textContent = mb.has_due ? 'Maintenance due' : 'No maintenance due';
+                badgeEl.className = 'badge ' + (mb.has_due ? 'bg-warning-subtle text-warning border border-warning' : 'bg-success-subtle text-success border border-success');
+                badgeEl.textContent = mb.has_due
+                    ? (mb.due_count + ' pending reminder' + (mb.due_count === 1 ? '' : 's'))
+                    : (mb.total_count + ' active reminder' + (mb.total_count === 1 ? '' : 's'));
+                subEl.textContent = mb.has_due
+                    ? ((mb.due_preview || []).join(', ') + (mb.has_more ? '...' : ''))
+                    : 'All equipment servicing is up to date.';
+                btnEl.className = 'btn btn-sm ' + (mb.has_due ? 'btn-warning text-dark fw-semibold' : 'btn-outline-primary');
+            }
+        }
+
+        if (Array.isArray(d.tank_alerts)) {
+            var tankWrap = document.getElementById('dashboardTankAlerts');
+            if (tankWrap) {
+                var tankHtml = '';
+                d.tank_alerts.forEach(function(a) {
+                    tankHtml += '<div class="alert alert-warning border-warning bg-warning bg-opacity-10 text-warning d-flex align-items-center justify-content-between p-3 mb-4 rounded-3" style="border: 1px solid rgba(245, 158, 11, 0.3);">' +
+                        '<div class="d-flex align-items-center"><i class="bi ' + esc(a.icon || 'bi-droplet-half') + ' fs-3 me-3"></i>' +
+                        '<div><strong class="d-block text-warning mb-0 fs-6">' + esc(a.title) + '</strong><span class="small text-light">' + esc(a.message) + '</span></div></div>' +
+                        '<a href="<?= BASE_URL ?>/dashboard/machines.php" class="btn btn-sm btn-warning fw-bold text-dark ms-3"><i class="bi bi-gear-fill me-1"></i>Check Hardware</a></div>';
+                });
+                tankWrap.innerHTML = tankHtml;
+            }
+        }
+
+        if (d.today_chart && window.VendoLink && window.VendoLink.dashboardTodayChart) {
+            var chart = window.VendoLink.dashboardTodayChart;
+            if (Array.isArray(d.today_chart.labels)) chart.data.labels = d.today_chart.labels;
+            if (Array.isArray(d.today_chart.water_data)) chart.data.datasets[0].data = d.today_chart.water_data;
+            if (Array.isArray(d.today_chart.soap_data)) chart.data.datasets[1].data = d.today_chart.soap_data;
+            chart.update('none');
+        }
+
+        if (Array.isArray(d.recent_transactions)) {
+            var txWrap = document.getElementById('dashboardRecentTxWrap');
+            if (txWrap) {
+                if (d.recent_transactions.length === 0) {
+                    txWrap.innerHTML = '<div class="activity-empty py-3"><i class="bi bi-receipt" style="font-size: 1.8rem; color: var(--vl-text-muted);"></i><p class="text-muted mt-2 mb-0 small">No transactions recorded yet.</p></div>';
+                } else {
+                    var rowsHtml = '';
+                    d.recent_transactions.slice(0, 5).forEach(function(tx) {
+                        var icon = tx.service_key === 'water' ? 'bi-droplet-fill text-info' : 'bi-stars text-warning';
+                        rowsHtml += '<tr style="border-bottom: 1px solid rgba(255,255,255,.04); font-size: .84rem;">' +
+                            '<td class="ps-2"><span class="tx-id text-white fw-bold">' + esc(tx.formatted_id) + '</span></td>' +
+                            '<td><div class="d-flex align-items-center gap-1.5"><i class="bi ' + icon + '"></i><span class="text-light fw-medium">' + esc(tx.service_name) + '</span></div></td>' +
+                            '<td><strong class="text-success">' + esc(tx.amount_formatted) + '</strong></td>' +
+                            '<td><span class="text-light fw-medium"><i class="bi bi-clock-history me-1 text-primary-vl"></i>' + esc(tx.purchased_time_label) + '</span></td>' +
+                            '<td><span class="tx-badge tx-badge-' + esc(tx.status) + '">' + esc(tx.status_label) + '</span></td>' +
+                            '<td class="pe-2 text-end"><div class="text-light fw-medium small">' + esc(tx.formatted_time) + '</div><div class="text-muted" style="font-size: .72rem;">' + esc(tx.time_ago) + '</div></td>' +
+                            '</tr>';
+                    });
+                    txWrap.innerHTML = '<div class="table-responsive"><table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;"><thead><tr style="border-bottom: 1px solid var(--vl-border); color: var(--vl-text-muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em;"><th class="ps-2">ID</th><th>Service</th><th>Amount</th><th>Purchased Time</th><th>Status</th><th class="pe-2 text-end">Time</th></tr></thead><tbody id="dashboardRecentTxBody">' + rowsHtml + '</tbody></table></div>';
+                }
+            }
+        }
+    }
+
+    document.addEventListener('vendolink:live-sync', function(e) {
+        applyDashboardLiveSync(e.detail);
+    });
 })();
 </script>
 
@@ -1071,6 +1194,7 @@ $totalMaintCount = count($maintItems);
     $previewTxs = array_slice($recentTxs ?? [], 0, 5);
     ?>
 
+    <div id="dashboardRecentTxWrap">
     <?php if (empty($previewTxs)): ?>
     <div class="activity-empty py-3">
         <i class="bi bi-receipt" style="font-size: 1.8rem; color: var(--vl-text-muted);"></i>
@@ -1089,7 +1213,7 @@ $totalMaintCount = count($maintItems);
                     <th class="pe-2 text-end">Time</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="dashboardRecentTxBody">
                 <?php foreach ($previewTxs as $tx):
                     $txSvcName = !empty($tx['service_name']) ? preg_replace('/\s+Service$/i', '', $tx['service_name']) : '';
                     if (empty($txSvcName)) {
@@ -1153,6 +1277,7 @@ $totalMaintCount = count($maintItems);
         </table>
     </div>
     <?php endif; ?>
+    </div>
 </div>
 
 <script>

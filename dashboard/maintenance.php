@@ -213,7 +213,7 @@ if (!function_exists('runtime_label')) {
                                         <?= e($item['machine_name'] ?? $item['machine_code'] ?? 'Machine') ?> &bull; <?= e($item['service_name'] ?: 'Entire Machine') ?> &bull; <?= e(ucfirst($item['reminder_type'])) ?> reminder
                                     </p>
                                 </div>
-                                <span class="maintenance-status status-<?= e($item['status']) ?>">
+                                <span class="maintenance-status status-<?= e($item['status']) ?>" id="maintStatusBadge-<?= (int) $item['id'] ?>">
                                     <?= match($item['status']) {
                                         'soon'    => 'Due Soon',
                                         'due'     => 'Due Today',
@@ -235,11 +235,11 @@ if (!function_exists('runtime_label')) {
                                 <div class="d-flex align-items-center gap-1.5">
                                     <i class="bi bi-calendar3 text-primary-vl"></i>
                                     <span class="text-secondary small fw-semibold text-uppercase" style="letter-spacing: 0.04em;">NEXT DUE:</span>
-                                    <span class="text-light fw-medium">
+                                    <span class="text-light fw-medium" id="maintNextDue-<?= (int) $item['id'] ?>">
                                         <?= $item['next_due_date'] ? e($item['next_due_date']->format('M j, Y')) : 'Runtime only' ?>
                                     </span>
                                     <?php if ($item['runtime_interval_seconds']): ?>
-                                    <span class="text-muted small ms-1">(<i class="bi bi-stopwatch text-primary-vl"></i><?= runtime_label((int) $item['current_runtime_seconds'] - (int) $item['runtime_baseline_seconds']) ?> / <?= runtime_label((int) $item['runtime_interval_seconds']) ?>)</span>
+                                    <span class="text-muted small ms-1" id="maintRuntimeProg-<?= (int) $item['id'] ?>">(<i class="bi bi-stopwatch text-primary-vl"></i><?= runtime_label((int) $item['current_runtime_seconds'] - (int) $item['runtime_baseline_seconds']) ?> / <?= runtime_label((int) $item['runtime_interval_seconds']) ?>)</span>
                                     <?php endif; ?>
                                 </div>
 
@@ -651,7 +651,34 @@ if (!function_exists('runtime_label')) {
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <!-- VendoLink JS -->
-<script src="<?= ASSETS_URL ?>/js/app.js"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
+
+<script>
+document.addEventListener('vendolink:live-sync', function (e) {
+    const payload = e.detail;
+    if (!payload || payload.scope !== 'maintenance' || !payload.data || !Array.isArray(payload.data.items)) return;
+    function fmtRuntime(secs) {
+        const s = Math.max(0, Number(secs || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        return h + 'h ' + m + 'm';
+    }
+    const labels = { soon: 'Due Soon', due: 'Due Today', overdue: 'Overdue', ok: 'Normal', off: 'Turned Off' };
+    payload.data.items.forEach(function (it) {
+        const badge = document.getElementById('maintStatusBadge-' + it.id);
+        if (badge) {
+            badge.className = 'maintenance-status status-' + it.status;
+            badge.textContent = labels[it.status] || it.status;
+        }
+        const nextEl = document.getElementById('maintNextDue-' + it.id);
+        if (nextEl && it.next_due_label) nextEl.textContent = it.next_due_label;
+        const progEl = document.getElementById('maintRuntimeProg-' + it.id);
+        if (progEl && it.interval_seconds > 0) {
+            progEl.innerHTML = '(<i class="bi bi-stopwatch text-primary-vl"></i>' + fmtRuntime(it.used_seconds) + ' / ' + fmtRuntime(it.interval_seconds) + ')';
+        }
+    });
+});
+</script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {

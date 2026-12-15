@@ -71,8 +71,19 @@ if ($action === 'mark_read') {
     exit;
 }
 
-// Default action: 'poll'
+// Default action: 'poll' — release session lock immediately so polling never blocks navigation
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+require_once ROOT_PATH . '/models/Machine.php';
+(new Machine())->reconcileOfflineMachines($ownerId);
+
 $lastId = max(0, (int)($_GET['last_id'] ?? 0));
+$db = Database::getInstance();
+$latestId = (int)$db->query(
+    "SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id = :uid AND category != 'financial'",
+    [':uid' => $ownerId]
+)->fetchColumn();
 $unreadCount = $notifModel->getUnreadCount($ownerId);
 $summary     = $notifModel->getSummaryCounts($ownerId);
 $dropdown    = $notifModel->getRecentDropdown($ownerId, 5);
@@ -80,7 +91,6 @@ $dropdown    = $notifModel->getRecentDropdown($ownerId, 5);
 // Fetch any new alerts created since lastId for the Live Stream
 $newAlerts = [];
 if ($lastId > 0) {
-    $db = Database::getInstance();
     $sql = "SELECT id, category, type, title, message, icon, badge, is_critical, action_link, is_read, created_at
             FROM notifications
             WHERE user_id = :uid AND id > :last_id AND category != 'financial'
@@ -110,6 +120,7 @@ $webNotifEnabled = ($settingModel->get('inapp_notif_enabled', '1') === '1');
 echo json_encode([
     'success'            => true,
     'owner_id'           => $ownerId,
+    'latest_id'          => $latestId,
     'unread_count'       => $unreadCount,
     'summary'            => $summary,
     'dropdown_items'     => $dropdown,

@@ -676,8 +676,8 @@ if (!function_exists('tx_history_url')) {
                     <a href="<?= BASE_URL ?>/dashboard/sales.php?view=transactions" class="admin-stat-card text-decoration-none" title="View Transaction History">
                         <div>
                             <div class="admin-stat-label">Total Revenue</div>
-                            <div class="admin-stat-value text-white"><?= format_currency($lifetimeMetrics['total_revenue']) ?></div>
-                            <div class="admin-stat-secondary text-slate-400">
+                            <div class="admin-stat-value text-white" id="salesLifetimeRev"><?= format_currency($lifetimeMetrics['total_revenue']) ?></div>
+                            <div class="admin-stat-secondary text-slate-400" id="salesLifetimeCompleted">
                                 <?= number_format($lifetimeMetrics['completed_count']) ?> completed tx
                             </div>
                         </div>
@@ -692,7 +692,7 @@ if (!function_exists('tx_history_url')) {
                     <a href="<?= BASE_URL ?>/dashboard/sales.php?view=transactions" class="admin-stat-card text-decoration-none" title="View All Transactions">
                         <div>
                             <div class="admin-stat-label">Transaction Count</div>
-                            <div class="admin-stat-value text-white"><?= number_format($lifetimeMetrics['transaction_count']) ?></div>
+                            <div class="admin-stat-value text-white" id="salesLifetimeTx"><?= number_format($lifetimeMetrics['transaction_count']) ?></div>
                             <div class="admin-stat-secondary">
                                 <span class="text-info"><i class="bi bi-receipt me-1"></i>Total Logged</span>
                                 <span class="text-slate-500 mx-1">&bull;</span>
@@ -710,9 +710,9 @@ if (!function_exists('tx_history_url')) {
                     <a href="<?= BASE_URL ?>/dashboard/sales.php?service=water" class="admin-stat-card text-decoration-none" title="Filter by Water Service">
                         <div>
                             <div class="admin-stat-label">Water Sales</div>
-                            <div class="admin-stat-value text-white"><?= format_currency($lifetimeMetrics['water_revenue']) ?></div>
+                            <div class="admin-stat-value text-white" id="salesLifetimeWaterRev"><?= format_currency($lifetimeMetrics['water_revenue']) ?></div>
                             <div class="admin-stat-secondary">
-                                <span style="color: #38bdf8;"><i class="bi bi-droplet-fill me-1"></i><?= number_format($lifetimeMetrics['water_count']) ?> Sales</span>
+                                <span style="color: #38bdf8;"><i class="bi bi-droplet-fill me-1"></i><span id="salesLifetimeWaterCount"><?= number_format($lifetimeMetrics['water_count']) ?> Sales</span></span>
                                 <span class="text-slate-500 mx-1">&bull;</span>
                                 <span class="text-slate-400">Water service</span>
                             </div>
@@ -728,9 +728,9 @@ if (!function_exists('tx_history_url')) {
                     <a href="<?= BASE_URL ?>/dashboard/sales.php?service=soap" class="admin-stat-card text-decoration-none" title="Filter by Soap Service">
                         <div>
                             <div class="admin-stat-label">Soap Sales</div>
-                            <div class="admin-stat-value text-white"><?= format_currency($lifetimeMetrics['soap_revenue']) ?></div>
+                            <div class="admin-stat-value text-white" id="salesLifetimeSoapRev"><?= format_currency($lifetimeMetrics['soap_revenue']) ?></div>
                             <div class="admin-stat-secondary">
-                                <span class="text-warning"><i class="bi bi-stars me-1"></i><?= number_format($lifetimeMetrics['soap_count']) ?> Sales</span>
+                                <span class="text-warning"><i class="bi bi-stars me-1"></i><span id="salesLifetimeSoapCount"><?= number_format($lifetimeMetrics['soap_count']) ?> Sales</span></span>
                                 <span class="text-slate-500 mx-1">&bull;</span>
                                 <span class="text-slate-400">Soap service</span>
                             </div>
@@ -843,7 +843,7 @@ if (!function_exists('tx_history_url')) {
                         <?= lucide_icon('receipt', 'me-2 text-primary-vl') ?>Recent Transactions <span class="text-muted fw-normal ms-2 small d-none d-sm-inline">&mdash; Transaction Records</span>
                     </h5>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-1.5 fw-semibold">
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-1.5 fw-semibold" id="salesRecentTxBadge">
                             Showing <?= number_format(count($transactions)) ?> of <?= number_format($totalItems) ?> transactions
                         </span>
                         <a href="<?= BASE_URL ?>/dashboard/sales.php?view=transactions"
@@ -868,7 +868,7 @@ if (!function_exists('tx_history_url')) {
                                 <th>Status</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="salesRecentTxBody">
                             <?php foreach ($transactions as $tx):
                                 $txSvcName = !empty($tx['service_name']) ? preg_replace('/\s+Service$/i', '', $tx['service_name']) : '';
                                 if (empty($txSvcName)) {
@@ -1004,7 +1004,7 @@ if (!function_exists('tx_history_url')) {
 <!-- Chart.js 4.4.3 -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <!-- VendoLink JS -->
-<script src="<?= ASSETS_URL ?>/js/app.js"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 
 <!-- Interactive Sales Performance Chart Script -->
 <script>
@@ -1137,6 +1137,86 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize chart with initial server-rendered data
     initChart(initialData);
+
+    function escSales(str) {
+        const d = document.createElement('div');
+        d.textContent = str == null ? '' : String(str);
+        return d.innerHTML;
+    }
+    function pesoSales(n) {
+        return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    let lastSalesHash = '';
+    document.addEventListener('vendolink:live-sync', function(e) {
+        const payload = e.detail;
+        if (!payload || payload.scope !== 'sales' || !payload.data) return;
+        const d = payload.data;
+
+        if (d.lifetime) {
+            const lm = d.lifetime;
+            const elRev = document.getElementById('salesLifetimeRev');
+            const elComp = document.getElementById('salesLifetimeCompleted');
+            const elTx = document.getElementById('salesLifetimeTx');
+            const elWRev = document.getElementById('salesLifetimeWaterRev');
+            const elWCount = document.getElementById('salesLifetimeWaterCount');
+            const elSRev = document.getElementById('salesLifetimeSoapRev');
+            const elSCount = document.getElementById('salesLifetimeSoapCount');
+            if (elRev) elRev.textContent = pesoSales(lm.total_revenue);
+            if (elComp) elComp.textContent = Number(lm.completed_count || 0).toLocaleString() + ' completed tx';
+            if (elTx) elTx.textContent = Number(lm.transaction_count || 0).toLocaleString();
+            if (elWRev) elWRev.textContent = pesoSales(lm.water_revenue);
+            if (elWCount) elWCount.textContent = Number(lm.water_count || 0).toLocaleString() + ' Sales';
+            if (elSRev) elSRev.textContent = pesoSales(lm.soap_revenue);
+            if (elSCount) elSCount.textContent = Number(lm.soap_count || 0).toLocaleString() + ' Sales';
+        }
+
+        if (d.analytics && d.analytics.metrics) {
+            const am = d.analytics.metrics;
+            const nextHash = String(am.total_revenue) + ':' + String(am.total_transactions);
+            const elKRev = document.getElementById('kpiTotalRevenue');
+            const elKTx = document.getElementById('kpiTotalTx');
+            const elKAvg = document.getElementById('kpiAvgTx');
+            if (elKRev && am.total_revenue_formatted) elKRev.textContent = am.total_revenue_formatted;
+            if (elKTx) elKTx.textContent = Number(am.total_transactions || 0).toLocaleString();
+            if (elKAvg && am.avg_transaction_formatted) elKAvg.textContent = am.avg_transaction_formatted;
+
+            if (lastSalesHash !== '' && lastSalesHash !== nextHash) {
+                initChart(d.analytics);
+            }
+            lastSalesHash = nextHash;
+        }
+
+        if (Array.isArray(d.recent_transactions)) {
+            const tbody = document.getElementById('salesRecentTxBody');
+            if (tbody) {
+                let html = '';
+                d.recent_transactions.slice(0, 5).forEach(function(tx) {
+                    const icon = tx.service_key === 'water'
+                        ? '<i class="bi bi-droplet-fill text-info"></i>'
+                        : '<i class="bi bi-stars text-warning"></i>';
+                    html += '<tr style="border-bottom: 1px solid rgba(255,255,255,.05); font-size: .88rem;">' +
+                        '<td class="ps-4"><span class="tx-id text-white fw-bold">' + escSales(tx.formatted_id) + '</span></td>' +
+                        '<td><div class="text-white fw-medium">' + escSales(tx.formatted_time) + '</div><div class="text-muted small">' + escSales(tx.time_ago) + '</div></td>' +
+                        '<td><div class="text-white fw-medium">' + escSales(tx.machine_name) + '</div></td>' +
+                        '<td><span class="d-inline-flex align-items-center gap-1.5">' + icon + '<span class="text-white fw-medium">' + escSales(tx.service_name) + '</span></span></td>' +
+                        '<td><span class="fw-bold text-success" style="font-size: .95rem;">' + escSales(tx.amount_formatted) + '</span></td>' +
+                        '<td><div class="text-white fw-medium d-inline-flex align-items-center"><i class="bi bi-clock me-1 text-primary-vl"></i>' + escSales(tx.purchased_time_label) + '</div></td>' +
+                        '<td><span class="tx-badge tx-badge-' + escSales(tx.status) + '">' + escSales(tx.status_label) + '</span></td>' +
+                        '</tr>';
+                });
+                const emptyNeeded = Math.max(0, 5 - d.recent_transactions.slice(0, 5).length);
+                for (let i = 0; i < emptyNeeded; i++) {
+                    html += '<tr class="tx-empty-row" aria-hidden="true" style="border-bottom: 1px solid rgba(255,255,255,.04); height: 58px;"><td class="ps-4 text-muted opacity-25">&mdash;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
+                }
+                tbody.innerHTML = html;
+            }
+            const badgeEl = document.getElementById('salesRecentTxBadge');
+            if (badgeEl && d.lifetime) {
+                badgeEl.textContent = 'Showing ' + d.recent_transactions.slice(0, 5).length + ' of ' + Number(d.lifetime.completed_count || 0).toLocaleString() + ' transactions';
+            }
+        }
+    });
 });
 </script>
 

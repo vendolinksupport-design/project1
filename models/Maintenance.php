@@ -230,17 +230,54 @@ class Maintenance
         }
 
         $locked = !empty($dueItems);
+        $primaryReason = $locked ? (string) $dueItems[0]['name'] : null;
+
         if (self::$hasMaintenanceLockedCol) {
+            $machineRow = $this->db->query(
+                'SELECT m.id, m.owner_id, m.name, m.machine_code, m.maintenance_locked,
+                        (SELECT pk.owner_id FROM product_keys pk
+                         WHERE (pk.machine_id = m.id OR (pk.hardware_serial != "" AND (pk.hardware_serial = m.machine_code OR pk.hardware_serial = m.machine_key)))
+                           AND pk.owner_id IS NOT NULL
+                         ORDER BY pk.id ASC LIMIT 1) AS key_owner_id
+                 FROM machines m WHERE m.id = :id LIMIT 1',
+                [':id' => $machineId]
+            )->fetch();
+
+            $wasLocked = $machineRow ? !empty($machineRow['maintenance_locked']) : false;
+
             $this->db->query('UPDATE machines SET maintenance_locked = :locked WHERE id = :id', [
                 ':locked' => $locked ? 1 : 0,
                 ':id'     => $machineId,
             ]);
+
+            if ($locked && !$wasLocked && $machineRow) {
+                $notifyOwnerId = (int) ($machineRow['owner_id'] ?: $machineRow['key_owner_id'] ?: 0);
+                if ($notifyOwnerId > 0) {
+                    if (!class_exists('Notification')) {
+                        require_once __DIR__ . '/Notification.php';
+                    }
+                    $mLabel = trim((string) ($machineRow['name'] ?? 'Machine')) ?: ($machineRow['machine_code'] ?? 'Machine');
+                    $mCode  = trim((string) ($machineRow['machine_code'] ?? 'Unit'));
+                    (new Notification())->create([
+                        'user_id'     => $notifyOwnerId,
+                        'machine_id'  => $machineId,
+                        'category'    => 'maintenance',
+                        'type'        => 'warning',
+                        'title'       => 'Maintenance Due: ' . $primaryReason,
+                        'message'     => "{$mLabel} ({$mCode}) is disabled until '{$primaryReason}' is marked completed.",
+                        'icon'        => 'bi-tools',
+                        'badge'       => 'Maintenance Lock',
+                        'is_critical' => 1,
+                        'action_link' => BASE_URL . '/dashboard/maintenance.php',
+                    ]);
+                }
+            }
         }
 
         return [
             'locked'         => $locked,
             'due_items'      => $dueItems,
-            'primary_reason' => $locked ? (string) $dueItems[0]['name'] : null,
+            'primary_reason' => $primaryReason,
         ];
     }
 

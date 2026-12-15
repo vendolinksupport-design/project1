@@ -657,8 +657,11 @@ volatile bool isOtaUpdating     = false;
 
 // Pending tank alert queue (Core 1 sets -> Core 0 transmits)
 // -1 = no alert, 0 = low tank, 1 = normal tank
-volatile int pendingWaterAlert = -1;
-volatile int pendingSoapAlert  = -1;
+volatile int   pendingWaterAlert = -1;
+volatile int   pendingSoapAlert  = -1;
+volatile float pendingCoinAmount = 0.0f;
+volatile float pendingCoinCredit = 0.0f;
+volatile bool  hasPendingCoinAlert = false;
 
 // 🪙 Local Credit Balance (Accumulates on Coin Drop)
 float currentCredit = 0.0;
@@ -1429,7 +1432,8 @@ void networkWorkerTask(void *pvParameters) {
                 jsonPayload += "\"machine_key\":\"" + configMachineKey + "\",";
                 jsonPayload += "\"status\":\"online\",";
                 jsonPayload += "\"ip_address\":\"" + ipStr + "\",";
-                jsonPayload += "\"firmware_version\":\"" + String(FIRMWARE_VERSION) + "\"";
+                jsonPayload += "\"firmware_version\":\"" + String(FIRMWARE_VERSION) + "\",";
+                jsonPayload += "\"current_credit\":" + String(currentCredit, 2);
                 if (recoveryModeActive && recoveryClientTxId.length() > 0) {
                     int actualRun = recoveryTotalSec - recoveryRemainingSec;
                     if (actualRun < 0) actualRun = 0;
@@ -1664,7 +1668,8 @@ void networkWorkerTask(void *pvParameters) {
                         if (statusStr == "incomplete") {
                             jsonPayload += "\"status_reason\":\"POWER INTERRUPTION — SESSION CANCELLED\",";
                         }
-                        jsonPayload += "\"client_transaction_id\":\"" + String(rec.clientTxId) + "\"";
+                        jsonPayload += "\"client_transaction_id\":\"" + String(rec.clientTxId) + "\",";
+                        jsonPayload += "\"remaining_credit\":" + String(currentCredit, 2);
                         jsonPayload += "}";
 
                         int httpCode = http.POST(jsonPayload);
@@ -1744,6 +1749,38 @@ void networkWorkerTask(void *pvParameters) {
                 Serial.print(elapsedMs);
                 Serial.print(F(" ms (HTTP ")); Serial.print(httpCode); Serial.println(F(")"));
                 http.end();
+            }
+
+            // 6. Real-Time Coin Insertion Telemetry (Runs asynchronously on Core 0)
+            if (isServerOnline && hasPendingCoinAlert) {
+                float coinAmtToSend   = pendingCoinAmount;
+                float coinCreditToSend = pendingCoinCredit;
+                pendingCoinAmount     = 0.0f;
+                hasPendingCoinAlert   = false;
+
+                if (coinAmtToSend > 0.0f) {
+                    WiFiClientSecure secClient;
+                    WiFiClient plainClient;
+                    HTTPClient http;
+                    setupHttpConnection(http, buildEndpointUrl("/machine/coin_event.php"), secClient, plainClient);
+                    http.addHeader("Content-Type", "application/json");
+                    http.addHeader("X-Machine-Token", configApiToken.c_str());
+                    http.setTimeout(3000);
+
+                    String jsonBody = "{\"machine_key\":\"" + configMachineKey +
+                                      "\",\"amount\":" + String(coinAmtToSend, 2) +
+                                      ",\"current_credit\":" + String(coinCreditToSend, 2) +
+                                      ",\"api_token\":\"" + configApiToken + "\"}";
+
+                    int httpCode = http.POST(jsonBody);
+                    if (httpCode != 200) {
+                        // Preserve unsent coin sum cleanly for immediate retry on next network tick
+                        pendingCoinAmount += coinAmtToSend;
+                        pendingCoinCredit = currentCredit;
+                        hasPendingCoinAlert = true;
+                    }
+                    http.end();
+                }
             }
         }
 
@@ -2189,6 +2226,10 @@ void processCoinPulses(int pulses) {
         currentCredit = MAX_CREDIT_LIMIT;
     }
     savePersistentCredit(currentCredit);
+
+    pendingCoinAmount  += addedAmount;
+    pendingCoinCredit   = currentCredit;
+    hasPendingCoinAlert = true;
 
     completionScreenActive = false;
 

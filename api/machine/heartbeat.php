@@ -55,6 +55,9 @@ $machineKey      = trim($data['machine_key'] ?? '');
 $status          = trim($data['status'] ?? 'online');
 $ipAddress       = trim($data['ip_address'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
 $firmwareVersion = trim($data['firmware_version'] ?? '');
+$rawCredit       = $data['current_credit'] ?? ($data['live_credit'] ?? null);
+$parsedCredit    = ($rawCredit !== null && $rawCredit !== '') ? filter_var($rawCredit, FILTER_VALIDATE_FLOAT) : false;
+$currentCredit   = ($parsedCredit !== false && $parsedCredit >= 0) ? (float)$parsedCredit : null;
 
 // 3. Extract Security Token (Header priority, fallback to body)
 $headers = function_exists('getallheaders') ? getallheaders() : [];
@@ -108,7 +111,8 @@ $updated = $machineModel->recordHeartbeat(
     $machineKey,
     $ipAddress,
     $firmwareVersion,
-    $status
+    $status,
+    $currentCredit
 );
 
 if (!$updated) {

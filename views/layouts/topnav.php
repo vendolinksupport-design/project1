@@ -96,7 +96,7 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                 <button class="topnav-machine-btn balanced-utility-btn" type="button" id="topnavMachineSwitcherBtn" data-bs-toggle="dropdown" aria-expanded="false" title="Current Machine: <?= e($machineTitle) ?>">
                     <span class="unit-caption">SELECTED UNIT</span>
                     <span class="unit-value-row">
-                        <span class="status-dot <?= $statusDotClass ?>"></span>
+                        <span class="status-dot <?= $statusDotClass ?>" id="topnavSelectedDot" data-machine-id="<?= (int)$selectedMachineId ?>"></span>
                         <span class="machine-label-short d-inline d-md-none"><?= e($machineShort) ?></span>
                         <span class="machine-label-full d-none d-md-inline text-truncate"><?= e($machineTitle) ?></span>
                         <i class="bi bi-chevron-down ms-0.5 unit-chevron"></i>
@@ -145,7 +145,7 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                                href="<?= BASE_URL ?>/dashboard/switch_machine.php?id=<?= (int)$m['id'] ?>&return_to=<?= urlencode($_SERVER['REQUEST_URI'] ?? (BASE_URL . '/dashboard/machines.php')) ?>">
                                 <div class="d-flex align-items-center justify-content-between w-100 gap-2">
                                     <div class="d-flex align-items-center gap-2 min-w-0">
-                                        <span class="status-dot <?= $mDot ?>"></span>
+                                        <span class="status-dot <?= $mDot ?>" data-switcher-dot="<?= (int)$m['id'] ?>"></span>
                                         <div class="min-w-0 text-truncate">
                                             <div class="machine-item-name text-truncate <?= $isSelected ? 'fw-bold text-info' : 'text-light' ?>">
                                                 <?= e($mLabel) ?>
@@ -156,7 +156,7 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                                         </div>
                                     </div>
                                     <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                                        <span class="badge <?= $mBadgeClass ?> bg-opacity-10 border border-opacity-25 rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
+                                        <span class="badge <?= $mBadgeClass ?> bg-opacity-10 border border-opacity-25 rounded-pill px-2 py-0.5" style="font-size: 0.7rem;" data-switcher-badge="<?= (int)$m['id'] ?>">
                                             <?= ucfirst($mStat) ?>
                                         </span>
                                         <?php if ($isSelected): ?>
@@ -179,9 +179,13 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
     <!-- Right: Quick actions + Notifications + Profile -->
     <div class="topnav-right">
 
-        <!-- Quick Refresh -->
-        <button class="topnav-icon-btn d-none d-sm-flex" onclick="location.reload()" title="Refresh Data">
-            <?= lucide_icon('rotate-cw') ?>
+        <!-- Live Sync Status & Manual Sync -->
+        <button class="topnav-icon-btn topnav-live-btn" id="topnavLiveSyncBtn" type="button"
+                onclick="if (event.shiftKey) { location.reload(); } else if (window.VendoLink && window.VendoLink.LiveSync) { window.VendoLink.LiveSync.syncNow(); } else { location.reload(); }"
+                title="Live Auto-Sync Active (Click to sync now; Shift+Click for full reload)">
+            <span class="live-dot" id="topnavLiveDot"></span>
+            <span class="topnav-live-label d-none d-md-inline" id="topnavLiveLabel">Live</span>
+            <?= lucide_icon('rotate-cw', 'live-sync-icon') ?>
         </button>
 
         <!-- Notifications Dropdown -->

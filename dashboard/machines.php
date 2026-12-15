@@ -316,11 +316,12 @@ function runtime_clock_label(int $seconds): string {
                                         <span class="mh-code"><?= e($machine['machine_code']) ?> &bull; KEY: <?= e($machine['machine_key']) ?></span>
                                     </div>
                                 </div>
-                                <span class="badge bg-<?= $statusColor ?> rounded-pill mh-status-badge">
+                                <span class="badge bg-<?= $statusColor ?> rounded-pill mh-status-badge" id="mhMachineStatusBadge">
                                     <i class="bi bi-circle-fill me-1"></i><?= $statusLabel ?>
                                 </span>
                             </div>
 
+                            <div id="mhMaintAlertWrap">
                             <?php if ($maintenanceLocked && !empty($lockDetails['due_items'])):
                                 $dueTaskLabels = array_map(fn($d) => $d['name'], $lockDetails['due_items']);
                             ?>
@@ -332,17 +333,18 @@ function runtime_clock_label(int $seconds): string {
                                 <a href="<?= BASE_URL ?>/dashboard/maintenance.php" class="btn btn-sm btn-warning text-dark fw-semibold py-0.5 px-2.5">Mark Done</a>
                             </div>
                             <?php endif; ?>
+                            </div>
 
                             <div class="mh-grid">
                                 <div class="mh-box">
                                     <span class="mh-box-label">ESP32 Controller</span>
-                                    <span class="mh-box-status status-<?= $calcStatus === 'online' ? 'good' : ($calcStatus === 'stale' ? 'warning' : 'bad') ?>">
+                                    <span id="mhBoxEsp32" class="mh-box-status status-<?= $calcStatus === 'online' ? 'good' : ($calcStatus === 'stale' ? 'warning' : 'bad') ?>">
                                         <i class="bi bi-circle-fill fs-6"></i> <?= $calcStatus === 'online' ? 'Connected' : ($calcStatus === 'stale' ? 'Unstable' : 'Disconnected') ?>
                                     </span>
                                 </div>
                                 <div class="mh-box">
                                     <span class="mh-box-label">Wi-Fi</span>
-                                    <span class="mh-box-status status-<?= $calcStatus === 'online' ? 'good' : ($calcStatus === 'stale' ? 'warning' : 'bad') ?>">
+                                    <span id="mhBoxWifi" class="mh-box-status status-<?= $calcStatus === 'online' ? 'good' : ($calcStatus === 'stale' ? 'warning' : 'bad') ?>">
                                         <i class="bi bi-circle-fill fs-6"></i> <?= $calcStatus === 'online' ? 'Connected' : ($calcStatus === 'stale' ? 'Unstable' : 'Disconnected') ?>
                                     </span>
                                 </div>
@@ -358,7 +360,7 @@ function runtime_clock_label(int $seconds): string {
                     <div class="col-12 col-lg-6">
                         <div class="mh-card">
                             <div class="mh-title"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Alerts</div>
-                            <div class="alert-box-container">
+                            <div class="alert-box-container" id="mhAlertsBox">
                                 <?php if (empty($machineAlerts)): ?>
                                     <div class="alert-banner-ok">
                                         <i class="bi bi-check-circle-fill fs-5"></i>
@@ -603,9 +605,9 @@ function runtime_clock_label(int $seconds): string {
 
                                         <!-- Runtime & Session Grid -->
                                         <div class="service-runtime-grid runtime-summary mb-3">
-                                            <div><span><?= term('current_session_time', 'Current Session Time') ?></span><strong><?= $isRunning ? runtime_clock_label((int) ($service['remaining_runtime_seconds'] ?? 0)) : '00:00' ?></strong></div>
-                                            <div><span><?= term('total_runtime', 'Total Runtime') ?></span><strong><?= service_runtime_label((int) ($service['runtime_seconds'] ?? 0)) ?></strong></div>
-                                            <div><span><?= term('machine_status', 'Machine Status') ?></span><strong class="runtime-status <?= !empty($maintenanceLocked) ? 'text-warning' : ($isRunning ? 'runtime-running' : '') ?>"><?= !empty($maintenanceLocked) ? 'Locked (Maintenance)' : ($isRunning ? 'Running' : 'Idle') ?></strong></div>
+                                            <div><span><?= term('current_session_time', 'Current Session Time') ?></span><strong id="outletSessionTime-<?= e($service['service_key']) ?>"><?= $isRunning ? runtime_clock_label((int) ($service['remaining_runtime_seconds'] ?? 0)) : '00:00' ?></strong></div>
+                                            <div><span><?= term('total_runtime', 'Total Runtime') ?></span><strong id="outletTotalRuntime-<?= e($service['service_key']) ?>"><?= service_runtime_label((int) ($service['runtime_seconds'] ?? 0)) ?></strong></div>
+                                            <div><span><?= term('machine_status', 'Machine Status') ?></span><strong id="outletMachineStatus-<?= e($service['service_key']) ?>" class="runtime-status <?= !empty($maintenanceLocked) ? 'text-warning' : ($isRunning ? 'runtime-running' : '') ?>"><?= !empty($maintenanceLocked) ? 'Locked (Maintenance)' : ($isRunning ? 'Running' : 'Idle') ?></strong></div>
                                         </div>
 
                                         <!-- Maintenance Summary (if configured) -->
@@ -1029,6 +1031,76 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    function escMch(str) {
+        const d = document.createElement('div');
+        d.textContent = str == null ? '' : String(str);
+        return d.innerHTML;
+    }
+
+    document.addEventListener('vendolink:live-sync', function (e) {
+        const payload = e.detail;
+        if (!payload || payload.scope !== 'machines' || !payload.active_machine) return;
+        const m = payload.active_machine;
+        const st = m.status || 'offline';
+        const isOnline = (st === 'online');
+        const boxCls = st === 'online' ? 'status-good' : (st === 'stale' ? 'status-warning' : 'status-bad');
+        const boxText = st === 'online' ? 'Connected' : (st === 'stale' ? 'Unstable' : 'Disconnected');
+
+        const statusBadge = document.getElementById('mhMachineStatusBadge');
+        if (statusBadge) {
+            statusBadge.className = 'badge bg-' + (isOnline ? 'success' : 'danger') + ' rounded-pill mh-status-badge';
+            statusBadge.innerHTML = '<i class="bi bi-circle-fill me-1"></i> ' + (isOnline ? 'Online' : 'Offline');
+        }
+        const bEsp = document.getElementById('mhBoxEsp32');
+        const bWifi = document.getElementById('mhBoxWifi');
+        if (bEsp) { bEsp.className = 'mh-box-status ' + boxCls; bEsp.innerHTML = '<i class="bi bi-circle-fill fs-6"></i> ' + boxText; }
+        if (bWifi) { bWifi.className = 'mh-box-status ' + boxCls; bWifi.innerHTML = '<i class="bi bi-circle-fill fs-6"></i> ' + boxText; }
+
+        const lockWrap = document.getElementById('mhMaintAlertWrap');
+        if (lockWrap) {
+            if (m.maintenance_locked && Array.isArray(m.due_items) && m.due_items.length > 0) {
+                lockWrap.innerHTML = '<div class="alert alert-warning py-2 px-3 mb-3 small d-flex flex-wrap align-items-center justify-content-between gap-2"><div><i class="bi bi-tools me-1"></i><strong>Needs: ' + escMch(m.due_items.join(', ')) + '</strong> — This machine is disabled for customers until completed.</div><a href="<?= BASE_URL ?>/dashboard/maintenance.php" class="btn btn-sm btn-warning text-dark fw-semibold py-0.5 px-2.5">Mark Done</a></div>';
+            } else {
+                lockWrap.innerHTML = '';
+            }
+        }
+
+        [m.outlet1, m.outlet2].forEach(function (out) {
+            if (!out || !out.key) return;
+            const tEl = document.getElementById('outletSessionTime-' + out.key);
+            const rEl = document.getElementById('outletTotalRuntime-' + out.key);
+            const sEl = document.getElementById('outletMachineStatus-' + out.key);
+            if (tEl) tEl.textContent = out.is_running ? out.remaining_clock : '00:00';
+            if (rEl && out.total_runtime) rEl.textContent = out.total_runtime;
+            if (sEl) {
+                if (m.maintenance_locked) {
+                    sEl.className = 'runtime-status text-warning';
+                    sEl.textContent = 'Locked (Maintenance)';
+                } else if (out.is_running) {
+                    sEl.className = 'runtime-status runtime-running';
+                    sEl.textContent = 'Running';
+                } else {
+                    sEl.className = 'runtime-status';
+                    sEl.textContent = 'Idle';
+                }
+            }
+        });
+
+        const alertsBox = document.getElementById('mhAlertsBox');
+        if (alertsBox && payload.data && Array.isArray(payload.data.alerts)) {
+            if (payload.data.alerts.length === 0) {
+                alertsBox.innerHTML = '<div class="alert-banner-ok"><i class="bi bi-check-circle-fill fs-5"></i><span>No active issues</span></div>';
+            } else {
+                let aHtml = '';
+                payload.data.alerts.forEach(function (al) {
+                    const cls = al.type === 'danger' ? 'issue' : 'warning';
+                    aHtml += '<div class="alert-banner-' + cls + '"><i class="bi ' + escMch(al.icon || 'bi-exclamation-triangle-fill') + ' fs-5 mt-0.5"></i><div><strong class="d-block mb-0.5">' + escMch(al.title) + '</strong><span class="small opacity-90">' + escMch(al.message) + '</span></div></div>';
+                });
+                alertsBox.innerHTML = aHtml;
+            }
+        }
+    });
 });
 </script>
 
