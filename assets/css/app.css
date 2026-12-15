@@ -6398,9 +6398,14 @@ main.content-wrapper {
     box-shadow: 0 8px 26px rgba(0, 0, 0, .2);
 }
 .offpeak-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.2rem; background: rgba(30, 41, 59, .55); border-bottom: 1px solid rgba(148, 163, 184, .12); }
-.offpeak-icon { display: grid; flex: 0 0 auto; width: 42px; height: 42px; place-items: center; color: #7dd3fc; background: rgba(14, 165, 233, .12); border: 1px solid rgba(56, 189, 248, .24); border-radius: 12px; font-size: 1.05rem; }
-.offpeak-header h2 { margin: 0 0 .2rem; color: #f8fafc; font-size: 1rem; font-weight: 700; }
-.offpeak-header p { margin: 0; color: #94a3b8; font-size: .78rem; }
+.offpeak-icon,
+.rack-header-icon { display: grid; flex: 0 0 auto; width: 42px; height: 42px; place-items: center; color: #7dd3fc; background: rgba(14, 165, 233, .12); border: 1px solid rgba(56, 189, 248, .24); border-radius: 12px; font-size: 1.05rem; }
+.offpeak-header h2,
+.rack-header-title { margin: 0 0 .2rem; color: #f8fafc; font-size: 1rem; font-weight: 700; line-height: 1.25; }
+.rack-header-title-row { margin: 0 0 .2rem; }
+.rack-header-title-row .rack-header-title { margin: 0; }
+.offpeak-header p,
+.rack-header-subtitle { margin: 0; color: #94a3b8; font-size: .78rem; }
 .offpeak-controls { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
 .offpeak-state { display: inline-flex; align-items: center; gap: .35rem; padding: .32rem .65rem; color: #bae6fd; background: rgba(14, 165, 233, .1); border: 1px solid rgba(56, 189, 248, .22); border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .offpeak-state::before { width: 6px; height: 6px; content: ''; background: currentColor; border-radius: 50%; }

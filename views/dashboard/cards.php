@@ -802,19 +802,19 @@ $totalMaintCount = count($maintItems);
 <?php endif; ?>
 
 <!-- Machine & Controller Status -->
-<div class="report-section-card mb-4 d-flex flex-column" id="machineCircuitRackCard">
+<div class="offpeak-card mb-4 d-flex flex-column" id="machineCircuitRackCard">
     <!-- Header: Controller Breadcrumb & Live IP Badge -->
-    <div class="breakdown-header d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom border-secondary border-opacity-25">
-        <div class="d-flex align-items-center gap-2.5">
-            <div id="rackChipIcon" class="p-2 rounded-3 d-flex align-items-center justify-content-center text-info" style="background: rgba(14,165,233,.12); border: 1px solid rgba(14,165,233,.25);">
-                <i class="bi bi-motherboard fs-5"></i>
+    <div class="offpeak-header flex-wrap">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <div id="rackChipIcon" class="rack-header-icon">
+                <i class="bi bi-motherboard" aria-hidden="true"></i>
             </div>
-            <div>
-                <div class="d-flex align-items-center gap-2">
-                    <h5 class="panel-title mb-0 fw-bold text-white"><?= e(!empty($machineInfo['name']) && !in_array(strtolower(trim($machineInfo['name'])), ['controller rack unit', 'primary unit 01', 'primary unit', 'unit 01'], true) ? $machineInfo['name'] : 'Car Wash Controller') ?></h5>
+            <div class="min-w-0">
+                <div class="d-flex align-items-center flex-wrap gap-2 rack-header-title-row">
+                    <h5 class="panel-title rack-header-title mb-0"><?= e(!empty($machineInfo['name']) && !in_array(strtolower(trim($machineInfo['name'])), ['controller rack unit', 'primary unit 01', 'primary unit', 'unit 01'], true) ? $machineInfo['name'] : 'Car Wash Controller') ?></h5>
                     <span class="badge bg-dark text-slate-300 border border-secondary border-opacity-25 font-monospace" style="font-size: 0.7rem;">VendoCore</span>
                 </div>
-                <span class="text-muted small font-monospace d-block mt-0.5">ESP32-WROOM-32 &bull; <?= e($machineInfo['machine_code'] ?? 'Unit 01') ?></span>
+                <p class="rack-header-subtitle font-monospace mb-0">ESP32-WROOM-32 &bull; <?= e($machineInfo['machine_code'] ?? 'Unit 01') ?></p>
             </div>
         </div>
         <div id="rackControllerBadge" class="d-flex align-items-center">
@@ -841,13 +841,14 @@ $totalMaintCount = count($maintItems);
         </div>
     </div>
 
+    <div class="offpeak-body d-flex flex-column flex-grow-1">
     <!-- Dual Outlet Cards: Side-by-side Outlet 1 & Outlet 2 -->
     <div class="row g-2 mb-3">
         <!-- Outlet 1 Card (GPIO 25) -->
-        <div class="col-6">
+        <div class="col-12 col-sm-6">
             <div id="rackCardOutlet1" class="p-3 rounded-3" style="background: rgba(15,23,42,.6); border: 1px solid rgba(56,189,248,.25); transition: all 0.3s ease; <?= $mStatus !== 'online' ? 'opacity: 0.55;' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div class="d-flex align-items-center gap-1.5 text-light fw-semibold small">
+                    <div class="d-flex align-items-center gap-2 text-light fw-semibold small">
                         <span id="rackDotOutlet1" class="rounded-circle d-inline-block" style="width: 8px; height: 8px; background: <?= $mStatus === 'online' ? '#38bdf8' : '#64748b' ?>;"></span>
                         <span>Outlet 1</span>
                     </div>
@@ -869,10 +870,10 @@ $totalMaintCount = count($maintItems);
         </div>
 
         <!-- Outlet 2 Card (GPIO 33) -->
-        <div class="col-6">
+        <div class="col-12 col-sm-6">
             <div id="rackCardOutlet2" class="p-3 rounded-3" style="background: rgba(15,23,42,.6); border: 1px solid rgba(245,158,11,.25); transition: all 0.3s ease; <?= $mStatus !== 'online' ? 'opacity: 0.55;' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <div class="d-flex align-items-center gap-1.5 text-light fw-semibold small">
+                    <div class="d-flex align-items-center gap-2 text-light fw-semibold small">
                         <span id="rackDotOutlet2" class="rounded-circle d-inline-block" style="width: 8px; height: 8px; background: <?= $mStatus === 'online' ? '#fbbf24' : '#64748b' ?>;"></span>
                         <span>Outlet 2</span>
                     </div>
@@ -910,7 +911,7 @@ $totalMaintCount = count($maintItems);
     }
     ?>
     <div id="rackCoinCard" class="mb-3 p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: rgba(15,23,42,.6); border: 1px solid var(--vl-border); <?= $mStatus !== 'online' ? 'opacity: 0.6;' : '' ?>">
-        <div class="d-flex align-items-center gap-2.5">
+        <div class="d-flex align-items-center gap-3">
             <i id="rackCoinIcon" class="bi bi-cash-coin fs-5" style="color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#64748b') ?>;"></i>
             <div>
                 <span class="text-light small fw-medium">Coin Validator Line &bull; GPIO 14</span>
@@ -950,6 +951,7 @@ $totalMaintCount = count($maintItems);
         <a href="<?= BASE_URL ?>/dashboard/machines.php" class="btn btn-sm btn-outline-secondary">
             <i class="bi bi-gear me-1"></i><?= term('view_machine', 'View Machine') ?>
         </a>
+    </div>
     </div>
 </div>
 
