@@ -1194,7 +1194,8 @@ function initNotificationPoller() {
                     if (data.events && data.events.web_notif_enabled && window.VendoLink) {
                         data.notif.new_items.slice(0, 3).forEach(alert => {
                             if (typeof window.VendoLink.toast === 'function') {
-                                window.VendoLink.toast(`${alert.title}: ${alert.message}`, alert.type === 'danger' ? 'danger' : 'warning', 6000);
+                                const toastType = alert.type === 'danger' ? 'danger' : (alert.type === 'success' ? 'success' : 'warning');
+                                window.VendoLink.toast(`${alert.title}: ${alert.message}`, toastType, 6000);
                             }
                             if (typeof window.VendoLink.sendBackgroundNotification === 'function') {
                                 window.VendoLink.sendBackgroundNotification(alert.title, alert.message, alert.action_link || `${baseUrl}/dashboard/alerts.php`);

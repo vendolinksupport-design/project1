@@ -348,17 +348,21 @@ class Machine
                 // Notify owner if preference enabled
                 $settingModel = new Setting();
                 if ($ownerId > 0 && $settingModel->get('notif_machine_online', '1') === '1') {
+                    $reconnectedAt = date('M j, Y g:i:s A');
+                    $mName = $machine['name'] ?? 'Machine';
+                    $mCode = $machine['machine_code'] ?? 'Unit';
                     (new Notification())->create([
                         'user_id'     => $ownerId,
                         'machine_id'  => (int)$machine['id'],
                         'category'    => 'hardware',
                         'type'        => 'success',
-                        'title'       => 'Machine Back Online',
-                        'message'     => ($machine['name'] ?? 'Machine') . ' (' . ($machine['machine_code'] ?? 'Unit') . ') reconnected to VendoLink.',
+                        'title'       => 'MACHINE ONLINE – Device connection restored.',
+                        'message'     => "Device {$mName} ({$mCode}) reconnected at {$reconnectedAt}.",
                         'icon'        => 'bi-wifi',
                         'badge'       => 'Connection',
                         'is_critical' => 0,
                         'action_link' => BASE_URL . '/dashboard/machines.php',
+                        'skip_dedup'  => true,
                     ]);
                 }
             }
@@ -564,7 +568,7 @@ class Machine
         $timeout = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
         foreach ($candidates as $m) {
             $lastSeenTs = !empty($m['last_seen']) ? strtotime($m['last_seen']) : false;
-            $isTimedOut = ($lastSeenTs === false) || ((time() - $lastSeenTs) > ($timeout * 2));
+            $isTimedOut = ($lastSeenTs === false) || ((time() - $lastSeenTs) > $timeout);
             if (!$isTimedOut && $this->evaluateOnlineStatus($m) !== 'offline') {
                 continue;
             }
@@ -586,17 +590,19 @@ class Machine
             if ($notifyOwnerId > 0) {
                 $settingModel = new Setting();
                 if ($settingModel->get('notif_machine_online', '1') === '1') {
+                    $detectedAt = date('M j, Y g:i:s A');
                     (new Notification())->create([
                         'user_id'     => $notifyOwnerId,
                         'machine_id'  => (int) $m['id'],
                         'category'    => 'hardware',
                         'type'        => 'danger',
-                        'title'       => 'Controller Offline',
-                        'message'     => "{$machineName} ({$machineCode}) stopped sending heartbeats and is now offline.",
+                        'title'       => 'MACHINE OFFLINE – Device has lost connection.',
+                        'message'     => "Device {$machineName} ({$machineCode}) lost connection at {$detectedAt}.",
                         'icon'        => 'bi-wifi-off',
                         'badge'       => 'Connection Lost',
                         'is_critical' => 1,
                         'action_link' => BASE_URL . '/dashboard/machines.php',
+                        'skip_dedup'  => true,
                     ]);
                 }
             }
@@ -725,17 +731,27 @@ class Machine
             if ($isLow) {
                 // 1. Create persistent critical notification for owner
                 $gpioPin = ($tankKey === 'water') ? '13' : '12';
+                $detectedAt = date('M j, Y g:i:s A');
+                $machineCode = $machine['machine_code'] ?? 'Unit';
+                $notifTitle = ($tankKey === 'water')
+                    ? 'WATER LEVEL ALERT – Float Sensor Activated.'
+                    : "CRITICAL: Low {$tankName} Reservoir Level";
+                $notifMsg = ($tankKey === 'water')
+                    ? "Device {$machineName} ({$machineCode}) detected low water at {$detectedAt} (GPIO {$gpioPin}). Refill water immediately."
+                    : "{$tankName} tank level sensor (GPIO {$gpioPin}) triggered LOW on {$machineName} ({$machineCode}) at {$detectedAt}. Refill {$tankName} immediately.";
+
                 $notifModel->create([
                     'user_id'     => $ownerId,
                     'machine_id'  => (int)$machine['id'],
                     'category'    => 'critical',
                     'type'        => 'danger',
-                    'title'       => "CRITICAL: Low {$tankName} Reservoir Level",
-                    'message'     => "{$tankName} tank level sensor (GPIO {$gpioPin}) triggered LOW on {$machineName}. Refill {$tankName} immediately.",
+                    'title'       => $notifTitle,
+                    'message'     => $notifMsg,
                     'icon'        => ($tankKey === 'water') ? 'bi-droplet-half' : 'bi-exclamation-circle-fill',
                     'badge'       => 'Hardware Alert',
                     'is_critical' => 1,
                     'action_link' => BASE_URL . '/dashboard/machines.php',
+                    'skip_dedup'  => true,
                 ]);
 
                 // 2. Log activity with owner_id

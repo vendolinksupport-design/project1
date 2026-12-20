@@ -47,6 +47,7 @@ class Notification
         $badge      = $data['badge'] ?? 'Alert';
         $isCritical = !empty($data['is_critical']) ? 1 : 0;
         $actionLink = $data['action_link'] ?? null;
+        $skipDedup  = !empty($data['skip_dedup']);
         $eventTimestamp = date(DATE_ATOM);
 
         if ($userId <= 0 || empty($title) || empty($message)) {
@@ -54,33 +55,35 @@ class Notification
         }
 
         // 1. De-duplication: Check if identical unread alert exists within the last 10 minutes
-        $existing = $this->db->query(
-            "SELECT id, created_at FROM notifications
-             WHERE user_id = :uid 
-               AND (machine_id = :mid OR (machine_id IS NULL AND :mid2 IS NULL))
-               AND category = :cat 
-               AND title = :title 
-               AND message = :message
-               AND is_read = 0
-               AND created_at >= (NOW() - INTERVAL 10 MINUTE)
-             ORDER BY id DESC LIMIT 1",
-            [
-                ':uid'   => $userId,
-                ':mid'   => $machineId,
-                ':mid2'  => $machineId,
-                ':cat'   => $category,
-                ':title' => $title,
-                ':message' => $message,
-            ]
-        )->fetch();
+        if (!$skipDedup) {
+            $existing = $this->db->query(
+                "SELECT id, created_at FROM notifications
+                 WHERE user_id = :uid 
+                   AND (machine_id = :mid OR (machine_id IS NULL AND :mid2 IS NULL))
+                   AND category = :cat 
+                   AND title = :title 
+                   AND message = :message
+                   AND is_read = 0
+                   AND created_at >= (NOW() - INTERVAL 10 MINUTE)
+                 ORDER BY id DESC LIMIT 1",
+                [
+                    ':uid'   => $userId,
+                    ':mid'   => $machineId,
+                    ':mid2'  => $machineId,
+                    ':cat'   => $category,
+                    ':title' => $title,
+                    ':message' => $message,
+                ]
+            )->fetch();
 
-        if ($existing) {
-            return [
-                'success'       => true,
-                'id'            => (int)$existing['id'],
-                'is_duplicate'  => true,
-                'message'       => 'Duplicate alert suppressed cleanly.',
-            ];
+            if ($existing) {
+                return [
+                    'success'       => true,
+                    'id'            => (int)$existing['id'],
+                    'is_duplicate'  => true,
+                    'message'       => 'Duplicate alert suppressed cleanly.',
+                ];
+            }
         }
 
         // 2. Insert into database

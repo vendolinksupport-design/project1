@@ -1872,44 +1872,6 @@ void networkWorkerTask(void *pvParameters) {
                 }
             }
 
-            // 5. Background Tank Alerts
-            if (isServerOnline && (pendingWaterAlert != -1 || pendingSoapAlert != -1)) {
-                String tKey = (pendingWaterAlert != -1) ? "water" : "soap";
-                int alertVal = (pendingWaterAlert != -1) ? pendingWaterAlert : pendingSoapAlert;
-                if (pendingWaterAlert != -1) pendingWaterAlert = -1;
-                else pendingSoapAlert = -1;
-
-                String sStr = (alertVal == 0) ? "low" : "normal";
-
-                unsigned long startMs = millis();
-                Serial.print(F("[NET:TankAlert] Starting request for "));
-                Serial.println(tKey);
-
-                WiFiClientSecure secClient;
-                WiFiClient plainClient;
-                HTTPClient http;
-                setupHttpConnection(http, buildEndpointUrl("/machine/tank.php"), secClient, plainClient);
-                http.addHeader("Content-Type", "application/json");
-                http.addHeader("X-Machine-Token", configApiToken.c_str());
-                http.setTimeout(6000);
-
-                String jsonBody = "{\"machine_key\":\"" + configMachineKey +
-                                  "\",\"tank_key\":\"" + tKey +
-                                  "\",\"status\":\"" + sStr +
-                                  "\",\"api_token\":\"" + configApiToken + "\"}";
-
-                int httpCode = http.POST(jsonBody);
-                unsigned long elapsedMs = millis() - startMs;
-                Serial.print(F("[NET:TankAlert] Finished: "));
-                Serial.print(elapsedMs);
-                Serial.print(F(" ms (HTTP ")); Serial.print(httpCode); Serial.println(F(")"));
-                http.end();
-                if (httpCode != 200) {
-                    if (tKey == "water") pendingWaterAlert = alertVal;
-                    else pendingSoapAlert = alertVal;
-                }
-            }
-
             // 6. Real-Time Coin Insertion Telemetry (Runs asynchronously on Core 0)
             if (isServerOnline && hasPendingCoinAlert) {
                 float coinAmtToSend   = pendingCoinAmount;
@@ -1943,6 +1905,44 @@ void networkWorkerTask(void *pvParameters) {
             }
         }
 
+        // 5. Background Tank Alerts (Send immediately even during an active wash cycle)
+        if (isWiFiConnected && isServerOnline && (pendingWaterAlert != -1 || pendingSoapAlert != -1)) {
+            String tKey = (pendingWaterAlert != -1) ? "water" : "soap";
+            int alertVal = (pendingWaterAlert != -1) ? pendingWaterAlert : pendingSoapAlert;
+            if (pendingWaterAlert != -1) pendingWaterAlert = -1;
+            else pendingSoapAlert = -1;
+
+            String sStr = (alertVal == 0) ? "low" : "normal";
+
+            unsigned long startMs = millis();
+            Serial.print(F("[NET:TankAlert] Starting request for "));
+            Serial.println(tKey);
+
+            WiFiClientSecure secClient;
+            WiFiClient plainClient;
+            HTTPClient http;
+            setupHttpConnection(http, buildEndpointUrl("/machine/tank.php"), secClient, plainClient);
+            http.addHeader("Content-Type", "application/json");
+            http.addHeader("X-Machine-Token", configApiToken.c_str());
+            http.setTimeout(6000);
+
+            String jsonBody = "{\"machine_key\":\"" + configMachineKey +
+                              "\",\"tank_key\":\"" + tKey +
+                              "\",\"status\":\"" + sStr +
+                              "\",\"api_token\":\"" + configApiToken + "\"}";
+
+            int httpCode = http.POST(jsonBody);
+            unsigned long elapsedMs = millis() - startMs;
+            Serial.print(F("[NET:TankAlert] Finished: "));
+            Serial.print(elapsedMs);
+            Serial.print(F(" ms (HTTP ")); Serial.print(httpCode); Serial.println(F(")"));
+            http.end();
+            if (httpCode != 200) {
+                if (tKey == "water") pendingWaterAlert = alertVal;
+                else pendingSoapAlert = alertVal;
+            }
+        }
+
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
@@ -1957,20 +1957,36 @@ void checkTankSensors() {
         return;
     }
 
-    int currentWater = digitalRead(WATER_FLOATER_PIN);
-    int currentSoap  = digitalRead(SOAP_FLOATER_PIN);
+    static int rawWater = -1, rawSoap = -1;
+    static unsigned long waterChangedAt = 0, soapChangedAt = 0;
+    unsigned long now = millis();
 
-    if (lastWaterFloaterState != -1 && currentWater != lastWaterFloaterState) {
-        pendingWaterAlert = (currentWater == LOW) ? 0 : 1;
-        lcdNeedsRefresh   = true;
-    }
-    lastWaterFloaterState = currentWater;
+    int readingWater = digitalRead(WATER_FLOATER_PIN);
+    int readingSoap  = digitalRead(SOAP_FLOATER_PIN);
 
-    if (lastSoapFloaterState != -1 && currentSoap != lastSoapFloaterState) {
-        pendingSoapAlert = (currentSoap == LOW) ? 0 : 1;
-        lcdNeedsRefresh  = true;
+    if (readingWater != rawWater) {
+        rawWater = readingWater;
+        waterChangedAt = now;
     }
-    lastSoapFloaterState = currentSoap;
+    if (now - waterChangedAt >= 200) {
+        if (lastWaterFloaterState != -1 && rawWater != lastWaterFloaterState) {
+            pendingWaterAlert = (rawWater == LOW) ? 0 : 1;
+            lcdNeedsRefresh   = true;
+        }
+        lastWaterFloaterState = rawWater;
+    }
+
+    if (readingSoap != rawSoap) {
+        rawSoap = readingSoap;
+        soapChangedAt = now;
+    }
+    if (now - soapChangedAt >= 200) {
+        if (lastSoapFloaterState != -1 && rawSoap != lastSoapFloaterState) {
+            pendingSoapAlert = (rawSoap == LOW) ? 0 : 1;
+            lcdNeedsRefresh  = true;
+        }
+        lastSoapFloaterState = rawSoap;
+    }
 
     updateCoinSlotPower();
 }
