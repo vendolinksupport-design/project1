@@ -1239,6 +1239,13 @@ function initNotificationPoller() {
             if (isFirstPoll) {
                 cursorsInitialized = true;
                 saveCursor('inited', '1');
+                if (data.notif && data.notif.unread_count > 0 && Array.isArray(data.notif.dropdown_items) && data.events && data.events.web_notif_enabled) {
+                    const unreadCrit = data.notif.dropdown_items.find(it => it.unread && (it.type === 'danger' || it.type === 'warning'));
+                    if (unreadCrit && window.VendoLink && typeof window.VendoLink.toast === 'function') {
+                        window.VendoLink.toast(`${unreadCrit.text} (${data.notif.unread_count} unread)`, unreadCrit.type === 'danger' ? 'danger' : 'warning', 6000);
+                        playAlertChime(unreadCrit.type === 'danger');
+                    }
+                }
             }
 
             // 3. Machine Switcher & Active Unit Header

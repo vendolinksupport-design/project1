@@ -801,7 +801,15 @@ function send_system_email(string $to, string $subject, string $htmlBody, ?strin
  */
 function send_alert_email_async(string $to, string $subject, string $htmlBody, string $eventId): void
 {
+    if (function_exists('ignore_user_abort')) {
+        ignore_user_abort(true);
+    }
+
     register_shutdown_function(static function () use ($to, $subject, $htmlBody, $eventId): void {
+        if (function_exists('ignore_user_abort')) {
+            ignore_user_abort(true);
+        }
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
@@ -809,13 +817,19 @@ function send_alert_email_async(string $to, string $subject, string $htmlBody, s
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         } else {
-            // Shared Apache/XAMPP deployments may not expose a response-finish
-            // hook; keep dispatch visible in logs and still attempt delivery.
-            error_log('[VendoLink Alert Email] fastcgi_finish_request unavailable; background response flush is not guaranteed.');
+            // Flush HTTP response to ESP32/client before starting SMTP handshake
+            if (!headers_sent()) {
+                header('Connection: close');
+            }
+            while (ob_get_level() > 0) {
+                @ob_end_flush();
+            }
+            @flush();
         }
 
+        $error = 'Unknown mail transport error.';
         for ($attempt = 1; $attempt <= 2; $attempt++) {
-            if (Mailer::send($to, $subject, $htmlBody, null, null, null, 5)) {
+            if (Mailer::send($to, $subject, $htmlBody, null, null, null, 10)) {
                 return;
             }
 

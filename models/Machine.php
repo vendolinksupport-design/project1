@@ -339,7 +339,8 @@ class Machine
             }
 
             // Log connection events ONLY on state transitions from offline
-            if ($prevStatus === 'offline') {
+            $dbStatus = strtolower(trim((string)($machine['status'] ?? '')));
+            if ($prevStatus === 'offline' || $dbStatus === 'offline') {
                 $eventDesc = empty($machine['last_seen']) ? 'Machine connected' : 'Machine reconnected';
                 $action    = empty($machine['last_seen']) ? 'MACHINE_CONNECTED' : 'MACHINE_RECONNECTED';
                 log_activity($action, $eventDesc . ' (' . ($machine['name'] ?? 'Machine Unit') . ')', $ownerId > 0 ? $ownerId : null);
@@ -560,8 +561,11 @@ class Machine
         $candidates = $this->db->query("SELECT * FROM machines WHERE {$where}", $params)->fetchAll();
         $transitioned = 0;
 
+        $timeout = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
         foreach ($candidates as $m) {
-            if ($this->evaluateOnlineStatus($m) !== 'offline') {
+            $lastSeenTs = !empty($m['last_seen']) ? strtotime($m['last_seen']) : false;
+            $isTimedOut = ($lastSeenTs === false) || ((time() - $lastSeenTs) > ($timeout * 2));
+            if (!$isTimedOut && $this->evaluateOnlineStatus($m) !== 'offline') {
                 continue;
             }
             $stmt = $this->db->query(

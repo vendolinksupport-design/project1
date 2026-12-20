@@ -1556,7 +1556,7 @@ void networkWorkerTask(void *pvParameters) {
                 setupHttpConnection(http, buildEndpointUrl("/machine/heartbeat.php"), secClient, plainClient);
                 http.addHeader("Content-Type", "application/json");
                 http.addHeader("X-Machine-Token", configApiToken.c_str());
-                http.setTimeout(4000);
+                http.setTimeout(6000);
 
                 String ipStr = WiFi.localIP().toString();
                 bool waterLowNow = (machineType == "carwash") && (digitalRead(WATER_FLOATER_PIN) == LOW);
@@ -1891,7 +1891,7 @@ void networkWorkerTask(void *pvParameters) {
                 setupHttpConnection(http, buildEndpointUrl("/machine/tank.php"), secClient, plainClient);
                 http.addHeader("Content-Type", "application/json");
                 http.addHeader("X-Machine-Token", configApiToken.c_str());
-                http.setTimeout(3000);
+                http.setTimeout(6000);
 
                 String jsonBody = "{\"machine_key\":\"" + configMachineKey +
                                   "\",\"tank_key\":\"" + tKey +
@@ -1904,6 +1904,10 @@ void networkWorkerTask(void *pvParameters) {
                 Serial.print(elapsedMs);
                 Serial.print(F(" ms (HTTP ")); Serial.print(httpCode); Serial.println(F(")"));
                 http.end();
+                if (httpCode != 200) {
+                    if (tKey == "water") pendingWaterAlert = alertVal;
+                    else pendingSoapAlert = alertVal;
+                }
             }
 
             // 6. Real-Time Coin Insertion Telemetry (Runs asynchronously on Core 0)
