@@ -61,6 +61,7 @@ class Notification
                AND category = :cat 
                AND title = :title 
                AND message = :message
+               AND is_read = 0
                AND created_at >= (NOW() - INTERVAL 10 MINUTE)
              ORDER BY id DESC LIMIT 1",
             [
@@ -150,7 +151,9 @@ class Notification
         $where = ["user_id = :uid", "category != 'financial'"];
         $params = [':uid' => $ownerId];
 
-        if ($filter === 'critical') {
+        if ($filter === 'unread') {
+            $where[] = "is_read = 0";
+        } elseif ($filter === 'critical') {
             $where[] = "(category = 'critical' OR is_critical = 1)";
         } elseif (in_array($filter, ['hardware', 'logs', 'system_logs', 'system'], true)) {
             $where[] = "(category = 'hardware' OR category = 'system')";
@@ -189,7 +192,9 @@ class Notification
         $where = ["user_id = :uid", "category != 'financial'"];
         $params = [':uid' => $ownerId];
 
-        if ($filter === 'critical') {
+        if ($filter === 'unread') {
+            $where[] = "is_read = 0";
+        } elseif ($filter === 'critical') {
             $where[] = "(category = 'critical' OR is_critical = 1)";
         } elseif (in_array($filter, ['hardware', 'logs', 'system_logs', 'system'], true)) {
             $where[] = "(category = 'hardware' OR category = 'system')";
@@ -232,6 +237,7 @@ class Notification
     {
         $sql = "SELECT 
                     COUNT(*) as total,
+                    SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) as unread,
                     SUM(CASE WHEN category = 'critical' OR is_critical = 1 THEN 1 ELSE 0 END) as critical,
                     SUM(CASE WHEN category = 'hardware' OR category = 'system' THEN 1 ELSE 0 END) as hardware
                 FROM notifications
@@ -241,6 +247,7 @@ class Notification
 
         return [
             'total'    => (int)($row['total'] ?? 0),
+            'unread'   => (int)($row['unread'] ?? 0),
             'critical' => (int)($row['critical'] ?? 0),
             'hardware' => (int)($row['hardware'] ?? 0),
         ];

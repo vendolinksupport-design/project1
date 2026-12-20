@@ -983,13 +983,51 @@ function initNotificationPoller() {
         }
     }
 
+    const baseDocTitle = document.title.replace(/^\(\d+\)\s+/, '');
+
+    function isSoundAlertEnabled() {
+        try {
+            return localStorage.getItem('vl_notif_sound') !== '0';
+        } catch (e) {
+            return true;
+        }
+    }
+
+    function playAlertChime(isCritical) {
+        if (!isSoundAlertEnabled()) return;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            const notes = isCritical ? [880, 660, 880] : [740, 987];
+            notes.forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = isCritical ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.12 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.11);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + idx * 0.12);
+                osc.stop(now + idx * 0.12 + 0.12);
+            });
+            setTimeout(() => { try { ctx.close(); } catch (e) {} }, 600);
+        } catch (e) {}
+    }
+
     function updateBellAndDropdown(notif) {
         if (!notif) return;
 
+        const unreadCnt = parseInt(notif.unread_count || 0, 10) || 0;
+        document.title = unreadCnt > 0 ? `(${unreadCnt}) ${baseDocTitle}` : baseDocTitle;
+
         const badge = document.getElementById('topnavNotifBadge');
         if (badge) {
-            if (notif.unread_count > 0) {
-                badge.textContent = notif.unread_count;
+            if (unreadCnt > 0) {
+                badge.textContent = unreadCnt;
                 badge.classList.remove('d-none');
             } else {
                 badge.classList.add('d-none');
@@ -998,15 +1036,16 @@ function initNotificationPoller() {
 
         const countLabel = document.getElementById('topnavNotifCount');
         if (countLabel) {
-            countLabel.textContent = `${notif.unread_count} unread`;
+            countLabel.textContent = `${unreadCnt} unread`;
         }
 
         const notifList = document.getElementById('topnavNotifList');
         if (notifList && Array.isArray(notif.dropdown_items)) {
             let html = '';
             notif.dropdown_items.forEach(item => {
+                const itemId = parseInt(item.id || 0, 10) || 0;
                 html += `
-                    <div class="notif-item ${item.unread ? 'notif-unread' : ''}">
+                    <div class="notif-item ${item.unread ? 'notif-unread' : ''}" data-notif-id="${itemId}" style="cursor:pointer;">
                         <div class="notif-icon notif-icon-${escapeHtml(item.type || 'info')}">
                             <i class="bi ${escapeHtml(item.icon || 'bi-bell')}"></i>
                         </div>
@@ -1017,6 +1056,22 @@ function initNotificationPoller() {
                     </div>`;
             });
             notifList.innerHTML = html;
+            notifList.querySelectorAll('.notif-item[data-notif-id]').forEach(el => {
+                el.addEventListener('click', function () {
+                    const nid = parseInt(this.dataset.notifId || '0', 10);
+                    if (nid > 0 && this.classList.contains('notif-unread')) {
+                        this.classList.remove('notif-unread');
+                        const fd = new URLSearchParams({ action: 'mark_read', id: String(nid) });
+                        fetch(`${baseUrl}/api/notifications.php`, {
+                            method: 'POST',
+                            body: fd,
+                            keepalive: true
+                        }).then(r => r.json()).then(d => {
+                            if (d && d.success) updateBellAndDropdown({ unread_count: d.unread_count, summary: d.summary });
+                        }).catch(() => {});
+                    }
+                });
+            });
         }
 
         if (notif.summary) {
@@ -1027,12 +1082,14 @@ function initNotificationPoller() {
             if (kpiCrit)  kpiCrit.textContent  = notif.summary.critical;
             if (kpiHw)    kpiHw.textContent    = notif.summary.hardware;
 
-            const filterAll  = document.getElementById('filterAllCount');
-            const filterCrit = document.getElementById('filterCriticalCount');
-            const filterHw   = document.getElementById('filterHardwareCount');
-            if (filterAll)  filterAll.textContent  = notif.summary.total;
-            if (filterCrit) filterCrit.textContent = notif.summary.critical;
-            if (filterHw)   filterHw.textContent   = notif.summary.hardware;
+            const filterAll    = document.getElementById('filterAllCount');
+            const filterUnread = document.getElementById('filterUnreadCount');
+            const filterCrit   = document.getElementById('filterCriticalCount');
+            const filterHw     = document.getElementById('filterHardwareCount');
+            if (filterAll)    filterAll.textContent    = notif.summary.total;
+            if (filterUnread && typeof notif.summary.unread === 'number') filterUnread.textContent = notif.summary.unread;
+            if (filterCrit)   filterCrit.textContent   = notif.summary.critical;
+            if (filterHw)     filterHw.textContent     = notif.summary.hardware;
         }
     }
 
@@ -1132,6 +1189,8 @@ function initNotificationPoller() {
                 updateBellAndDropdown(data.notif);
                 if (Array.isArray(data.notif.new_items) && data.notif.new_items.length > 0) {
                     appendAlertsToStream(data.notif.new_items);
+                    const hasCrit = data.notif.new_items.some(a => a.is_critical || a.type === 'danger');
+                    playAlertChime(hasCrit);
                     if (data.events && data.events.web_notif_enabled && window.VendoLink) {
                         data.notif.new_items.slice(0, 3).forEach(alert => {
                             if (typeof window.VendoLink.toast === 'function') {
@@ -1203,7 +1262,7 @@ function initNotificationPoller() {
         if (timerId) clearInterval(timerId);
         timerId = setInterval(function () {
             syncNow(false);
-        }, 4000);
+        }, 1500);
     }
 
     document.addEventListener('visibilitychange', function () {
@@ -1218,7 +1277,9 @@ function initNotificationPoller() {
     window.VendoLink = window.VendoLink || {};
     window.VendoLink.LiveSync = {
         syncNow: function () { return syncNow(true); },
-        getScope: detectScope
+        getScope: detectScope,
+        updateBellAndDropdown: updateBellAndDropdown,
+        playAlertChime: playAlertChime
     };
     window.VendoLink.refreshAlertsFeed = function () {
         return syncNow(true);

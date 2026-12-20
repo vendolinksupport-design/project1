@@ -30,7 +30,7 @@ $ownerId       = current_owner_id() ?: (int)($_SESSION['user_id'] ?? 1);
 $rawFilter     = strtolower(trim((string)($_GET['filter'] ?? 'all')));
 if (in_array($rawFilter, ['logs', 'system_logs', 'system'], true)) {
     $activeFilter = 'hardware';
-} elseif (in_array($rawFilter, ['critical', 'hardware', 'maintenance'], true)) {
+} elseif (in_array($rawFilter, ['unread', 'critical', 'hardware', 'maintenance'], true)) {
     $activeFilter = $rawFilter;
 } else {
     $activeFilter = 'all';
@@ -47,6 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // Counts for Summary Metrics directly from Notification model
 $summaryMetrics = $notificationModel->getSummaryCounts($ownerId);
 $totalAlerts     = $summaryMetrics['total'];
+$unreadCount     = $summaryMetrics['unread'] ?? $notificationModel->getUnreadCount($ownerId);
 $criticalCount   = $summaryMetrics['critical'];
 $hardwareCount   = $summaryMetrics['hardware'];
 
@@ -131,8 +132,8 @@ $currentPage = 'alerts';
                     </p>
                 </div>
                 <div class="page-header-actions d-flex gap-2 flex-wrap">
-                    <button type="button" class="btn btn-sm btn-info text-dark font-semibold d-none" style="display: none !important;" onclick="testLiveNotification()">
-                        <i class="bi bi-bell-ring-fill me-1"></i> Test Live Notification
+                    <button type="button" class="btn btn-sm btn-outline-info font-semibold" id="btnToggleNotifSound" onclick="toggleNotifSound()">
+                        <i class="bi bi-volume-up-fill me-1" id="notifSoundIcon"></i> <span id="notifSoundLabel">Sound: On</span>
                     </button>
                     <form method="POST" action="">
                         <input type="hidden" name="action" value="mark_all_read">
@@ -227,6 +228,10 @@ $currentPage = 'alerts';
                            href="<?= build_alerts_url(['filter' => 'all', 'page' => 1]) ?>">
                             All (<span id="filterAllCount"><?= $totalAlerts ?></span>)
                         </a>
+                        <a class="btn btn-sm <?= ($activeFilter === 'unread') ? 'btn-info text-dark' : 'btn-outline-info' ?> font-semibold"
+                           href="<?= build_alerts_url(['filter' => 'unread', 'page' => 1]) ?>">
+                            Unread (<span id="filterUnreadCount"><?= $unreadCount ?></span>)
+                        </a>
                         <a class="btn btn-sm <?= ($activeFilter === 'critical') ? 'btn-danger' : 'btn-outline-danger' ?> font-semibold"
                            href="<?= build_alerts_url(['filter' => 'critical', 'page' => 1]) ?>">
                             Critical Alerts (<span id="filterCriticalCount"><?= $criticalCount ?></span>)
@@ -265,10 +270,15 @@ $currentPage = 'alerts';
                                             <h6 class="font-bold mb-0 text-light me-2">
                                                 <?= e($n['title']) ?>
                                                 <?php if ($isUnread): ?>
-                                                    <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 ms-1" style="font-size: 0.7rem;">NEW</span>
+                                                    <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 ms-1 notif-new-badge" style="font-size: 0.7rem;">NEW</span>
                                                 <?php endif; ?>
                                             </h6>
                                             <div class="d-flex align-items-center gap-2">
+                                                <?php if ($isUnread): ?>
+                                                    <button type="button" class="btn btn-xs btn-outline-info py-0 px-2 small" style="font-size: 0.72rem;" onclick="markAlertRead(<?= (int)$n['id'] ?>, this)">
+                                                        <i class="bi bi-check2 me-1"></i>Mark Read
+                                                    </button>
+                                                <?php endif; ?>
                                                 <span class="badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25">
                                                     <?= e($n['badge']) ?>
                                                 </span>
@@ -366,21 +376,61 @@ $currentPage = 'alerts';
 <!-- VendoLink JS -->
 <script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 <script>
-function testLiveNotification() {
-    // 1. Web Dashboard Toast Alert
-    if (window.VendoLink && typeof window.VendoLink.toast === 'function') {
-        window.VendoLink.toast('[Alert] PWA Alert: Low Water Reservoir Floater Test Triggered!', 'warning', 6000);
-    }
+function syncSoundBtnUI() {
+    let enabled = true;
+    try { enabled = localStorage.getItem('vl_notif_sound') !== '0'; } catch (e) {}
+    const icon = document.getElementById('notifSoundIcon');
+    const lbl  = document.getElementById('notifSoundLabel');
+    const btn  = document.getElementById('btnToggleNotifSound');
+    if (icon) icon.className = enabled ? 'bi bi-volume-up-fill me-1' : 'bi bi-volume-mute-fill me-1';
+    if (lbl)  lbl.textContent = enabled ? 'Sound: On' : 'Sound: Muted';
+    if (btn)  btn.className = enabled ? 'btn btn-sm btn-outline-info font-semibold' : 'btn btn-sm btn-outline-secondary font-semibold';
+}
 
-    // 2. Native System Background & Lockscreen Push Notification (Service Worker)
-    if (window.VendoLink && typeof window.VendoLink.sendBackgroundNotification === 'function') {
-        window.VendoLink.sendBackgroundNotification(
-            '[CRITICAL] Low Water Reservoir Level',
-            'Water tank floater (GPIO 13) triggered LOW on VendoLink Machine 01. Refill immediately.',
-            '<?= BASE_URL ?>/dashboard/alerts.php'
-        );
+function toggleNotifSound() {
+    let enabled = true;
+    try {
+        enabled = localStorage.getItem('vl_notif_sound') !== '0';
+        localStorage.setItem('vl_notif_sound', enabled ? '0' : '1');
+    } catch (e) {}
+    syncSoundBtnUI();
+    if (!enabled && window.VendoLink && window.VendoLink.LiveSync && typeof window.VendoLink.LiveSync.playAlertChime === 'function') {
+        window.VendoLink.LiveSync.playAlertChime(false);
     }
 }
+
+async function markAlertRead(id, btn) {
+    if (!id) return;
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('<?= BASE_URL ?>/api/notifications.php', {
+            method: 'POST',
+            body: new URLSearchParams({ action: 'mark_read', id: String(id) })
+        });
+        const data = await res.json();
+        if (data && data.success) {
+            const card = document.getElementById('alert-card-' + id);
+            if (card) {
+                card.classList.remove('border', 'border-info', 'border-opacity-50');
+                const badge = card.querySelector('.notif-new-badge');
+                if (badge) badge.remove();
+            }
+            if (btn) btn.remove();
+            if (window.VendoLink && window.VendoLink.LiveSync && typeof window.VendoLink.LiveSync.updateBellAndDropdown === 'function') {
+                window.VendoLink.LiveSync.updateBellAndDropdown({
+                    unread_count: data.unread_count,
+                    summary: data.summary
+                });
+            }
+        } else if (btn) {
+            btn.disabled = false;
+        }
+    } catch (e) {
+        if (btn) btn.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', syncSoundBtnUI);
 </script>
 </body>
 </html>

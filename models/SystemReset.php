@@ -194,7 +194,7 @@ class SystemReset
             $delUsers->execute([':admin_id' => $adminUserId]);
             $deletedCounts['users']                 = $delUsers->rowCount();
 
-            // Restore baseline OTA releases: v3.5.0 (Latest) & v3.6.0 (Presentation Demo Update)
+            // Restore baseline OTA releases: v3.5.1 (Latest) & v3.6.0 (Presentation Demo Update)
             $this->restoreDefaultOtaReleases(false);
 
             // Commit transaction
@@ -272,10 +272,10 @@ class SystemReset
     {
         return [
             [
-                'version'   => 'v3.5.0',
-                'match'     => '%3.5.0%',
-                'filename'  => 'vendolink_esp32_v3.5.0.bin',
-                'source'    => ROOT_PATH . '/esp32/build/v3.5.0/via_ota/vendolink_esp32_v3.5.0.bin',
+                'version'   => 'v3.5.1',
+                'match'     => '%3.5.1%',
+                'filename'  => 'vendolink_esp32_v3.5.1.bin',
+                'source'    => ROOT_PATH . '/esp32/build/v3.5.1/via_ota/vendolink_esp32_v3.5.1.bin',
                 'fallback_size' => 1221296,
                 'changelog' => 'Baseline Production Build (Maintenance Lock & Live Sync Telemetry)',
                 'is_latest' => 1,
@@ -293,7 +293,7 @@ class SystemReset
     }
 
     /**
-     * Restore baseline OTA release rows (v3.5.0 Latest + v3.6.0 Presentation Demo).
+     * Restore baseline OTA release rows (v3.5.1 Latest + v3.6.0 Presentation Demo).
      */
     public function restoreDefaultOtaReleases(bool $syncBinaries = true): void
     {

@@ -124,6 +124,40 @@ if (!$updated) {
     exit;
 }
 
+// 7.1 Self-healing tank floater sync (ensures missed tank.php alerts still trigger dashboard + email)
+if (array_key_exists('water_tank_low', $data)) {
+    $waterLow = filter_var($data['water_tank_low'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    if ($waterLow !== null && (int)($machine['water_tank_low'] ?? 0) !== ($waterLow ? 1 : 0)) {
+        $machineModel->updateTankStatus($machineKey, 'water', $waterLow ? 'low' : 'normal');
+    }
+}
+if (array_key_exists('soap_tank_low', $data)) {
+    $soapLow = filter_var($data['soap_tank_low'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    if ($soapLow !== null && (int)($machine['soap_tank_low'] ?? 0) !== ($soapLow ? 1 : 0)) {
+        $machineModel->updateTankStatus($machineKey, 'soap', $soapLow ? 'low' : 'normal');
+    }
+}
+
+// 7.2 Live active session runtime sync (updates remaining_runtime_seconds during active runs)
+$db = Database::getInstance();
+$activeSvcKey = trim($data['active_service_key'] ?? '');
+$activeRemSec = isset($data['active_remaining_seconds']) ? (int)$data['active_remaining_seconds'] : null;
+if ($activeSvcKey !== '' && $activeRemSec !== null && $activeRemSec >= 0) {
+    $db->query(
+        "UPDATE services SET remaining_runtime_seconds = :rem WHERE machine_id = :mid AND service_key = :skey",
+        [':rem' => $activeRemSec, ':mid' => $machine['id'], ':skey' => $activeSvcKey]
+    );
+    $db->query(
+        "UPDATE services SET remaining_runtime_seconds = 0 WHERE machine_id = :mid AND service_key != :skey AND remaining_runtime_seconds > 0",
+        [':mid' => $machine['id'], ':skey' => $activeSvcKey]
+    );
+} elseif (array_key_exists('active_service_key', $data) && $activeSvcKey === '') {
+    $db->query(
+        "UPDATE services SET remaining_runtime_seconds = 0 WHERE machine_id = :mid AND remaining_runtime_seconds > 0",
+        [':mid' => $machine['id']]
+    );
+}
+
 // Check for active interrupted session telemetry reported during recovery mode
 if (!empty($data['recovery_mode']) && !empty($data['interrupted_session']) && is_array($data['interrupted_session'])) {
     $sess = $data['interrupted_session'];

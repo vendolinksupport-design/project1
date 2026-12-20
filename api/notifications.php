@@ -50,6 +50,7 @@ if ($action === 'mark_all_read') {
         'success'      => true,
         'updated_rows' => $updated,
         'unread_count' => 0,
+        'summary'      => $notifModel->getSummaryCounts($ownerId),
     ]);
     exit;
 }
@@ -67,6 +68,7 @@ if ($action === 'mark_read') {
     echo json_encode([
         'success'      => $ok,
         'unread_count' => $notifModel->getUnreadCount($ownerId),
+        'summary'      => $notifModel->getSummaryCounts($ownerId),
     ]);
     exit;
 }

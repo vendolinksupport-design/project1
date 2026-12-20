@@ -140,6 +140,7 @@ String configMachineCode   = DEFAULT_MACHINE_CODE;
 String configApiToken      = "";
 bool   isDeviceEnrolled    = false;
 bool   isConfigured        = false;
+bool   wifiVerified        = false;
 
 // Captive Portal Objects (Runs on Core 0 when Wi-Fi unconfigured or failed)
 WebServer* apServer        = nullptr;
@@ -147,6 +148,16 @@ DNSServer* dnsServer       = nullptr;
 bool       apModeActive    = false;
 unsigned long apModeStartedAt = 0;
 volatile bool lcdNeedsRefresh = false;
+volatile bool wifiSetupPending = false;
+String        wifiSetupError   = "";
+volatile int  wifiTestState    = 0; // 0=idle, 1=testing, 2=connected, 3=failed
+volatile bool wifiTestRequested = false;
+unsigned long wifiTestStartMs   = 0;
+unsigned long wifiClosePortalAtMs = 0;
+volatile bool configBannerPending = false;
+bool          configBannerActive  = false;
+unsigned long configBannerUntil   = 0;
+volatile int  liveRemainingSec    = 0;
 
 inline String getDeviceMac() {
     return WiFi.macAddress();
@@ -215,6 +226,7 @@ void loadDeviceConfig() {
     configMachineCode  = nvsConfig.getString("mcode", DEFAULT_MACHINE_CODE);
     configApiToken     = nvsConfig.getString("token", "");
     isDeviceEnrolled   = nvsConfig.getBool("enrolled", false);
+    wifiVerified       = nvsConfig.getBool("wifi_ok", false);
     isConfigured       = (configWifiSsid.length() > 0);
     nvsConfig.end();
 
@@ -242,11 +254,21 @@ void saveDeviceNetworkConfig(const String& ssid, const String& pass) {
     nvsConfig.begin("vlcfg", false);
     nvsConfig.putString("ssid", ssid);
     nvsConfig.putString("pass", pass);
+    nvsConfig.putBool("wifi_ok", false);
     nvsConfig.end();
 
     configWifiSsid = ssid;
     configWifiPass = pass;
     isConfigured   = true;
+    wifiVerified   = false;
+}
+
+void markWifiVerified() {
+    if (wifiVerified) return;
+    nvsConfig.begin("vlcfg", false);
+    nvsConfig.putBool("wifi_ok", true);
+    nvsConfig.end();
+    wifiVerified = true;
 }
 
 void saveInstallerConfig(const String& server, const String& bootToken) {
@@ -283,46 +305,72 @@ void saveDeviceCredentials(const String& mkey, const String& mcode, const String
 // Captive Portal HTML & HTTP Request Handlers
 // ------------------------------------------------------------
 
+// Shared Minimalist Low-Flash Portal Stylesheet & Header
+String buildPortalHead(const char* pageTitle) {
+    String h = F("<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>");
+    h += pageTitle;
+    h += F("</title><style>"
+        "*{box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#0f172a;color:#e5e7eb;padding:16px;margin:0}"
+        ".c{max-width:380px;margin:16px auto;background:#111827;border:1px solid #334155;border-radius:10px;padding:18px}"
+        ".hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:10px;margin-bottom:12px}"
+        ".t{font-weight:700;font-size:15px;color:#fff}.m{font:11px monospace;color:#94a3b8;margin-bottom:12px}"
+        "label{display:block;font-size:12px;color:#cbd5e1;margin:10px 0 4px}"
+        "input{width:100%;padding:9px 10px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#fff;font-size:13px}"
+        ".pw{position:relative}.pw input{padding-right:48px}"
+        ".tg{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;padding:2px 4px}"
+        ".b{width:100%;background:#0369a1;color:#fff;font-weight:600;border:none;padding:10px;border-radius:6px;font-size:13px;margin-top:14px;cursor:pointer}"
+        ".bs{padding:4px 9px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:5px;font-size:11px;cursor:pointer;margin-right:6px;margin-bottom:6px}"
+        ".br{background:#1e293b;color:#fecaca;border:1px solid #7f1d1d;padding:10px 12px;border-radius:6px;font-size:13px;font-weight:600;margin-top:14px;cursor:pointer}"
+        ".err{background:#450a0a;border:1px solid #b91c1c;color:#fecaca;padding:8px 10px;border-radius:6px;font-size:12px;margin-bottom:10px}"
+        ".ft{text-align:center;margin-top:14px;padding-top:10px;border-top:1px solid #1e293b;font-size:11px}"
+        "a{color:#94a3b8}.note{font-size:11px;color:#94a3b8;margin-bottom:4px}"
+        "</style></head><body><div class='c'>");
+    return h;
+}
+
 // 1. Customer Wi-Fi Setup Portal (Only SSID & Password)
 void handleCaptivePortalRoot() {
     if (!apServer) return;
-    String html = F("<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>VendoLink Wi-Fi Setup</title>"
-        "<style>"
-        "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0f1d;color:#f1f5f9;padding:20px;margin:0;}"
-        ".card{max-width:400px;margin:20px auto;background:#131d36;border:1px solid #1e293b;border-radius:14px;padding:24px;box-shadow:0 10px 25px rgba(0,0,0,0.5);}"
-        "h2{margin-top:0;color:#38bdf8;font-size:22px;text-align:center;}"
-        ".info{font-size:13px;color:#94a3b8;margin-bottom:20px;text-align:center;line-height:1.8;}"
-        ".badge{display:inline-block;background:#0284c7;color:#fff;padding:2px 8px;border-radius:6px;font-family:monospace;font-size:12px;}"
-        "label{display:block;font-size:13px;font-weight:600;color:#cbd5e1;margin-top:14px;margin-bottom:6px;}"
-        "input{width:100%;box-sizing:border-box;padding:12px;background:#0b1120;border:1px solid #334155;border-radius:8px;color:#fff;font-size:14px;}"
-        "input:focus{outline:none;border-color:#38bdf8;}"
-        "button{width:100%;background:#0284c7;color:#fff;font-weight:bold;border:none;padding:14px;border-radius:8px;font-size:15px;margin-top:22px;cursor:pointer;}"
-        "button:hover{background:#0369a1;}"
-        ".footer{font-size:12px;text-align:center;color:#64748b;margin-top:20px;}"
-        ".inst-link{color:#475569;text-decoration:none;font-size:11px;}"
-        ".inst-link:hover{color:#94a3b8;}"
-        "</style></head><body><div class='card'>"
-        "<h2>VendoLink Wi-Fi Setup</h2>"
-        "<div class='info'>Device MAC: <span class='badge'>");
+    String html = buildPortalHead("VendoLink Wi-Fi Setup");
+    html += F("<div class='hd'><span class='t'>VendoLink Wi-Fi Setup</span><span class='m' style='margin:0'>v");
+    html += FIRMWARE_VERSION;
+    html += F("</span></div><div class='m'>MAC: ");
     html += getDeviceMac();
-    html += F("</span><br>Firmware: <span class='badge'>v");
-    html += FIRMWARE_VERSION; // v3.0.0
-    html += F("</span></div>"
-        "<form method='POST' action='/save'>"
-        "<label>Wi-Fi Network Name (SSID)</label>"
+    html += F("</div>");
+    if (wifiSetupError.length() > 0) {
+        html += F("<div class='err'>");
+        html += wifiSetupError;
+        html += F("</div>");
+    }
+    html += F("<form method='POST' action='/save'>"
+        "<label>Wi-Fi Name (SSID)</label>"
         "<input type='text' name='ssid' value='");
     html += configWifiSsid;
-    html += F("' placeholder='Enter Wi-Fi Network Name' required>"
+    html += F("' placeholder='Enter Wi-Fi Name' required>"
         "<label>Wi-Fi Password</label>"
-        "<input type='password' name='pass' value='");
+        "<div class='pw'><input type='password' id='wp' name='pass' value='");
     html += configWifiPass;
     html += F("' placeholder='Enter Wi-Fi Password'>"
-        "<button type='submit'>Connect Machine</button>"
-        "</form><div class='footer'>VendoLink IoT Controller<br><a href='/installer' class='inst-link'>Installer Settings</a></div>"
-        "</div></body></html>");
+        "<button type='button' class='tg' onclick=\"var i=document.getElementById('wp'),p=i.type==='password';i.type=p?'text':'password';this.textContent=p?'Hide':'Show';\">Show</button></div>"
+        "<button class='b' type='submit'>Connect Machine</button>"
+        "</form><div class='ft'><a href='/installer'>Installer Settings</a></div></div></body></html>");
 
     apServer->send(200, "text/html", html);
+}
+
+void handleCaptivePortalStatus() {
+    if (!apServer) return;
+    String stStr = "testing";
+    if (wifiTestState == 2 || WiFi.status() == WL_CONNECTED) stStr = "connected";
+    else if (wifiTestState == 3) stStr = "failed";
+
+    String errEsc = wifiSetupError;
+    errEsc.replace("\\", "\\\\");
+    errEsc.replace("\"", "\\\"");
+
+    String json = "{\"state\":\"" + stStr + "\",\"error\":\"" + errEsc + "\"}";
+    apServer->send(200, "application/json", json);
 }
 
 void handleCaptivePortalSave() {
@@ -338,78 +386,81 @@ void handleCaptivePortalSave() {
     }
 
     saveDeviceNetworkConfig(sSsid, sPass);
+    wifiSetupPending  = true;
+    wifiSetupError    = "";
+    wifiTestState     = 1;
+    wifiTestRequested = true;
+    apModeStartedAt   = millis();
 
-    String resp = F("<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>Wi-Fi Saved</title><style>"
-        "body{font-family:sans-serif;background:#0a0f1d;color:#22c55e;padding:40px;text-align:center;}"
-        ".box{max-width:380px;margin:auto;background:#131d36;padding:30px;border-radius:12px;border:1px solid #22c55e;}"
-        "h3{color:#38bdf8;} p{color:#cbd5e1;}"
-        "</style></head><body><div class='box'>"
-        "<h3>Configuration Saved!</h3>"
-        "<p>Connecting to <strong>");
+    String resp = buildPortalHead("Verifying Wi-Fi");
+    resp += F("<div style='text-align:center;padding:10px 0'>"
+        "<div class='t' id='stTitle' style='margin-bottom:8px'>Testing Connection...</div>"
+        "<div class='note' id='stMsg' style='font-size:13px;line-height:1.5'>Connecting to <strong>");
     resp += sSsid;
-    resp += F("</strong>.<br>The machine is now connecting to the network.</p>"
-        "</div></body></html>");
+    resp += F("</strong>.<br>Please wait while the machine verifies your Wi-Fi password...</div>"
+        "</div></div><script>"
+        "setInterval(function(){fetch('/status').then(function(r){return r.json();}).then(function(d){"
+        "if(d.state==='failed'){window.location.href='/';}"
+        "else if(d.state==='connected'){document.getElementById('stTitle').textContent='Connected!';"
+        "document.getElementById('stMsg').textContent='Wi-Fi connected successfully. Closing setup portal...';}"
+        "}).catch(function(){});},1000);"
+        "</script></body></html>");
 
     apServer->send(200, "text/html", resp);
-    delay(1000);
-
-    // Signal Core 0 network worker to teardown AP and connect to Wi-Fi
-    apModeActive = false;
 }
 
 // 2. Protected Installer Configuration Portal (/installer)
 void handleInstallerRoot() {
     if (!apServer) return;
     String pin = apServer->arg("pin");
-    bool isAuthorized = (pin.length() > 0 && pin == String(INSTALLER_PORTAL_PIN));
+    bool hasPinAttempt = apServer->hasArg("pin") && pin.length() > 0;
+    bool isAuthorized = (hasPinAttempt && pin == String(INSTALLER_PORTAL_PIN));
 
-    String html = F("<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>Installer Configuration</title><style>"
-        "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0f1d;color:#f1f5f9;padding:20px;margin:0;}"
-        ".card{max-width:420px;margin:20px auto;background:#131d36;border:1px solid #334155;border-radius:14px;padding:24px;box-shadow:0 10px 25px rgba(0,0,0,0.5);}"
-        "h2{margin-top:0;color:#f59e0b;font-size:20px;text-align:center;}"
-        ".info{font-size:13px;color:#94a3b8;margin-bottom:18px;text-align:center;line-height:1.7;}"
-        ".badge{display:inline-block;background:#334155;color:#f8fafc;padding:2px 8px;border-radius:6px;font-family:monospace;font-size:12px;}"
-        "label{display:block;font-size:13px;font-weight:600;color:#cbd5e1;margin-top:12px;margin-bottom:6px;}"
-        "input{width:100%;box-sizing:border-box;padding:11px;background:#0b1120;border:1px solid #334155;border-radius:8px;color:#fff;font-size:14px;}"
-        "button{width:100%;background:#d97706;color:#fff;font-weight:bold;border:none;padding:13px;border-radius:8px;font-size:14px;margin-top:18px;cursor:pointer;}"
-        "button:hover{background:#b45309;}"
-        ".footer{font-size:12px;text-align:center;color:#64748b;margin-top:16px;}"
-        "a{color:#38bdf8;text-decoration:none;}"
-        "</style></head><body><div class='card'>"
-        "<h2>Installer Configuration</h2>");
+    String html = buildPortalHead("VendoLink Installer");
+    html += F("<div class='hd'><span class='t'>VendoLink Installer</span><span class='m' style='margin:0'>v");
+    html += FIRMWARE_VERSION;
+    html += F(" | ");
+    html += isDeviceEnrolled ? F("Enrolled") : F("Pending");
+    html += F("</span></div>");
 
     if (!isAuthorized) {
-        html += F("<p class='info'>Enter installer security PIN to access deployment settings.</p>"
-            "<form method='GET' action='/installer'>"
-            "<label>Security PIN</label>"
-            "<input type='password' name='pin' placeholder='Enter PIN' required autofocus>"
-            "<button type='submit'>Access Installer Mode</button>"
+        if (hasPinAttempt) {
+            html += F("<div class='err'>Incorrect installer PIN. Please try again.</div>");
+        }
+        html += F("<div class='note' style='margin-bottom:10px'>Enter technician PIN to edit server settings.</div>"
+            "<form method='POST' action='/installer'>"
+            "<label>Installer PIN</label>"
+            "<div class='pw'><input type='password' id='ipn' name='pin' placeholder='Enter PIN' required autofocus>"
+            "<button type='button' class='tg' onclick=\"var i=document.getElementById('ipn'),p=i.type==='password';i.type=p?'text':'password';this.textContent=p?'Hide':'Show';\">Show</button></div>"
+            "<button class='b' type='submit'>Unlock</button>"
             "</form>");
     } else {
-        html += F("<div class='info'>Device MAC: <span class='badge'>");
+        html += F("<div class='m'>MAC: ");
         html += getDeviceMac();
-        html += F("</span><br>Universal Firmware: <span class='badge'>v");
-        html += FIRMWARE_VERSION;
-        html += F("</span></div>"
+        html += F("</div>"
             "<form method='POST' action='/installer/save'>"
             "<input type='hidden' name='pin' value='");
         html += pin;
         html += F("'>"
-            "<label>VendoLink Server API URL</label>"
-            "<input type='text' name='server' value='");
+            "<label>Server API URL</label>"
+            "<div><button type='button' class='bs' onclick=\"document.getElementById('su').value='");
+        html += DEFAULT_VENDOLINK_SERVER;
+        html += F("'\">Online</button>"
+            "<button type='button' class='bs' onclick=\"document.getElementById('su').value='http://192.168.100.10/vendolink_claude_v1/api'\">Local</button></div>"
+            "<input type='text' id='su' name='server' value='");
         html += configServerUrl;
-        html += F("' placeholder='https://vendolink.online/api' required>"
-            "<label>Per-Device Bootstrap Token</label>"
-            "<input type='password' name='boot_token' value='' placeholder='Enter per-device bootstrap token'>"
-            "<button type='submit'>Save Deployment Settings</button>"
-            "</form>");
+        html += F("' required>"
+            "<label>Enrollment Secret (Optional)</label>"
+            "<div class='note'>Leave blank to keep default secret.</div>"
+            "<div class='pw'><input type='password' id='bt' name='boot_token' value='' placeholder='Optional override'>"
+            "<button type='button' class='tg' onclick=\"var i=document.getElementById('bt'),p=i.type==='password';i.type=p?'text':'password';this.textContent=p?'Hide':'Show';\">Show</button></div>"
+            "<div style='display:flex;gap:8px'>"
+            "<button class='b' type='submit' style='flex:1'>Save</button>"
+            "<button class='br' type='submit' formaction='/installer/reset' onclick=\"return confirm('Reset Wi-Fi and enrollment?');\">Reset Wi-Fi</button>"
+            "</div></form>");
     }
 
-    html += F("<div class='footer'><a href='/'>&larr; Back to Customer Wi-Fi Setup</a></div>"
-        "</div></body></html>");
-
+    html += F("<div class='ft'><a href='/'>Back to Wi-Fi Setup</a></div></div></body></html>");
     apServer->send(200, "text/html", html);
 }
 
@@ -433,18 +484,47 @@ void handleInstallerSave() {
 
     saveInstallerConfig(sServer, sBoot);
 
-    String resp = F("<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>Installer Saved</title><style>"
-        "body{font-family:sans-serif;background:#0a0f1d;color:#f59e0b;padding:40px;text-align:center;}"
-        ".box{max-width:380px;margin:auto;background:#131d36;padding:30px;border-radius:12px;border:1px solid #f59e0b;}"
-        "h3{color:#f59e0b;} p{color:#cbd5e1;}"
-        "a{color:#38bdf8;text-decoration:none;}"
-        "</style></head><body><div class='box'>"
-        "<h3>Installer Settings Saved</h3>"
-        "<p>Server URL and bootstrap token updated in NVS.</p>"
-        "<p><a href='/'>&larr; Return to Setup</a></p>"
-        "</div></body></html>");
+    String resp = buildPortalHead("Installer Saved");
+    resp += F("<div style='text-align:center;padding:8px 0'>"
+        "<div class='t' style='margin-bottom:8px'>Settings Saved</div>"
+        "<div class='note' style='font-size:12px'>Server URL updated in NVS.</div>"
+        "<div class='ft'><a href='/'>Back to Wi-Fi Setup</a></div>"
+        "</div></div></body></html>");
 
+    apServer->send(200, "text/html", resp);
+}
+
+void handleInstallerReset() {
+    if (!apServer) return;
+    String pin = apServer->arg("pin");
+    if (pin != String(INSTALLER_PORTAL_PIN)) {
+        apServer->send(403, "text/plain", "Forbidden: Invalid installer PIN.");
+        return;
+    }
+
+    nvsConfig.begin("vlcfg", false);
+    nvsConfig.remove("ssid");
+    nvsConfig.remove("pass");
+    nvsConfig.remove("token");
+    nvsConfig.putBool("enrolled", false);
+    nvsConfig.putBool("wifi_ok", false);
+    nvsConfig.end();
+
+    configWifiSsid   = "";
+    configWifiPass   = "";
+    configApiToken   = "";
+    isDeviceEnrolled = false;
+    isConfigured     = false;
+    wifiVerified     = false;
+    wifiSetupError   = "";
+    WiFi.disconnect(false);
+
+    String resp = buildPortalHead("Wi-Fi Reset");
+    resp += F("<div style='text-align:center;padding:8px 0'>"
+        "<div class='t' style='margin-bottom:8px'>Wi-Fi &amp; Enrollment Reset</div>"
+        "<div class='note' style='font-size:12px'>Saved credentials cleared from NVS.</div>"
+        "<div class='ft'><a href='/'>Go to Wi-Fi Setup</a></div>"
+        "</div></div></body></html>");
     apServer->send(200, "text/html", resp);
 }
 
@@ -468,9 +548,11 @@ void startCaptivePortal() {
     if (!apServer) apServer = new WebServer(80);
     apServer->on("/", HTTP_GET, handleCaptivePortalRoot);
     apServer->on("/save", HTTP_POST, handleCaptivePortalSave);
+    apServer->on("/status", HTTP_GET, handleCaptivePortalStatus);
     apServer->on("/installer", HTTP_GET, handleInstallerRoot);
     apServer->on("/installer", HTTP_POST, handleInstallerRoot);
     apServer->on("/installer/save", HTTP_POST, handleInstallerSave);
+    apServer->on("/installer/reset", HTTP_POST, handleInstallerReset);
     apServer->onNotFound(handleCaptivePortalRoot);
     apServer->begin();
 
@@ -828,7 +910,7 @@ float loadPersistentCredit() {
     float c = cp.getFloat("bal", 0.0);
     cp.end();
     if (c < 0.0 || isnan(c)) c = 0.0;
-    if (c > MAX_CREDIT_LIMIT) c = MAX_CREDIT_LIMIT;
+    if (c > MAX_CREDIT_LIMIT + 20.0) c = MAX_CREDIT_LIMIT + 20.0;
     return c;
 }
 
@@ -1313,17 +1395,46 @@ void networkWorkerTask(void *pvParameters) {
     for (;;) {
         unsigned long now = millis();
 
-        // 0. If Captive Portal is active, serve DNS & Web clients
+        // 0. If Captive Portal is active, serve DNS & Web clients while testing STA in WIFI_AP_STA
         if (apModeActive) {
             if (dnsServer) dnsServer->processNextRequest();
             if (apServer) apServer->handleClient();
 
-            // If user saved credentials, apModeActive became false, so stop AP
-            if (!apModeActive) {
+            if (wifiTestRequested) {
+                wifiTestRequested = false;
+                wifiTestStartMs = now;
+                Serial.print(F("[SETUP] Testing Wi-Fi credentials in WIFI_AP_STA for SSID: "));
+                Serial.println(configWifiSsid);
+                WiFi.mode(WIFI_AP_STA);
+                WiFi.disconnect(false);
+                WiFi.begin(configWifiSsid.c_str(), configWifiPass.c_str());
+            }
+
+            if (wifiTestState == 1) {
+                wl_status_t st = WiFi.status();
+                if (st == WL_CONNECTED) {
+                    Serial.println(F("[SETUP] Wi-Fi connected! Marking verified and closing portal shortly..."));
+                    markWifiVerified();
+                    isWiFiConnected = true;
+                    wifiSetupPending = false;
+                    wifiSetupError = "";
+                    wifiTestState = 2;
+                    wifiClosePortalAtMs = now + 2800;
+                } else if (((now - wifiTestStartMs >= 3500) && (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL)) ||
+                           (now - wifiTestStartMs >= 15000)) {
+                    Serial.println(F("[SETUP FAILED] Wrong password or network unreachable. Keeping portal open."));
+                    WiFi.disconnect(false);
+                    wifiSetupError = "Wrong password or Wi-Fi unreachable for '" + configWifiSsid + "'. Please try again.";
+                    wifiTestState = 3;
+                    lcdNeedsRefresh = true;
+                }
+            } else if (wifiTestState == 2 && wifiClosePortalAtMs > 0 && now >= wifiClosePortalAtMs) {
+                wifiClosePortalAtMs = 0;
+                wifiTestState = 0;
                 stopCaptivePortal();
                 lcdNeedsRefresh = true;
-            } else if (isConfigured && (now - apModeStartedAt >= AP_PORTAL_TIMEOUT_MS)) {
-                // If portal timed out and Wi-Fi credentials exist, retry Wi-Fi
+            } else if (isConfigured && wifiVerified && wifiTestState == 0 && (now - apModeStartedAt >= AP_PORTAL_TIMEOUT_MS)) {
+                // Only auto-retry on portal timeout if this Wi-Fi was previously verified
                 Serial.println(F("⏱️ [PORTAL TIMEOUT] Window expired. Re-attempting Wi-Fi connection."));
                 stopCaptivePortal();
                 lcdNeedsRefresh = true;
@@ -1338,6 +1449,9 @@ void networkWorkerTask(void *pvParameters) {
             if (!isWiFiConnected) {
                 isWiFiConnected = true;
                 wifiAttemptInProgress = false;
+                wifiSetupPending = false;
+                wifiSetupError   = "";
+                markWifiVerified();
                 Serial.println();
                 Serial.println(F("========================================"));
                 Serial.print(F("📶 [NET] Wi-Fi Connected! IP: "));
@@ -1360,7 +1474,8 @@ void networkWorkerTask(void *pvParameters) {
             }
 
             if (!wifiAttemptInProgress) {
-                if (now - lastNetAttempt >= 10000) {
+                unsigned long retryWait = (wifiSetupPending || !wifiVerified) ? 500 : 10000;
+                if (now - lastNetAttempt >= retryWait) {
                     lastNetAttempt = now;
                     wifiConnectStartTime = now;
                     wifiAttemptInProgress = true;
@@ -1376,11 +1491,27 @@ void networkWorkerTask(void *pvParameters) {
                         Serial.println(F(" (Password: [PROTECTED])"));
                     }
                     WiFi.mode(WIFI_STA);
+                    WiFi.disconnect(false);
                     WiFi.begin(targetSsid.c_str(), targetPass.c_str());
                 }
             } else {
-                if (now - wifiConnectStartTime >= 25000) {
-                    if (isFactoryAttempt) {
+                wl_status_t st = WiFi.status();
+                bool unverified = (!isFactoryAttempt && (wifiSetupPending || !wifiVerified));
+                bool authFailed = unverified && (now - wifiConnectStartTime >= 4000) &&
+                    (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL);
+                unsigned long timeoutMs = unverified ? 15000 : 25000;
+
+                if (authFailed || (now - wifiConnectStartTime >= timeoutMs)) {
+                    if (unverified) {
+                        Serial.println(F("[SETUP FAILED] Unverified Wi-Fi password failed. Launching Captive Portal..."));
+                        WiFi.disconnect(false);
+                        wifiSetupError = "Wrong password or Wi-Fi unreachable for '" + targetSsid + "'. Please try again.";
+                        wifiAttemptInProgress = false;
+                        startCaptivePortal();
+                        lcdNeedsRefresh = true;
+                        vTaskDelay(pdMS_TO_TICKS(100));
+                        continue;
+                    } else if (isFactoryAttempt) {
                         Serial.println(F("⚠️ [FACTORY TIMEOUT] Workshop hotspot not detected (Customer location)."));
                         Serial.println(F("📲 Launching Captive Portal setup for customer Wi-Fi..."));
                         wifiAttemptInProgress = false;
@@ -1412,7 +1543,7 @@ void networkWorkerTask(void *pvParameters) {
             }
 
             // 3. Server Reachability Probe / Heartbeat
-            unsigned long heartbeatInterval = isServerOnline ? HEARTBEAT_INTERVAL_MS : 20000;
+            unsigned long heartbeatInterval = activeServiceRunning ? 3000 : (isServerOnline ? HEARTBEAT_INTERVAL_MS : 20000);
             if (now - lastHeartbeatAttempt >= heartbeatInterval) {
                 lastHeartbeatAttempt = now;
 
@@ -1428,12 +1559,22 @@ void networkWorkerTask(void *pvParameters) {
                 http.setTimeout(4000);
 
                 String ipStr = WiFi.localIP().toString();
+                bool waterLowNow = (machineType == "carwash") && (digitalRead(WATER_FLOATER_PIN) == LOW);
+                bool soapLowNow  = (machineType == "carwash") && (digitalRead(SOAP_FLOATER_PIN)  == LOW);
                 String jsonPayload = "{";
                 jsonPayload += "\"machine_key\":\"" + configMachineKey + "\",";
                 jsonPayload += "\"status\":\"online\",";
                 jsonPayload += "\"ip_address\":\"" + ipStr + "\",";
                 jsonPayload += "\"firmware_version\":\"" + String(FIRMWARE_VERSION) + "\",";
-                jsonPayload += "\"current_credit\":" + String(currentCredit, 2);
+                jsonPayload += "\"current_credit\":" + String(currentCredit, 2) + ",";
+                jsonPayload += "\"water_tank_low\":" + String(waterLowNow ? "true" : "false") + ",";
+                jsonPayload += "\"soap_tank_low\":" + String(soapLowNow ? "true" : "false");
+                if (activeServiceRunning && activeServiceKey.length() > 0) {
+                    jsonPayload += ",\"active_service_key\":\"" + activeServiceKey + "\"";
+                    jsonPayload += ",\"active_remaining_seconds\":" + String(liveRemainingSec);
+                } else {
+                    jsonPayload += ",\"active_service_key\":\"\"";
+                }
                 if (recoveryModeActive && recoveryClientTxId.length() > 0) {
                     int actualRun = recoveryTotalSec - recoveryRemainingSec;
                     if (actualRun < 0) actualRun = 0;
@@ -1477,6 +1618,7 @@ void networkWorkerTask(void *pvParameters) {
 
                     // 1. Extract Machine Profile Type ("carwash", "air_blower", "tire_air")
                     bool configChanged = false;
+                    bool timeOrRateChanged = false;
 
                     String mType = extractJsonString(responseBody, "machine_type", machineType);
                     if (mType.length() > 0 && mType != machineType) {
@@ -1499,10 +1641,12 @@ void networkWorkerTask(void *pvParameters) {
                         if (val > 0 && abs(val - waterCoinValue) > 0.001f) {
                             waterCoinValue = val;
                             configChanged = true;
+                            timeOrRateChanged = true;
                         }
                         if (ssec > 0 && (int)ssec != waterServiceSec) {
                             waterServiceSec = (int)ssec;
                             configChanged = true;
+                            timeOrRateChanged = true;
                         }
                         bool newWEn = (en > 0.5);
                         if (newWEn != isWaterServiceEnabled) {
@@ -1535,10 +1679,12 @@ void networkWorkerTask(void *pvParameters) {
                         if (val > 0 && abs(val - soapCoinValue) > 0.001f) {
                             soapCoinValue = val;
                             configChanged = true;
+                            timeOrRateChanged = true;
                         }
                         if (ssec > 0 && (int)ssec != soapServiceSec) {
                             soapServiceSec = (int)ssec;
                             configChanged = true;
+                            timeOrRateChanged = true;
                         }
                         bool newSEn = (en > 0.5);
                         if (newSEn != isSoapServiceEnabled) {
@@ -1581,6 +1727,10 @@ void networkWorkerTask(void *pvParameters) {
                     if (configChanged) {
                         saveServiceConfigToNVS();
                         updateCoinSlotPower();
+                        if (timeOrRateChanged) {
+                            configBannerPending = true;
+                            lcdNeedsRefresh = true;
+                        }
                     }
 
                     // ⚡ Check for Wireless OTA Firmware Update
@@ -2227,9 +2377,8 @@ void processCoinPulses(int pulses) {
     }
 
     currentCredit += addedAmount;
-    if (currentCredit > MAX_CREDIT_LIMIT) {
-        currentCredit = MAX_CREDIT_LIMIT;
-    }
+    // Allow the full inserted coin to credit even if it crosses MAX_CREDIT_LIMIT
+    // (e.g. P45 + P20 = P65); updateCoinSlotPower() cuts 12V to the coin slot once >= P50.
     savePersistentCredit(currentCredit);
 
     pendingCoinAmount  += addedAmount;
@@ -2725,6 +2874,10 @@ void setup() {
 
     lastWaterFloaterState = digitalRead(WATER_FLOATER_PIN);
     lastSoapFloaterState  = digitalRead(SOAP_FLOATER_PIN);
+    if (machineType == "carwash") {
+        if (lastWaterFloaterState == LOW) pendingWaterAlert = 0;
+        if (lastSoapFloaterState  == LOW) pendingSoapAlert  = 0;
+    }
 
     pinMode(COIN_POWER_RELAY_PIN, OUTPUT);
     coinSlotPowered = false;
@@ -2844,6 +2997,21 @@ void loop() {
 
     // 1. Tank Floater Level Sensors
     checkTankSensors();
+
+    // 1.5 Settings Updated Indicator on Vendo Box (Time / Rate changed from Dashboard)
+    if (configBannerPending && !activeServiceRunning && !recoveryModeActive && !diagnosticScreenActive) {
+        configBannerPending = false;
+        configBannerActive  = true;
+        configBannerUntil   = currentMillis + 3500;
+        playBeep(80, 2);
+        printLCDLine(0, "== TIME UPDATED ==");
+        printLCDLine(1, "WATER: " + String(waterServiceSec) + "s (P" + String((int)waterCoinValue) + ")");
+        printLCDLine(2, "SOAP : " + String(soapServiceSec)  + "s (P" + String((int)soapCoinValue)  + ")");
+        printLCDLine(3, "SYNCED FROM PORTAL");
+    } else if (configBannerActive && currentMillis >= configBannerUntil) {
+        configBannerActive = false;
+        updateLCDDisplay();
+    }
 
     // 2. Coin Pulse Burst Processing (Accumulates Credit)
     if (pulseActive && (currentMillis - lastPulseTime >= PULSE_TIMEOUT_MS)) {
@@ -2982,6 +3150,7 @@ void loop() {
             unsigned long remainingSec = (serviceDurationMs - elapsed + 999UL) / 1000UL;
             int mins = (int)(remainingSec / 60);
             int secs = (int)(remainingSec % 60);
+            liveRemainingSec = (int)remainingSec;
             char timeBuf[21];
             snprintf(timeBuf, sizeof(timeBuf), "TIME LEFT: %02d:%02d", mins, secs);
 

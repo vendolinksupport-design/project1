@@ -1071,7 +1071,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const tEl = document.getElementById('outletSessionTime-' + out.key);
             const rEl = document.getElementById('outletTotalRuntime-' + out.key);
             const sEl = document.getElementById('outletMachineStatus-' + out.key);
-            if (tEl) tEl.textContent = out.is_running ? out.remaining_clock : '00:00';
+            if (tEl) {
+                tEl.textContent = out.is_running ? out.remaining_clock : '00:00';
+                tEl.dataset.running = out.is_running ? '1' : '0';
+                tEl.dataset.remSec = out.is_running ? String(parseInt(out.remaining_seconds || 0, 10)) : '0';
+            }
             if (rEl && out.total_runtime) rEl.textContent = out.total_runtime;
             if (sEl) {
                 if (m.maintenance_locked) {
@@ -1101,6 +1105,20 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
     });
+
+    setInterval(function () {
+        document.querySelectorAll('[id^="outletSessionTime-"]').forEach(function (el) {
+            if (el.dataset.running !== '1') return;
+            let rem = parseInt(el.dataset.remSec || '0', 10);
+            if (rem > 0) {
+                rem -= 1;
+                el.dataset.remSec = String(rem);
+                const m = String(Math.floor(rem / 60)).padStart(2, '0');
+                const s = String(rem % 60).padStart(2, '0');
+                el.textContent = m + ':' + s;
+            }
+        });
+    }, 1000);
 });
 </script>
 
