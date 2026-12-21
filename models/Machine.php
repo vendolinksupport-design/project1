@@ -722,6 +722,7 @@ class Machine
         $currentVal = (int) ($machine[$column] ?? 0);
         $newVal = $isLow ? 1 : 0;
         $changed = ($currentVal !== $newVal);
+        $notificationResult = null;
 
         if ($changed) {
             $this->db->query(
@@ -746,7 +747,7 @@ class Machine
                     ? "Device {$machineName} ({$machineCode}) detected low water at {$detectedAt} (GPIO {$gpioPin}). Refill water immediately."
                     : "{$tankName} tank level sensor (GPIO {$gpioPin}) triggered LOW on {$machineName} ({$machineCode}) at {$detectedAt}. Refill {$tankName} immediately.";
 
-                $notifModel->create([
+                $notificationResult = $notifModel->create([
                     'user_id'     => $ownerId,
                     'machine_id'  => (int)$machine['id'],
                     'category'    => 'critical',
@@ -768,7 +769,7 @@ class Machine
                 );
             } else {
                 // 1. Create recovery notification for owner
-                $notifModel->create([
+                $notificationResult = $notifModel->create([
                     'user_id'     => $ownerId,
                     'machine_id'  => (int)$machine['id'],
                     'category'    => 'hardware',
@@ -788,6 +789,15 @@ class Machine
                     $ownerId
                 );
             }
+
+            if (empty($notificationResult['success'])) {
+                error_log(sprintf(
+                    '[TankStatus] Notification creation failed for machine %s, tank %s: %s',
+                    $machineKey,
+                    $tankKey,
+                    (string)($notificationResult['error'] ?? 'unknown error')
+                ));
+            }
         }
 
         return [
@@ -797,6 +807,10 @@ class Machine
             'tank_key'       => $tankKey,
             'status'         => $isLow ? 'low' : 'normal',
             'state_changed'  => $changed,
+            'notification_created' => ($notificationResult === null) ? null : !empty($notificationResult['success']),
+            'notification_error'   => ($notificationResult !== null && empty($notificationResult['success']))
+                ? (string)($notificationResult['error'] ?? 'Notification creation failed.')
+                : null,
             'water_tank_low' => ($column === 'water_tank_low') ? $newVal : (int)($machine['water_tank_low'] ?? 0),
             'soap_tank_low'  => ($column === 'soap_tank_low') ? $newVal : (int)($machine['soap_tank_low'] ?? 0),
         ];

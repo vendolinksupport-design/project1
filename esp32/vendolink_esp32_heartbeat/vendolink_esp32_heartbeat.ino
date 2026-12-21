@@ -741,6 +741,7 @@ volatile bool isOtaUpdating     = false;
 // -1 = no alert, 0 = low tank, 1 = normal tank
 volatile int   pendingWaterAlert = -1;
 volatile int   pendingSoapAlert  = -1;
+volatile bool  waterTankLowDebounced = false;
 volatile float pendingCoinAmount = 0.0f;
 volatile float pendingCoinCredit = 0.0f;
 volatile bool  hasPendingCoinAlert = false;
@@ -791,6 +792,8 @@ void loadServiceConfigFromNVS() {
 
     String savedMType = nvsSvc.getString("m_type", "");
     if (savedMType.length() > 0) machineType = savedMType;
+    machineType.trim();
+    machineType.toLowerCase();
 
     String savedR1 = nvsSvc.getString("r1_name", "");
     if (savedR1.length() > 0) {
@@ -1559,7 +1562,7 @@ void networkWorkerTask(void *pvParameters) {
                 http.setTimeout(6000);
 
                 String ipStr = WiFi.localIP().toString();
-                bool waterLowNow = (machineType == "carwash") && (digitalRead(WATER_FLOATER_PIN) == LOW);
+                bool waterLowNow = (machineType == "carwash") && waterTankLowDebounced;
                 bool soapLowNow  = (machineType == "carwash") && (digitalRead(SOAP_FLOATER_PIN)  == LOW);
                 String jsonPayload = "{";
                 jsonPayload += "\"machine_key\":\"" + configMachineKey + "\",";
@@ -1621,6 +1624,8 @@ void networkWorkerTask(void *pvParameters) {
                     bool timeOrRateChanged = false;
 
                     String mType = extractJsonString(responseBody, "machine_type", machineType);
+                    mType.trim();
+                    mType.toLowerCase();
                     if (mType.length() > 0 && mType != machineType) {
                         machineType = mType;
                         configChanged = true;
@@ -1932,14 +1937,21 @@ void networkWorkerTask(void *pvParameters) {
                               "\",\"api_token\":\"" + configApiToken + "\"}";
 
             int httpCode = http.POST(jsonBody);
+            String responseBody = (httpCode > 0) ? http.getString() : String();
             unsigned long elapsedMs = millis() - startMs;
             Serial.print(F("[NET:TankAlert] Finished: "));
             Serial.print(elapsedMs);
             Serial.print(F(" ms (HTTP ")); Serial.print(httpCode); Serial.println(F(")"));
+            Serial.print(F("[NET:TankAlert] Response: "));
+            Serial.println(responseBody.length() ? responseBody : String("<empty>"));
             http.end();
-            if (httpCode != 200) {
+            bool appSucceeded = (httpCode == 200) && responseBody.indexOf("\"success\":true") >= 0;
+            bool appIgnored = responseBody.indexOf("\"status\":\"ignored\"") >= 0;
+            if (!appSucceeded) {
                 if (tKey == "water") pendingWaterAlert = alertVal;
                 else pendingSoapAlert = alertVal;
+            } else if (appIgnored) {
+                Serial.println(F("[NET:TankAlert] Server ignored this tank report; check the registered machine type."));
             }
         }
 
@@ -1976,6 +1988,7 @@ void checkTankSensors() {
             Serial.println((rawWater == LOW) ? F("LOW (queuing tank.php)") : F("NORMAL (queuing tank.php)"));
         }
         lastWaterFloaterState = rawWater;
+        waterTankLowDebounced = (rawWater == LOW);
     }
 
     if (readingSoap != rawSoap) {
@@ -2054,7 +2067,7 @@ bool isWaterAvailable() {
     if (machineType != "carwash") {
         return isWaterServiceEnabled;
     }
-    bool waterTankOk = (digitalRead(WATER_FLOATER_PIN) != LOW);
+    bool waterTankOk = !waterTankLowDebounced;
     return (waterTankOk && isWaterServiceEnabled);
 }
 
@@ -2213,7 +2226,7 @@ void updateLCDDisplay() {
         return;
     }
 
-    bool isWaterEmpty = (digitalRead(WATER_FLOATER_PIN) == LOW);
+    bool isWaterEmpty = waterTankLowDebounced;
     bool isSoapEmpty  = (digitalRead(SOAP_FLOATER_PIN)  == LOW);
     bool waterAvail   = isWaterAvailable();
     bool soapAvail    = isSoapAvailable();
@@ -2898,6 +2911,7 @@ void setup() {
 
     lastWaterFloaterState = digitalRead(WATER_FLOATER_PIN);
     lastSoapFloaterState  = digitalRead(SOAP_FLOATER_PIN);
+    waterTankLowDebounced = (lastWaterFloaterState == LOW);
     if (machineType == "carwash") {
         if (lastWaterFloaterState == LOW) pendingWaterAlert = 0;
         if (lastSoapFloaterState  == LOW) pendingSoapAlert  = 0;
