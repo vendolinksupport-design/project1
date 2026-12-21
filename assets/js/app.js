@@ -979,14 +979,9 @@ function initNotificationPoller() {
     }
 
     const baseDocTitle = document.title.replace(/^\(\d+\)\s+/, '');
+    let liveSoundPreference = true;
 
-    function isSoundAlertEnabled() {
-        try {
-            return localStorage.getItem('vl_notif_sound') !== '0';
-        } catch (e) {
-            return true;
-        }
-    }
+    function isSoundAlertEnabled() { return liveSoundPreference; }
 
     function playAlertChime(isCritical) {
         if (!isSoundAlertEnabled()) return;
@@ -1070,6 +1065,12 @@ function initNotificationPoller() {
         }
 
         if (notif.summary) {
+            const headerUnread = document.getElementById('notificationUnreadCount');
+            const headerAlerts = document.getElementById('notificationAlertCount');
+            const headerEvents = document.getElementById('notificationEventCount');
+            if (headerUnread) headerUnread.textContent = notif.summary.unread ?? 0;
+            if (headerAlerts) headerAlerts.textContent = notif.summary.alerts ?? notif.summary.critical ?? 0;
+            if (headerEvents) headerEvents.textContent = notif.summary.events ?? 0;
             const kpiTotal = document.getElementById('kpiTotalAlerts');
             const kpiCrit  = document.getElementById('kpiCriticalCount');
             const kpiHw    = document.getElementById('kpiHardwareCount');
@@ -1113,34 +1114,27 @@ function initNotificationPoller() {
     function appendAlertsToStream(newItems) {
         const streamContainer = document.getElementById('alertStreamList');
         const emptyState = document.getElementById('alertStreamEmpty');
-        if (!streamContainer || !Array.isArray(newItems) || newItems.length === 0) return;
-        if (emptyState) emptyState.classList.add('d-none');
-
+        if (!streamContainer || !Array.isArray(newItems) || !newItems.length) return;
+        if (emptyState) emptyState.remove();
+        let todayHeading = document.getElementById('notificationTodayHeading');
+        if (!todayHeading) {
+            todayHeading = document.createElement('h2'); todayHeading.id = 'notificationTodayHeading';
+            todayHeading.className = 'notification-day-label'; todayHeading.dataset.day = new Date().toLocaleDateString('sv-SE'); todayHeading.textContent = 'Today';
+            streamContainer.insertBefore(todayHeading, streamContainer.firstChild);
+        }
+        let cursor = todayHeading.nextElementSibling;
         newItems.forEach(alert => {
-            if (!document.getElementById(`alert-card-${alert.id}`)) {
-                const card = document.createElement('div');
-                card.className = 'alert-card-item p-3 rounded-3 d-flex align-items-start gap-3 border border-info border-opacity-50';
-                card.id = `alert-card-${alert.id}`;
-                card.innerHTML = `
-                    <div class="notif-icon notif-icon-${escapeHtml(alert.type)} p-2 rounded-3 flex-shrink-0">
-                        <i class="bi ${escapeHtml(alert.icon)} fs-5"></i>
-                    </div>
-                    <div class="flex-grow-1 min-w-0">
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                            <h6 class="font-bold mb-0 text-light me-2">
-                                ${escapeHtml(alert.title)}
-                                <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 ms-1" style="font-size: 0.7rem;">NEW</span>
-                            </h6>
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25">${escapeHtml(alert.badge)}</span>
-                                <span class="text-muted small"><i class="bi bi-clock me-1"></i>${escapeHtml(alert.formatted_time)}</span>
-                            </div>
-                        </div>
-                        <p class="text-muted mb-0 small line-height-md">${escapeHtml(alert.message)}</p>
-                    </div>`;
-                streamContainer.insertBefore(card, streamContainer.firstChild);
-                initLucideIcons(card);
-            }
+            if (document.getElementById(`alert-card-${alert.id}`)) return;
+            const card = document.createElement('article');
+            card.className = `alert-card-item notification-row is-unread`;
+            card.id = `alert-card-${alert.id}`;
+            card.dataset.title = String(alert.title || '').toLowerCase();
+            card.dataset.message = String(alert.message || '').toLowerCase();
+            card.dataset.machineId = String(alert.machine_id || '0');
+            card.dataset.date = new Date().toLocaleDateString('sv-SE');
+            card.innerHTML = `<div class="notif-icon notif-icon-${escapeHtml(alert.type)}"><i class="bi ${escapeHtml(alert.icon)}" aria-hidden="true"></i></div><div class="flex-grow-1 min-w-0"><div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><h6 class="mb-0 text-light">${escapeHtml(alert.title)} <span class="notification-unread-dot ms-2" aria-label="Unread"></span></h6><div class="d-flex align-items-center gap-2"><button type="button" class="notification-mark-read" aria-label="Mark ${escapeHtml(alert.title)} as read" onclick="markAlertRead(${Number(alert.id)}, this)">Mark read</button><span class="text-muted small">${escapeHtml(alert.formatted_time || 'Just now')}</span></div></div><p class="notification-row-message notification-message">${escapeHtml(alert.message)}</p><span class="notification-machine-name">${escapeHtml(alert.machine_name || 'VendoLink')}${alert.gpio_pin ? ` · GPIO ${escapeHtml(alert.gpio_pin)}` : ''}</span></div>`;
+            streamContainer.insertBefore(card, cursor);
+            cursor = card.nextElementSibling;
         });
     }
 
@@ -1176,6 +1170,7 @@ function initNotificationPoller() {
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             if (!data || !data.success) throw new Error('Sync returned unsuccessful payload');
+            if (data.events && typeof data.events.sound_enabled === 'boolean') liveSoundPreference = data.events.sound_enabled;
 
             setSyncIndicator(false, true);
 
@@ -1185,7 +1180,7 @@ function initNotificationPoller() {
                 if (Array.isArray(data.notif.new_items) && data.notif.new_items.length > 0) {
                     appendAlertsToStream(data.notif.new_items);
                     const hasCrit = data.notif.new_items.some(a => a.is_critical || a.type === 'danger');
-                    const hasTransaction = data.notif.new_items.some(a => ['coin_inserted','transaction_completed'].includes(a.event_key));
+                    const hasTransaction = data.notif.new_items.some(a => ['coin_received','wash_completed'].includes(a.event_key));
                     const soundAllowed = data.events && data.events.sound_enabled && (hasCrit ? data.events.sound_critical : (hasTransaction ? data.events.sound_transaction : data.events.sound_machine));
                     if (soundAllowed) playAlertChime(hasCrit);
                     if (data.events && data.events.web_notif_enabled && window.VendoLink) {
@@ -1197,7 +1192,7 @@ function initNotificationPoller() {
                         const otherAlerts = allowedAlerts.filter(alert => alert.type !== 'success').slice(0, 3);
                         [...recoveries, ...otherAlerts].forEach(alert => {
                             if (typeof window.VendoLink.toast === 'function') {
-                                const toastType = alert.type === 'danger' ? 'danger' : (alert.type === 'success' ? 'success' : 'warning');
+                                const toastType = ['danger','success','warning','info'].includes(alert.type) ? alert.type : 'info';
                                 window.VendoLink.toast(`${alert.title}: ${alert.message}`, toastType, 6000);
                             }
                             if (typeof window.VendoLink.sendBackgroundNotification === 'function') {

@@ -18,6 +18,7 @@ require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../models/Transaction.php';
 require_once __DIR__ . '/../models/Maintenance.php';
 require_once __DIR__ . '/../models/Notification.php';
+require_once __DIR__ . '/../models/Setting.php';
 
 // Requires authentication
 require_auth();
@@ -25,40 +26,41 @@ require_auth();
 $transactionModel  = new Transaction();
 $maintenanceModel  = new Maintenance();
 $notificationModel = new Notification();
+$ownerNotificationSettings = new Setting();
 
 $ownerId       = current_owner_id() ?: (int)($_SESSION['user_id'] ?? 1);
+$quickPrefs = [
+    'inapp_notif_enabled' => $ownerNotificationSettings->getOwnerNotification($ownerId, 'inapp_notif_enabled', '1') === '1',
+    'notif_sound_enabled' => $ownerNotificationSettings->getOwnerNotification($ownerId, 'notif_sound_enabled', '1') === '1',
+    'notif_sound_critical' => $ownerNotificationSettings->getOwnerNotification($ownerId, 'notif_sound_critical', '1') === '1',
+];
 $rawFilter     = strtolower(trim((string)($_GET['filter'] ?? 'all')));
-if (in_array($rawFilter, ['logs', 'system_logs', 'system'], true)) {
-    $activeFilter = 'hardware';
-} elseif (in_array($rawFilter, ['unread', 'new', 'critical', 'important', 'hardware', 'maintenance', 'activity'], true)) {
-    $activeFilter = $rawFilter;
-} else {
-    $activeFilter = 'all';
-}
+$activeFilter = in_array($rawFilter, ['all','unread','alerts','activity'], true) ? $rawFilter : 'all';
 
-// Handle "Mark All as Seen" action
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'mark_all_read') {
+// Handle "Mark all as read" action
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_all_read') {
     $notificationModel->markAllAsRead($ownerId);
     $_SESSION['notifications_read_at'] = time();
-    flash('success', 'All system notifications marked as read.');
+    flash('success', 'All notifications marked as read.');
     redirect('dashboard/alerts.php' . ($activeFilter !== 'all' ? '?filter=' . urlencode($activeFilter) : ''));
 }
 
-// Counts for Summary Metrics directly from Notification model
 $summaryMetrics = $notificationModel->getSummaryCounts($ownerId);
 $notificationMachines = Database::getInstance()->query("SELECT DISTINCT m.id, m.name FROM notifications n JOIN machines m ON m.id=n.machine_id WHERE n.user_id=:uid ORDER BY m.name", [':uid'=>$ownerId])->fetchAll();
 $totalAlerts     = $summaryMetrics['total'];
+$alertCount      = $summaryMetrics['alerts'];
+$eventCount      = $summaryMetrics['events'];
 $unreadCount     = $summaryMetrics['unread'] ?? $notificationModel->getUnreadCount($ownerId);
 $criticalCount   = $summaryMetrics['critical'];
 $hardwareCount   = $summaryMetrics['hardware'];
 
-// Pagination parameters (15 alerts per page maximum)
+// Load the first notification batch; older items are fetched with Load more.
 $perPage            = 15;
 $notificationFilters = ['search' => trim((string)($_GET['search'] ?? '')), 'date' => (string)($_GET['date'] ?? ''), 'machine' => (int)($_GET['machine'] ?? 0)];
 $totalFilteredItems = $notificationModel->getTotalCount($ownerId, $activeFilter, $notificationFilters);
-$totalPages         = max(1, (int) ceil($totalFilteredItems / $perPage));
-$page               = max(1, min($totalPages, (int) ($_GET['page'] ?? 1)));
-$offset             = ($page - 1) * $perPage;
+$totalPages = max(1, (int)ceil($totalFilteredItems / $perPage));
+$currentPage = min($totalPages, max(1, (int)($_GET['page'] ?? 1)));
+$offset = ($currentPage - 1) * $perPage;
 
 $pagedNotifications = $notificationModel->getForOwner($ownerId, $activeFilter, $perPage, $offset, $notificationFilters);
 
@@ -100,7 +102,7 @@ $currentPage = 'alerts';
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2'><path d='M13 2L3 14h9l-1 8 10-12h-9l1-8z'/></svg>">
 </head>
-<body class="dashboard-body">
+<body class="dashboard-body notifications-page">
 
 <div class="app-shell">
 
@@ -123,94 +125,38 @@ $currentPage = 'alerts';
                 </div>
             <?php endif; ?>
 
-            <!-- Page Header -->
-            <div class="page-header mb-4">
+            <!-- Notifications header -->
+            <div class="notifications-heading">
                 <div>
-                    <h1 class="page-title">
-                        <i class="bi bi-bell-fill me-2" style="color: var(--vl-orange);"></i><?= term('alerts', 'Notifications') ?>
-                    </h1>
-                    <p class="page-subtitle">
-                        Updates from your machines and business, all in one place.
-                    </p>
+                    <h1 class="page-title mb-1">Notifications</h1>
+                    <p class="page-subtitle mb-0"><span id="notificationUnreadCount"><?= (int)$unreadCount ?></span> unread · <span id="notificationAlertCount"><?= (int)$alertCount ?></span> alerts · <span id="notificationEventCount"><?= (int)$eventCount ?></span> events</p>
                 </div>
-                <div class="page-header-actions d-flex gap-2 flex-wrap">
-                    <a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/settings/index.php#notifForm" aria-label="Notification preferences"><i class="bi bi-gear"></i></a>
-                    <button type="button" class="btn btn-sm btn-outline-info font-semibold" id="btnToggleNotifSound" onclick="toggleNotifSound()">
-                        <i class="bi bi-volume-up-fill me-1" id="notifSoundIcon"></i> <span id="notifSoundLabel">Sound: On</span>
-                    </button>
-                    <form method="POST" action="">
-                        <input type="hidden" name="action" value="mark_all_read">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary font-semibold">
-                            <i class="bi bi-check2-all me-1"></i> Mark All as Seen
-                        </button>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="quickSettingsOpen" class="notification-icon-button" aria-label="Open Quick settings" aria-haspopup="dialog" aria-controls="quickSettingsDialog"><i class="bi bi-gear" aria-hidden="true"></i></button>
+                    <form method="POST" action="<?= BASE_URL ?>/dashboard/alerts.php<?= $activeFilter !== 'all' ? '?filter=' . e($activeFilter) : '' ?>">
+                        <?= csrf_field() ?><input type="hidden" name="action" value="mark_all_read">
+                        <button type="submit" class="notification-mark-all">Mark all as read</button>
                     </form>
                 </div>
             </div>
 
-            <!-- Top KPI Summary Cards (3 Equal Columns - Click to Filter) -->
-            <div class="row g-3 mb-4">
+            <div id="quickSettingsBackdrop" class="quick-settings-backdrop" hidden></div>
+            <section id="quickSettingsDialog" class="quick-settings-popover" role="dialog" aria-modal="true" aria-labelledby="quickSettingsTitle" aria-hidden="true" hidden data-csrf="<?= e(csrf_token()) ?>" data-endpoint="<?= BASE_URL ?>/api/notification_preferences.php">
+                <div class="d-flex justify-content-between align-items-center mb-3"><h2 id="quickSettingsTitle" class="h5 mb-0">Quick settings</h2><button type="button" id="quickSettingsClose" class="notification-icon-button" aria-label="Close Quick settings"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+                <?php foreach ([['inapp_notif_enabled','Web popups'],['notif_sound_enabled','Sound'],['notif_sound_critical','Critical alert sound']] as [$quickKey,$quickLabel]): ?>
+                <div class="quick-setting-row"><span><?= e($quickLabel) ?></span><button class="quick-switch" type="button" role="switch" aria-label="<?= e($quickLabel) ?>" aria-checked="<?= $quickPrefs[$quickKey] ? 'true' : 'false' ?>" data-setting-key="<?= e($quickKey) ?>"><span></span></button></div>
+                <?php endforeach; ?>
+                <a class="quick-settings-link" href="<?= BASE_URL ?>/settings/index.php#notifForm">All notification settings <span aria-hidden="true">→</span></a>
+                <p class="quick-settings-status small text-secondary mb-0" id="quickSettingsStatus" aria-live="polite"></p>
+            </section>
 
-                <!-- Total Alerts -->
-                <div class="col-12 col-md-4">
-                    <a href="<?= build_alerts_url(['filter' => 'all', 'page' => 1]) ?>" class="text-decoration-none d-block h-100" title="Filter by All Alerts">
-                        <div class="stat-card stat-card-accent-info <?= ($activeFilter === 'all') ? 'border-info' : '' ?>" style="<?= ($activeFilter === 'all') ? 'box-shadow: 0 0 15px rgba(56, 189, 248, 0.25); border: 1px solid rgba(56, 189, 248, 0.5) !important;' : '' ?>">
-                            <div class="stat-card-body">
-                                <div class="stat-card-info">
-                                    <p class="stat-card-label" data-original="TOTAL NOTIFICATIONS">TOTAL NOTIFICATIONS</p>
-                                    <h3 class="stat-card-value text-info" id="kpiTotalAlerts"><?= $totalAlerts ?></h3>
-                                    <p class="stat-card-trend">
-                                        <span class="text-muted small">Monitored system events</span>
-                                    </p>
-                                </div>
-                                <div class="stat-card-icon" style="background: rgba(56, 189, 248, 0.15); color: var(--vl-cyan);">
-                                    <i class="bi bi-bell"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-
-                <!-- Critical Alerts -->
-                <div class="col-12 col-md-4">
-                    <a href="<?= build_alerts_url(['filter' => 'critical', 'page' => 1]) ?>" class="text-decoration-none d-block h-100" title="Filter important notifications">
-                        <div class="stat-card stat-card-accent-danger <?= ($activeFilter === 'critical') ? 'border-danger' : '' ?>" style="<?= ($activeFilter === 'critical') ? 'box-shadow: 0 0 15px rgba(239, 68, 68, 0.25); border: 1px solid rgba(239, 68, 68, 0.5) !important;' : '' ?>">
-                            <div class="stat-card-body">
-                                <div class="stat-card-info">
-                                    <p class="stat-card-label" data-original="CRITICAL NOTIFICATIONS">IMPORTANT</p>
-                                    <h3 class="stat-card-value text-danger" id="kpiCriticalCount"><?= $criticalCount ?></h3>
-                                    <p class="stat-card-trend">
-                                        <span class="text-muted small">Events that need attention</span>
-                                    </p>
-                                </div>
-                                <div class="stat-card-icon" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">
-                                    <i class="bi bi-exclamation-triangle-fill"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-
-                <!-- Hardware Notifications / System Logs -->
-                <div class="col-12 col-md-4">
-                    <a href="<?= build_alerts_url(['filter' => 'new', 'page' => 1]) ?>" class="text-decoration-none d-block h-100" title="Filter new notifications">
-                        <div class="stat-card stat-card-accent-warning <?= ($activeFilter === 'unread') ? 'border-warning' : '' ?>" style="<?= ($activeFilter === 'unread') ? 'box-shadow: 0 0 15px rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.5) !important;' : '' ?>">
-                            <div class="stat-card-body">
-                                <div class="stat-card-info">
-                                    <p class="stat-card-label" data-original="HARDWARE NOTIFICATIONS">NEW</p>
-                                    <h3 class="stat-card-value text-warning" id="kpiHardwareCount"><?= $unreadCount ?></h3>
-                                    <p class="stat-card-trend">
-                                        <span class="text-muted small">Notifications you have not seen yet</span>
-                                    </p>
-                                </div>
-                                <div class="stat-card-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
-                                    <i class="bi bi-journal-text"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-
-            </div>
+            <nav class="notification-filter-chips" aria-label="Filter notifications">
+                <?php foreach (['all'=>'All','unread'=>'Unread','alerts'=>'Alerts','activity'=>'Activity'] as $filterKey=>$filterLabel):
+                    $count = match($filterKey) { 'all'=>$totalAlerts, 'unread'=>$unreadCount, 'alerts'=>$alertCount, 'activity'=>$eventCount };
+                ?>
+                    <a class="notification-filter-chip <?= $activeFilter === $filterKey ? 'active' : '' ?>" href="<?= build_alerts_url(['filter'=>$filterKey,'page'=>1]) ?>" <?= $activeFilter === $filterKey ? 'aria-current="page"' : '' ?>><?= e($filterLabel) ?> <span><?= (int)$count ?></span></a>
+                <?php endforeach; ?>
+            </nav>
 
             <form method="GET" class="row g-2 mb-3" id="notificationFilters" action="<?= BASE_URL ?>/dashboard/alerts.php">
                 <input type="hidden" name="filter" value="<?= e($activeFilter) ?>">
@@ -220,54 +166,25 @@ $currentPage = 'alerts';
                 <div class="col-12 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary flex-grow-1" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/dashboard/alerts.php?filter=<?= e(urlencode($activeFilter)) ?>">Clear</a></div>
             </form>
 
-            <div class="modal fade" id="notificationDetailsModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content bg-dark text-light border-secondary"><div class="modal-header"><h5 class="modal-title" id="notificationDetailsTitle">Notification</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><p id="notificationDetailsMessage" class="mb-2"></p><div id="notificationDetailsMeta" class="small text-secondary"></div></div></div></div></div>
             <!-- Filter Tabs & Main Panel -->
             <div class="report-section-card alert-stream-card mb-4">
-                <div class="breakdown-header border-bottom border-secondary border-opacity-25 pb-3 mb-3">
-                    <div>
-                        <h5 class="panel-title mb-1">
-                            <i class="bi bi-list-stars me-2" style="color: var(--vl-cyan);"></i>Notification Feed
-                        </h5>
-                        <p class="text-muted small mb-0">
-                            A chronological list of system notifications and important events.
-                        </p>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <a class="btn btn-sm <?= ($activeFilter === 'all') ? 'btn-primary' : 'btn-outline-secondary' ?> font-semibold"
-                           href="<?= build_alerts_url(['filter' => 'all', 'page' => 1]) ?>">
-                            All (<span id="filterAllCount"><?= $totalAlerts ?></span>)
-                        </a>
-                        <a class="btn btn-sm <?= ($activeFilter === 'unread') ? 'btn-info text-dark' : 'btn-outline-info' ?> font-semibold"
-                           href="<?= build_alerts_url(['filter' => 'unread', 'page' => 1]) ?>">
-                            New (<span id="filterUnreadCount"><?= $unreadCount ?></span>)
-                        </a>
-                        <a class="btn btn-sm <?= ($activeFilter === 'critical') ? 'btn-danger' : 'btn-outline-danger' ?> font-semibold"
-                           href="<?= build_alerts_url(['filter' => 'critical', 'page' => 1]) ?>">
-                            Important (<span id="filterCriticalCount"><?= $criticalCount ?></span>)
-                        </a>
-                        <a class="btn btn-sm <?= ($activeFilter === 'hardware') ? 'btn-warning text-dark' : 'btn-outline-warning' ?> font-semibold"
-                           href="<?= build_alerts_url(['filter' => 'unread', 'page' => 1]) ?>">
-                            System (<span id="filterHardwareCount"><?= $hardwareCount ?></span>)
-                        </a>
-                        <a class="btn btn-sm <?= ($activeFilter === 'activity') ? 'btn-info' : 'btn-outline-info' ?> font-semibold" href="<?= build_alerts_url(['filter' => 'activity', 'page' => 1]) ?>">Activity</a>
-                    </div>
-                </div>
 
                 <!-- Notifications Stream List -->
                 <div class="alert-stream-container">
+                    <div class="alert-stream-list" id="alertStreamList" data-last-id="<?= !empty($pagedNotifications) ? (int)$pagedNotifications[0]['id'] : 0 ?>">
                     <?php if (empty($pagedNotifications)): ?>
-                        <div class="alert-stream-empty" id="alertStreamEmpty">
-                            <i class="bi bi-bell-slash text-muted display-4 d-block mb-3"></i>
-                            <h5 class="text-light font-semibold mb-1">No Notifications Found</h5>
-                            <p class="text-muted small mb-0">There are no notifications at this time.</p>
-                        </div>
+                        <div class="alert-stream-empty" id="alertStreamEmpty"><i class="bi bi-bell-slash text-muted display-4 d-block mb-3" aria-hidden="true"></i><h5 class="text-light font-semibold mb-1">Nothing here. You are all caught up.</h5></div>
                     <?php else: ?>
-                        <div class="alert-stream-list" id="alertStreamList" data-last-id="<?= !empty($pagedNotifications) ? (int)$pagedNotifications[0]['id'] : 0 ?>">
-                            <?php foreach ($pagedNotifications as $n): 
-                                $timeVal = !empty($n['created_at']) ? $n['created_at'] : (!empty($n['timestamp']) ? $n['timestamp'] : date('Y-m-d H:i:s'));
+                            <?php $lastDayKey = ''; foreach ($pagedNotifications as $n):
+                                $timeVal = !empty($n['created_at']) ? $n['created_at'] : date('Y-m-d H:i:s');
+                                $dayKey = date('Y-m-d', strtotime($timeVal));
+                                $dayLabel = $dayKey === date('Y-m-d') ? 'Today' : ($dayKey === date('Y-m-d', strtotime('-1 day')) ? 'Yesterday' : date('F j, Y', strtotime($timeVal)));
                                 $isUnread = empty($n['is_read']);
+                                if ($dayKey !== $lastDayKey): $lastDayKey = $dayKey;
                             ?>
-                                <div class="alert-card-item p-3 rounded-3 d-flex align-items-start gap-3 <?= $isUnread ? 'border border-info border-opacity-50' : '' ?>" id="alert-card-<?= (int)$n['id'] ?>" data-title="<?= e(strtolower($n['title'])) ?>" data-message="<?= e(strtolower($n['message'])) ?>" data-machine-id="<?= (int)($n['machine_id'] ?? 0) ?>" data-date="<?= e(date('Y-m-d', strtotime($timeVal))) ?>">
+                                <h2 class="notification-day-label" data-day="<?= e($dayKey) ?>" <?= $dayKey === date('Y-m-d') ? 'id="notificationTodayHeading"' : '' ?>><?= e($dayLabel) ?></h2>
+                                <?php endif; ?>
+                                <article class="alert-card-item notification-row <?= $isUnread ? 'is-unread' : '' ?>" id="alert-card-<?= (int)$n['id'] ?>" data-title="<?= e(strtolower($n['title'])) ?>" data-message="<?= e(strtolower($n['message'])) ?>" data-machine-id="<?= (int)($n['machine_id'] ?? 0) ?>" data-date="<?= e($dayKey) ?>">
                                     
                                     <!-- Alert Type Icon -->
                                     <div class="notif-icon notif-icon-<?= $n['type'] ?> p-2 rounded-3 flex-shrink-0">
@@ -280,13 +197,12 @@ $currentPage = 'alerts';
                                             <h6 class="font-bold mb-0 text-light me-2">
                                                 <?= e($n['title']) ?>
                                                 <?php if ($isUnread): ?>
-                                                    <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 ms-1 notif-new-badge" style="font-size: 0.7rem;">NEW</span>
+                                                    <span class="notification-unread-dot ms-2" aria-label="Unread"></span>
                                                 <?php endif; ?>
                                             </h6>
                                             <div class="d-flex align-items-center gap-2">
                                                 <?php if ($isUnread): ?>
-                                                    <button type="button" class="btn btn-xs btn-outline-info py-0 px-2 small" style="font-size: 0.72rem;" onclick="markAlertRead(<?= (int)$n['id'] ?>, this)">
-                                                        <i class="bi bi-check2 me-1"></i>Mark as Seen
+                                                    <button type="button" class="notification-mark-read" aria-label="Mark <?= e($n['title']) ?> as read" onclick="markAlertRead(<?= (int)$n['id'] ?>, this)">Mark read
                                                     </button>
                                                 <?php endif; ?>
                                                 <span class="badge bg-secondary-subtle text-secondary border border-secondary border-opacity-25">
@@ -298,74 +214,24 @@ $currentPage = 'alerts';
                                             </div>
                                         </div>
 
-                                        <p class="text-muted mb-1 small line-height-md notification-message"><?= e($n['message']) ?></p>
-                                        <div class="d-flex align-items-center justify-content-between gap-2"><span class="small text-secondary"><?= e($n['machine_name'] ?? 'General') ?></span><div class="d-flex gap-1"><button class="btn btn-sm btn-outline-secondary py-0" type="button" onclick="showNotificationDetails(<?= (int)$n['id'] ?>)">Details</button><button class="btn btn-sm btn-outline-danger py-0" type="button" onclick="deleteAlert(<?= (int)$n['id'] ?>)">Delete</button></div></div>
+                                        <p class="notification-row-message notification-message"><?= e($n['message']) ?></p>
+                                        <span class="notification-machine-name"><?= e($n['machine_name'] ?: 'VendoLink') ?></span>
                                     </div>
 
-                                </div>
+                                </article>
                             <?php endforeach; ?>
-
-                            <?php
-                            $emptySlotsCount = max(0, $perPage - count($pagedNotifications));
-                            for ($si = 0; $si < $emptySlotsCount; $si++):
-                            ?>
-                            <div class="alert-card-spacer" aria-hidden="true"></div>
-                            <?php endfor; ?>
-                        </div>
                     <?php endif; ?>
+                    </div>
                 </div>
 
-                <!-- Pagination Controls -->
-                <?php if ($totalPages > 1): ?>
-                <div class="tx-pagination mt-4 pt-3 border-top border-secondary border-opacity-25">
-                    <div class="text-muted small">
-                        Showing <strong><?= number_format(count($pagedNotifications)) ?></strong> of <strong><?= number_format($totalFilteredItems) ?></strong> notifications (Page <?= $page ?> of <?= $totalPages ?>)
-                    </div>
-                    <nav aria-label="Notifications pagination">
-                        <ul class="pagination pagination-sm mb-0">
-                            <!-- Previous -->
-                            <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
-                                <a class="page-link" href="<?= build_alerts_url(['page' => $page - 1]) ?>" aria-label="Previous">
-                                    <span aria-hidden="true">&laquo;&nbsp;Prev</span>
-                                </a>
-                            </li>
-
-                            <!-- Page Numbers -->
-                            <?php
-                            $startPage = max(1, $page - 2);
-                            $endPage   = min($totalPages, $page + 2);
-
-                            if ($startPage > 1) {
-                                echo '<li class="page-item"><a class="page-link" href="' . build_alerts_url(['page' => 1]) . '">1</a></li>';
-                                if ($startPage > 2) {
-                                    echo '<li class="page-item disabled"><span class="page-link">…</span></li>';
-                                }
-                            }
-
-                            for ($p = $startPage; $p <= $endPage; $p++): ?>
-                            <li class="page-item <?= $p === $page ? 'active' : '' ?>">
-                                <a class="page-link" href="<?= build_alerts_url(['page' => $p]) ?>"><?= $p ?></a>
-                            </li>
-                            <?php endfor;
-
-                            if ($endPage < $totalPages) {
-                                if ($endPage < $totalPages - 1) {
-                                    echo '<li class="page-item disabled"><span class="page-link">…</span></li>';
-                                }
-                                echo '<li class="page-item"><a class="page-link" href="' . build_alerts_url(['page' => $totalPages]) . '">' . $totalPages . '</a></li>';
-                            }
-                            ?>
-
-                            <!-- Next -->
-                            <li class="page-item <?= $page >= $totalPages ? 'disabled' : '' ?>">
-                                <a class="page-link" href="<?= build_alerts_url(['page' => $page + 1]) ?>" aria-label="Next">
-                                    <span aria-hidden="true">Next&nbsp;&raquo;</span>
-                                </a>
-                            </li>
-                        </ul>
+                <div class="notification-load-more-footer">
+                    <div class="small text-secondary" aria-live="polite">Showing <?= count($pagedNotifications) ?> of <?= (int)$totalFilteredItems ?> notifications (Page <?= $currentPage ?> of <?= $totalPages ?>)</div>
+                    <nav class="notification-page-switcher" aria-label="Notification pages">
+                        <?php if ($currentPage > 1): ?><a class="notification-page-link" href="<?= e(build_alerts_url(['page'=>$currentPage-1])) ?>" aria-label="Previous page">&laquo; Prev</a><?php else: ?><span class="notification-page-link is-disabled" aria-disabled="true">&laquo; Prev</span><?php endif; ?>
+                        <span class="notification-page-link is-current" aria-current="page"><?= $currentPage ?></span>
+                        <?php if ($currentPage < $totalPages): ?><a class="notification-page-link" href="<?= e(build_alerts_url(['page'=>$currentPage+1])) ?>" aria-label="Next page">Next &raquo;</a><?php else: ?><span class="notification-page-link is-disabled" aria-disabled="true">Next &raquo;</span><?php endif; ?>
                     </nav>
                 </div>
-                <?php endif; ?>
             </div>
 
         </main>
@@ -385,46 +251,25 @@ $currentPage = 'alerts';
 <!-- VendoLink JS -->
 <script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 <script>
-function syncSoundBtnUI() {
-    let enabled = true;
-    try { enabled = localStorage.getItem('vl_notif_sound') !== '0'; } catch (e) {}
-    const icon = document.getElementById('notifSoundIcon');
-    const lbl  = document.getElementById('notifSoundLabel');
-    const btn  = document.getElementById('btnToggleNotifSound');
-    if (icon) icon.className = enabled ? 'bi bi-volume-up-fill me-1' : 'bi bi-volume-mute-fill me-1';
-    if (lbl)  lbl.textContent = enabled ? 'Sound: On' : 'Sound: Muted';
-    if (btn)  btn.className = enabled ? 'btn btn-sm btn-outline-info font-semibold' : 'btn btn-sm btn-outline-secondary font-semibold';
-}
-
-function toggleNotifSound() {
-    let enabled = true;
-    try {
-        enabled = localStorage.getItem('vl_notif_sound') !== '0';
-        localStorage.setItem('vl_notif_sound', enabled ? '0' : '1');
-    } catch (e) {}
-    syncSoundBtnUI();
-    if (!enabled && window.VendoLink && window.VendoLink.LiveSync && typeof window.VendoLink.LiveSync.playAlertChime === 'function') {
-        window.VendoLink.LiveSync.playAlertChime(false);
-    }
-}
-
 async function markAlertRead(id, btn) {
     if (!id) return;
     if (btn) btn.disabled = true;
     try {
         const res = await fetch('<?= BASE_URL ?>/api/notifications.php', {
             method: 'POST',
-            body: new URLSearchParams({ action: 'mark_read', id: String(id) })
+            body: new URLSearchParams({ action: 'mark_read', id: String(id), csrf_token: document.getElementById('quickSettingsDialog')?.dataset.csrf || '' })
         });
         const data = await res.json();
         if (data && data.success) {
             const card = document.getElementById('alert-card-' + id);
             if (card) {
-                card.classList.remove('border', 'border-info', 'border-opacity-50');
-                const badge = card.querySelector('.notif-new-badge');
+                card.classList.remove('is-unread');
+                const badge = card.querySelector('.notification-unread-dot');
                 if (badge) badge.remove();
             }
             if (btn) btn.remove();
+            const unreadLabel = document.getElementById('notificationUnreadCount');
+            if (unreadLabel) unreadLabel.textContent = data.unread_count;
             if (window.VendoLink && window.VendoLink.LiveSync && typeof window.VendoLink.LiveSync.updateBellAndDropdown === 'function') {
                 window.VendoLink.LiveSync.updateBellAndDropdown({
                     unread_count: data.unread_count,
@@ -440,12 +285,92 @@ async function markAlertRead(id, btn) {
 }
 
 
-function showNotificationDetails(id){const card=document.getElementById('alert-card-'+id);if(!card)return;document.getElementById('notificationDetailsTitle').textContent=card.querySelector('h6')?.textContent.trim()||'Notification';document.getElementById('notificationDetailsMessage').textContent=card.querySelector('.notification-message')?.textContent.trim()||'';document.getElementById('notificationDetailsMeta').textContent=(card.querySelector('.text-secondary')?.textContent.trim()||'General')+' · '+(card.dataset.date||'');bootstrap.Modal.getOrCreateInstance(document.getElementById('notificationDetailsModal')).show();}
-async function deleteAlert(id){if(!confirm('Delete this notification?'))return;const r=await fetch('<?= BASE_URL ?>/api/notifications.php',{method:'POST',body:new URLSearchParams({action:'delete',id:String(id)})});const d=await r.json();if(d.success){document.getElementById('alert-card-'+id)?.remove();}}
+(() => {
+    const openButton = document.getElementById('quickSettingsOpen');
+    const closeButton = document.getElementById('quickSettingsClose');
+    const dialog = document.getElementById('quickSettingsDialog');
+    const backdrop = document.getElementById('quickSettingsBackdrop');
+    const status = document.getElementById('quickSettingsStatus');
+    if (!openButton || !dialog || !backdrop) return;
+    const close = () => { dialog.hidden = true; backdrop.hidden = true; dialog.setAttribute('aria-hidden','true'); openButton.focus(); };
+    const open = () => { const rect=openButton.getBoundingClientRect(); dialog.style.top=Math.min(rect.bottom+8,window.innerHeight-320)+'px'; dialog.style.right=Math.max(16,window.innerWidth-rect.right)+'px'; dialog.hidden = false; backdrop.hidden = false; dialog.setAttribute('aria-hidden','false'); closeButton?.focus(); };
+    openButton.addEventListener('click', open); closeButton?.addEventListener('click', close); backdrop.addEventListener('click', close);
+    document.addEventListener('keydown', e => { if (dialog.hidden) return; if (e.key === 'Escape') { e.preventDefault(); close(); } if (e.key === 'Tab') { const controls=[...dialog.querySelectorAll('button,a[href]')]; const first=controls[0], last=controls[controls.length-1]; if (e.shiftKey && document.activeElement===first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement===last) { e.preventDefault(); first.focus(); } } });
+    dialog.querySelectorAll('.quick-switch').forEach(button => button.addEventListener('click', async () => {
+        const old = button.getAttribute('aria-checked') === 'true'; const next = !old; button.setAttribute('aria-checked', String(next)); button.disabled = true;
+        status.textContent = 'Saving…';
+        try {
+            const body = new URLSearchParams({ action:'save_quick', key:button.dataset.settingKey, value:next?'1':'0', csrf_token:dialog.dataset.csrf });
+            const response = await fetch(dialog.dataset.endpoint, { method:'POST', credentials:'same-origin', headers:{'Accept':'application/json'}, body });
+            const result = await response.json(); if (!response.ok || !result.success) throw new Error('Could not save');
+            status.textContent = 'Saved';
+        } catch (error) { button.setAttribute('aria-checked', String(old)); status.textContent = 'Could not save. Please try again.'; }
+        finally { button.disabled = false; }
+    }));
+})();
+
+const loadMoreButton=document.getElementById('loadMoreNotifications');
+loadMoreButton?.addEventListener('click', async () => {
+    const button = loadMoreButton;
+    const spinner = button.querySelector('.spinner-border');
+    const label = button.querySelector('.load-more-label');
+    button.disabled = true;
+    spinner?.classList.remove('d-none');
+    label.textContent = 'Loading…';
+    try {
+        const params = new URLSearchParams({action:'load_more', before_id:button.dataset.beforeId || '0', filter:button.dataset.filter || 'all', search:button.dataset.search || '', date:button.dataset.date || '', machine:button.dataset.machine || ''});
+        const response = await fetch(button.dataset.endpoint + '?' + params.toString(), {headers:{'Accept':'application/json'}, credentials:'same-origin', cache:'no-store'});
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error('Load more failed');
+        appendNotificationPage(result.items || []);
+        const shown = document.querySelectorAll('#alertStreamList .notification-row').length;
+        const totalPages = Math.max(1, Math.ceil(Number(result.total || 0) / 25));
+        const currentPage = Math.min(totalPages, Math.max(1, Math.ceil(shown / 25)));
+        if (result.items?.length) button.dataset.beforeId = String(result.items[result.items.length - 1].id);
+        const count = document.getElementById('loadMoreCount');
+        if (count) count.textContent = `Showing ${shown} of ${result.total} notifications (Page ${currentPage} of ${totalPages})`;
+        if (!result.has_more || !result.loaded) document.getElementById('loadMoreWrap')?.remove();
+        else { button.disabled = false; label.textContent = 'Load more notifications'; spinner?.classList.add('d-none'); }
+    } catch (error) {
+        button.disabled = false;
+        label.textContent = 'Try again';
+        spinner?.classList.add('d-none');
+    }
+});
+function appendNotificationPage(items) {
+    const list = document.getElementById('alertStreamList');
+    if (!list) return;
+    document.getElementById('alertStreamEmpty')?.remove();
+    items.forEach(item => {
+        if (document.getElementById('alert-card-' + item.id)) return;
+        const date = (item.created_at || '').slice(0, 10);
+        let heading = [...list.querySelectorAll('.notification-day-label')].find(h => h.dataset.day === date);
+        if (!heading) {
+            heading = document.createElement('h2');
+            heading.className = 'notification-day-label';
+            heading.dataset.day = date;
+            heading.textContent = item.day_label || date;
+            list.appendChild(heading);
+        }
+        const card = document.createElement('article');
+        card.className = 'alert-card-item notification-row' + (!item.is_read ? ' is-unread' : '');
+        card.id = 'alert-card-' + item.id;
+        card.dataset.title = (item.title || '').toLowerCase();
+        card.dataset.message = (item.message || '').toLowerCase();
+        card.dataset.machineId = String(item.machine_id || 0);
+        card.dataset.date = date;
+        const readAction = !item.is_read ? `<button type="button" class="notification-mark-read" aria-label="Mark ${escapeHtml(item.title)} as read" onclick="markAlertRead(${Number(item.id)},this)">Mark read</button><span class="notification-unread-dot ms-2" aria-label="Unread"></span>` : '';
+        card.innerHTML = `<div class="notif-icon notif-icon-${escapeHtml(item.type)}"><i class="bi ${escapeHtml(item.icon)}" aria-hidden="true"></i></div><div class="flex-grow-1 min-w-0"><div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><h6 class="mb-0 text-light">${escapeHtml(item.title)} ${readAction}</h6><span class="text-muted small">${escapeHtml(item.formatted_time || '')}</span></div><p class="notification-row-message notification-message">${escapeHtml(item.message)}</p><span class="notification-machine-name">${escapeHtml(item.machine_name || 'VendoLink')}${item.gpio_pin ? ` · GPIO ${escapeHtml(item.gpio_pin)}` : ''}</span></div>`;
+        let cursor = heading.nextElementSibling;
+        while (cursor && cursor.classList.contains('notification-row')) cursor = cursor.nextElementSibling;
+        list.insertBefore(card, cursor);
+    });
+}
+
 function filterNotificationCards(){const q=(document.getElementById('notifSearch')?.value||'').toLowerCase();const day=document.getElementById('notifDate')?.value||'';const machine=document.getElementById('notifMachine')?.value||'';document.querySelectorAll('#alertStreamList .alert-card-item').forEach(card=>{const text=(card.dataset.title+' '+card.dataset.message).toLowerCase();card.hidden=!!((q&&!text.includes(q))||(day&&card.dataset.date!==day)||(machine&&card.dataset.machineId!==machine));});}
 ['notifSearch','notifDate','notifMachine'].forEach(id=>document.getElementById(id)?.addEventListener(id==='notifSearch'?'input':'change',filterNotificationCards));
 
-document.addEventListener('DOMContentLoaded', syncSoundBtnUI);
+
 </script>
 </body>
 </html>

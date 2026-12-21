@@ -1,0 +1,28 @@
+VendoLink Notification Transcript
+
+Machine Offline
+The machine has lost connection. The notification includes the machine name and event time.
+
+Water Level Low
+Refill the water tank soon. The notification includes the machine name, GPIO pin, and event time.
+
+Soap Level Low
+Refill the soap tank soon. The notification includes the machine name, GPIO pin, and event time.
+
+Float Sensor Activated
+The water float sensor has been triggered. The notification includes the machine name, GPIO pin, and event time.
+
+Machine Online
+The machine is back online. The notification includes the machine name and event time.
+
+Water Tank Refilled
+The water level is back to normal. The notification includes the machine name and event time.
+
+Soap Tank Refilled
+The soap level is back to normal. The notification includes the machine name and event time.
+
+Coin Received
+A customer added credit to the machine. The notification includes the machine name, amount, and event time.
+
+Wash Completed
+A wash cycle finished. The notification includes the machine name, service amount, and event time.

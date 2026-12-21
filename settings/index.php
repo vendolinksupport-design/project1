@@ -29,17 +29,17 @@ $ownerNotifId = (int)($user['id'] ?? 0);
 
 // Define notification keys and defaults
 $notificationEvents = [
-    'machine_online' => ['Machine Online', 'Machine is back and ready to use.'],
-    'machine_offline' => ['Machine Offline', 'Machine has gone offline.'],
-    'water_low' => ['Water Level Low', 'Water is running low. Please refill the tank.'],
-    'water_restored' => ['Water Level Restored', 'Water level is back to normal.'],
-    'soap_low' => ['Soap Level Low', 'Soap is running low. Please refill the tank.'],
-    'soap_restored' => ['Soap Level Restored', 'Soap level is back to normal.'],
-    'float_sensor_activated' => ['Float Sensor Activated', 'A water level sensor has been triggered.'],
-    'coin_inserted' => ['Coin Inserted', 'A customer added credit to the machine.'],
-    'transaction_completed' => ['Completed Transaction', 'A customer finished a service.'],
+    'machine_offline' => ['Machine Offline', 'The machine has lost connection.', 'bi-wifi-off', 'alert'],
+    'water_low' => ['Water Level Low', 'Refill the water tank soon.', 'bi-droplet', 'alert'],
+    'soap_low' => ['Soap Level Low', 'Refill the soap tank soon.', 'bi-bottle', 'alert'],
+    'float_sensor_activated' => ['Float Sensor Activated', 'The water float sensor has been triggered.', 'bi-exclamation-triangle', 'alert'],
+    'machine_online' => ['Machine Online', 'The machine is back online.', 'bi-wifi', 'activity'],
+    'water_refilled' => ['Water Tank Refilled', 'The water level is back to normal.', 'bi-droplet', 'activity'],
+    'soap_refilled' => ['Soap Tank Refilled', 'The soap level is back to normal.', 'bi-bottle', 'activity'],
+    'coin_received' => ['Coin Received', 'A customer added credit to the machine.', 'bi-coin', 'activity'],
+    'wash_completed' => ['Wash Completed', 'A wash cycle finished.', 'bi-washing-machine', 'activity'],
 ];
-$notifDefaults = ['inapp_notif_enabled' => '1', 'email_notif_enabled' => '1', 'notif_sound_enabled' => '1', 'notif_sound_critical' => '1', 'notif_sound_machine' => '1', 'notif_sound_transaction' => '1'];
+$notifDefaults = ['inapp_notif_enabled' => '1', 'email_notif_enabled' => '1', 'notif_sound_enabled' => '1', 'notif_sound_critical' => '1', 'notif_sound_machine' => '1', 'notif_sound_transaction' => '1', 'retention_days' => '90', 'export_before_delete' => '0'];
 foreach ($notificationEvents as $eventKey => $_eventCopy) {
     $notifDefaults['notif_' . $eventKey . '_web'] = '1';
     $notifDefaults['notif_' . $eventKey . '_email'] = '1';
@@ -93,7 +93,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($action === 'save_notifications' || $action === 'reset_notifications') {
         $newSettings = [];
         foreach ($notifDefaults as $key => $default) {
-            $newSettings[$key] = $action === 'reset_notifications' ? $default : (isset($_POST[$key]) ? '1' : '0');
+            if ($action === 'reset_notifications') { $newSettings[$key] = $default; continue; }
+            if ($key === 'retention_days') {
+                $newSettings[$key] = in_array((string)($_POST[$key] ?? ''), ['30','90','365'], true) ? (string)$_POST[$key] : '90';
+            } else {
+                $newSettings[$key] = isset($_POST[$key]) ? '1' : '0';
+            }
         }
         $settingModel->saveOwnerNotifications($ownerNotifId, $newSettings);
 
@@ -279,32 +284,35 @@ $currentPage = 'settings';
                         <input type="hidden" name="action" value="save_notifications">
                         <div class="vl-profile-panel mb-4">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                                <div class="vl-profile-panel-heading text-white fw-bold"><i class="bi bi-bell-fill me-2" style="color:var(--vl-primary)"></i>Owner Notifications</div>
-                                <button class="btn btn-outline-secondary btn-sm" type="submit" name="reset_notifications" value="1">Reset to Default</button>
+                                <div class="vl-profile-panel-heading text-white fw-bold"><i class="bi bi-bell-fill me-2" style="color:var(--vl-primary)"></i>Owner notifications</div>
+                                <button class="btn btn-outline-secondary btn-sm" type="submit" name="reset_notifications" value="1">Reset to default</button>
                             </div>
-                            <p class="text-slate-300 small mb-3">Choose which updates appear on screen and which ones are emailed.</p>
+                            <p class="text-slate-300 small mb-3">Choose how VendoLink keeps you informed.</p>
                             <div class="row g-2 mb-4">
                                 <?php foreach (['inapp_notif_enabled'=>'Web popups','email_notif_enabled'=>'Email','notif_sound_enabled'=>'Sound','notif_sound_critical'=>'Critical alert sound','notif_sound_machine'=>'Machine status sound','notif_sound_transaction'=>'Transaction sound'] as $key=>$label): ?>
-                                <div class="col-12 col-md-6 col-xl-4"><label class="settings-toggle-card d-flex align-items-center justify-content-between gap-2"><span class="settings-card-title text-white fw-semibold"><?= e($label) ?></span><input type="checkbox" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></label></div>
+                                <div class="col-12 col-sm-6 col-xl-4"><label class="settings-toggle-card d-flex align-items-center justify-content-between gap-2"><span class="settings-card-title text-white fw-semibold"><?= e($label) ?></span><input class="form-check-input m-0" type="checkbox" name="<?= e($key) ?>" value="1" aria-label="<?= e($label) ?>" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></label></div>
                                 <?php endforeach; ?>
                             </div>
                             <h6 class="text-white fw-semibold mb-2">Event preferences</h6>
-                            <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-3"><thead><tr><th>Update</th><th class="text-center">Web popup</th><th class="text-center">Email</th></tr></thead><tbody>
-                            <?php foreach ($notificationEvents as $eventKey=>$eventCopy): ?>
-                            <tr><td><strong><?= e($eventCopy[0]) ?></strong><div class="small text-secondary"><?= e($eventCopy[1]) ?></div></td>
+                            <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-4"><thead><tr><th>Event</th><th class="text-center">Web popup</th><th class="text-center">Email</th></tr></thead><tbody>
+                            <?php foreach ($notificationEvents as $eventKey=>$eventCopy): $color = $eventCopy[3] === 'alert' ? '#fca5a5' : (in_array($eventKey,['coin_received','wash_completed'],true) ? '#93c5fd' : '#86efac'); ?>
+                            <tr><td><div class="d-flex align-items-start gap-2"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:<?= e($color) ?>;margin-top:6px;flex:0 0 auto"></span><div><strong><?= e($eventCopy[0]) ?></strong><div class="small text-secondary"><?= e($eventCopy[1]) ?></div></div></div></td>
                             <?php foreach (['web','email'] as $channel): $key='notif_'.$eventKey.'_'.$channel; ?>
-                            <td class="text-center"><input type="checkbox" class="form-check-input" aria-label="<?= e($eventCopy[0] . ' ' . $channel) ?>" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></td>
+                            <td class="text-center"><input class="form-check-input" type="checkbox" aria-label="<?= e($eventCopy[0] . ' ' . $channel) ?>" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></td>
                             <?php endforeach; ?></tr><?php endforeach; ?>
                             </tbody></table></div>
-                            <div class="d-flex gap-2 flex-wrap"><button type="button" id="testNotifButton" class="btn btn-outline-info btn-sm"><i class="bi bi-bell me-1"></i>Test Notification</button><button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Save Changes</button></div>
+                            <section class="border-top border-secondary border-opacity-25 pt-3 mb-3" aria-labelledby="notificationRetentionTitle">
+                                <h6 id="notificationRetentionTitle" class="text-white fw-semibold">Retention</h6>
+                                <label for="retention_days" class="form-label small text-slate-300">Show in Notifications for:</label>
+                                <select class="form-select form-select-sm mb-2" id="retention_days" name="retention_days" style="max-width:280px"><option value="30" <?= $notifSettings['retention_days']==='30'?'selected':'' ?>>30 days</option><option value="90" <?= $notifSettings['retention_days']==='90'?'selected':'' ?>>90 days (default)</option><option value="365" <?= $notifSettings['retention_days']==='365'?'selected':'' ?>>1 year</option></select>
+                                <p class="small text-secondary mb-2">Older notifications move to History. History keeps 12 months, then they are deleted.</p>
+                                <label class="d-flex align-items-center gap-2 small text-slate-300"><input class="form-check-input" type="checkbox" name="export_before_delete" value="1" <?= ($notifSettings['export_before_delete'] ?? '0')==='1'?'checked':'' ?>>Export to CSV before deleting</label>
+                            </section>
+                            <div class="d-flex gap-2 flex-wrap"><button type="button" id="testNotifButton" class="btn btn-outline-info btn-sm" data-endpoint="<?= BASE_URL ?>/api/notifications.php" data-csrf="<?= e(csrf_token()) ?>"><i class="bi bi-bell me-1"></i><span>Test notification</span></button><button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Save changes</button></div>
                         </div>
                     </form>
-                    <script>
-                    document.getElementById('testNotifButton')?.addEventListener('click',()=>{
-                        if(window.VendoLink?.toast) window.VendoLink.toast('Test notification: your popup settings are working.','info',5000);
-                        if(window.VendoLink?.LiveSync?.playAlertChime) window.VendoLink.LiveSync.playAlertChime(false);
-                    });
-                    </script>
+                    <script>document.getElementById('testNotifButton')?.addEventListener('click',async(e)=>{const b=e.currentTarget,s=b.querySelector('span');b.disabled=true;s.textContent='Creating…';try{const r=await fetch(b.dataset.endpoint,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new URLSearchParams({action:'test_notification',csrf_token:b.dataset.csrf})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not create test notification');window.VendoLink?.toast('Test notification saved to your notification history.','info',5000);if(window.VendoLink?.LiveSync?.playAlertChime)window.VendoLink.LiveSync.playAlertChime(false);s.textContent='Test notification';}catch(err){window.VendoLink?.toast(err.message||'Could not create test notification.','danger',5000);s.textContent='Try again';}finally{b.disabled=false;}});</script>
+
                 <!-- RIGHT COLUMN: Support & Assistance -->
                 <div class="col-12 col-lg-4">
                     <!-- Quick Support Panel -->

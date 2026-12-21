@@ -304,7 +304,10 @@ CREATE TABLE `notifications` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(10) unsigned NOT NULL,
   `machine_id` int(10) unsigned DEFAULT NULL,
+  `event_key` varchar(50) DEFAULT NULL,
   `category` enum('critical','hardware','financial','maintenance','system') NOT NULL DEFAULT 'system',
+  `severity` varchar(20) DEFAULT NULL,
+  `gpio_pin` varchar(16) DEFAULT NULL,
   `type` enum('danger','warning','success','info') NOT NULL DEFAULT 'info',
   `title` varchar(255) NOT NULL,
   `message` text NOT NULL,
@@ -314,11 +317,13 @@ CREATE TABLE `notifications` (
   `action_link` varchar(255) DEFAULT NULL,
   `is_read` tinyint(1) NOT NULL DEFAULT 0,
   `read_at` datetime DEFAULT NULL,
+  `archived_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_notif_user_unread` (`user_id`,`is_read`,`created_at`),
   KEY `idx_notif_created` (`created_at`),
+  KEY `idx_notif_user_archive` (`user_id`,`archived_at`,`created_at`),
   CONSTRAINT `notifications_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=29 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;

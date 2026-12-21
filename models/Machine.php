@@ -426,6 +426,7 @@ class Machine
                             'category'    => 'hardware',
                             'type'        => 'success',
                             'event_key'   => 'machine_online',
+                            'severity'    => 'activity',
                             'title'       => 'Machine Online',
                             'message'     => "{$mName} is back online as of {$reconnectedAt}.",
                             'icon'        => 'bi-wifi',
@@ -545,10 +546,10 @@ class Machine
         );
         if ($ownerId > 0) {
             $this->createNotificationSafely([
-                'user_id' => $ownerId, 'machine_id' => (int)$machine['id'], 'event_key' => 'coin_inserted',
-                'category' => 'activity', 'type' => 'info', 'title' => 'Coin Inserted',
+                'user_id' => $ownerId, 'machine_id' => (int)$machine['id'], 'event_key' => 'coin_received', 'severity' => 'activity',
+                'category' => 'hardware', 'type' => 'info', 'title' => 'Coin Received',
                 'message' => sprintf('₱%.2f was added to %s.', $cleanCoin, $machineName),
-                'icon' => 'bi-cash-coin', 'badge' => 'Transaction', 'is_critical' => 0,
+                'icon' => 'bi-coin', 'badge' => 'Transaction', 'is_critical' => 0,
                 'skip_dedup' => true,
                 'action_link' => BASE_URL . '/dashboard/sales.php',
             ], 'coin insertion');
@@ -678,6 +679,7 @@ class Machine
                             'category'    => 'hardware',
                             'type'        => 'danger',
                             'event_key'   => 'machine_offline',
+                            'severity'    => 'alert',
                             'title'       => 'Machine Offline',
                             'message'     => "{$machineName} went offline at {$detectedAt}.",
                             'icon'        => 'bi-wifi-off',
@@ -824,27 +826,38 @@ class Machine
                 $gpioPin = ($tankKey === 'water') ? '13' : '12';
                 $detectedAt = date('M j, Y g:i:s A');
                 $machineCode = $machine['machine_code'] ?? 'Unit';
-                $notifTitle = ($tankKey === 'water')
-                    ? 'Water Level Low'
-                    : 'Soap Level Low';
+                $notifTitle = ($tankKey === 'water') ? 'Water Level Low' : 'Soap Level Low';
                 $notifMsg = ($tankKey === 'water')
-                    ? "{$machineName} needs a water refill. The float sensor was triggered at {$detectedAt}."
-                    : "{$machineName} needs a soap refill. The tank level is low.";
+                    ? "Refill the water tank soon. {$machineName} · GPIO {$gpioPin} · detected at {$detectedAt}."
+                    : "Refill the soap tank soon. {$machineName} · GPIO {$gpioPin} · detected at {$detectedAt}.";
 
                 $notificationResult = $this->createNotificationSafely([
                     'user_id'     => $ownerId,
                     'machine_id'  => (int)$machine['id'],
                     'event_key'   => $tankKey . '_low',
+                    'severity'    => 'alert',
+                    'gpio_pin'    => $gpioPin,
                     'category'    => 'critical',
                     'type'        => 'danger',
                     'title'       => $notifTitle,
                     'message'     => $notifMsg,
-                    'icon'        => ($tankKey === 'water') ? 'bi-droplet-half' : 'bi-exclamation-circle-fill',
-                    'badge'       => ($tankKey === 'water') ? 'Low Water' : 'Low Soap',
+                    'icon'        => ($tankKey === 'water') ? 'bi-droplet' : 'bi-bottle',
+                    'badge'       => ($tankKey === 'water') ? 'Alert' : 'Alert',
                     'is_critical' => 1,
                     'action_link' => BASE_URL . '/dashboard/machines.php',
                     'skip_dedup'  => true,
                 ], "{$tankKey} tank low transition");
+
+                if ($tankKey === 'water') {
+                    $this->createNotificationSafely([
+                        'user_id' => $ownerId, 'machine_id' => (int)$machine['id'],
+                        'event_key' => 'float_sensor_activated', 'severity' => 'alert', 'gpio_pin' => $gpioPin,
+                        'category' => 'hardware', 'type' => 'danger', 'title' => 'Float Sensor Activated',
+                        'message' => "Float sensor on GPIO {$gpioPin} triggered on {$machineName} at {$detectedAt}.",
+                        'icon' => 'bi-exclamation-triangle', 'badge' => 'Alert', 'is_critical' => 1,
+                        'action_link' => BASE_URL . '/dashboard/machines.php', 'skip_dedup' => true,
+                    ], 'float sensor activation');
+                }
 
                 // 2. Log activity with owner_id
                 log_activity(
@@ -859,11 +872,12 @@ class Machine
                     'machine_id'  => (int)$machine['id'],
                     'category'    => 'hardware',
                     'type'        => 'success',
-                    'event_key'   => $tankKey . '_restored',
-                    'title'       => "{$tankName} Level Back to Normal",
-                    'message'     => "{$tankName} on {$machineName} is ready to use again.",
-                    'icon'        => 'bi-check-circle-fill',
-                    'badge'       => 'Restored',
+                    'event_key'   => $tankKey . '_refilled',
+                    'severity'    => 'activity',
+                    'title'       => ($tankKey === 'water') ? 'Water Tank Refilled' : 'Soap Tank Refilled',
+                    'message'     => "{$tankName} level is back to normal on {$machineName}.",
+                    'icon'        => ($tankKey === 'water') ? 'bi-droplet' : 'bi-bottle',
+                    'badge'       => 'Updated',
                     'is_critical' => 0,
                     'action_link' => BASE_URL . '/dashboard/machines.php',
                     // A recovery is a distinct state transition and must always

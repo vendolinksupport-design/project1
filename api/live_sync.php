@@ -145,23 +145,24 @@ try {
 
     // 1. Notifications Snapshot & Delta
     $latestNotifId = (int) $db->query(
-        "SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id = :uid AND category != 'financial'",
+        "SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id = :uid AND category != 'financial' AND archived_at IS NULL",
         [':uid' => $notifOwnerId]
     )->fetchColumn();
 
     $newNotifs = [];
     if (!$isInitPoll && $latestNotifId > $sinceNotifId) {
         $rows = $db->query(
-            "SELECT id, category, type, title, message, icon, badge, is_critical, action_link, is_read, created_at
-             FROM notifications
-             WHERE user_id = :uid AND id > :last_id AND category != 'financial'
-             ORDER BY created_at DESC, id DESC LIMIT 15",
+            "SELECT n.id, n.machine_id, n.category, n.type, n.event_key, n.severity, n.gpio_pin, n.title, n.message, n.icon, n.badge, n.is_critical, n.action_link, n.is_read, n.created_at, m.name AS machine_name
+             FROM notifications n LEFT JOIN machines m ON m.id=n.machine_id
+             WHERE n.user_id = :uid AND n.id > :last_id AND n.category != 'financial' AND n.archived_at IS NULL
+             ORDER BY n.created_at DESC, n.id DESC LIMIT 15",
             [':uid' => $notifOwnerId, ':last_id' => $sinceNotifId]
         )->fetchAll();
 
         foreach ($rows as $r) {
             $newNotifs[] = [
                 'id'             => (int) $r['id'],
+                'machine_id'     => (int)($r['machine_id'] ?? 0),
                 'category'       => $r['category'],
                 'type'           => $r['type'],
                 'title'          => $r['title'],
@@ -171,7 +172,10 @@ try {
                 'is_critical'    => (bool) $r['is_critical'],
                 'action_link'    => $r['action_link'] ?: BASE_URL . '/dashboard/alerts.php',
                 'is_read'        => (bool) $r['is_read'],
-                'event_key'      => Notification::eventKeyFromTitle((string)$r['title']),
+                'event_key'      => $r['event_key'] ?: Notification::eventKeyFromTitle((string)$r['title']),
+                'severity'       => $r['severity'] ?: ((bool)$r['is_critical'] ? 'alert' : 'activity'),
+                'gpio_pin'       => $r['gpio_pin'],
+                'machine_name'   => $r['machine_name'] ?? '',
                 'formatted_time' => date('M j, Y g:i A', strtotime($r['created_at'])),
             ];
         }
@@ -179,7 +183,7 @@ try {
 
     $unreadCount = $notifModel->getUnreadCount($notifOwnerId);
     $notifPreferences = [];
-    foreach (['machine_online','machine_offline','water_low','water_restored','soap_low','soap_restored','float_sensor_activated','coin_inserted','transaction_completed'] as $eventKey) {
+    foreach (['machine_offline','water_low','soap_low','float_sensor_activated','machine_online','water_refilled','soap_refilled','coin_received','wash_completed'] as $eventKey) {
         $notifPreferences[$eventKey] = $settingModel->getOwnerNotification($notifOwnerId, 'notif_' . $eventKey . '_web', '1') === '1';
     }
     $notifPayload = [

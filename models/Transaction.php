@@ -15,6 +15,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/Notification.php';
 require_once __DIR__ . '/Maintenance.php';
+require_once __DIR__ . '/Machine.php';
 
 
 class Transaction
@@ -223,14 +224,15 @@ class Transaction
             if ($status === 'completed') {
                 (new Maintenance())->refreshMachineLock((int)$service['machine_id']);
                 $machine = $this->db->query('SELECT id, name, owner_id, machine_code FROM machines WHERE id = :id LIMIT 1', [':id' => (int)$service['machine_id']])->fetch();
-                $ownerId = (int)($machine['owner_id'] ?? 0);
+                $ownerId = $machine ? (int)($machine['owner_id'] ?? 0) : 0;
+                if ($machine && $ownerId <= 0) $ownerId = (new Machine())->resolveOwnerId($machine);
                 if ($machine && $ownerId > 0) {
                     try {
                         (new Notification())->create([
-                            'user_id' => $ownerId, 'machine_id' => (int)$machine['id'], 'event_key' => 'transaction_completed',
-                            'category' => 'activity', 'type' => 'success', 'title' => 'Completed Transaction',
+                            'user_id' => $ownerId, 'machine_id' => (int)$machine['id'], 'event_key' => 'wash_completed',
+                            'category' => 'hardware', 'type' => 'info', 'title' => 'Wash Completed',
                             'message' => sprintf('%s completed a service worth ₱%.2f.', $machine['name'] ?: 'Your machine', $amount),
-                            'icon' => 'bi-check-circle', 'badge' => 'Completed', 'skip_dedup' => true,
+                            'icon' => 'bi-washing-machine', 'badge' => 'Completed', 'skip_dedup' => true,
                             'action_link' => BASE_URL . '/dashboard/sales.php',
                         ]);
                     } catch (Throwable $notificationError) {
