@@ -12,6 +12,7 @@
  */
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/../config/machine_status.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/Notification.php';
@@ -22,11 +23,35 @@ class Machine
 {
     private Database $db;
     private static ?bool $hasLiveSyncCols = null;
+    private static ?bool $hasTankSensorCols = null;
 
     public function __construct()
     {
         $this->db = Database::getInstance();
         $this->ensureLiveSyncSchema();
+        $this->ensureTankSensorSchema();
+    }
+
+    /** Prevent optional alert delivery failures from blocking machine telemetry. */
+    private function createNotificationSafely(array $payload, string $context): array
+    {
+        try {
+            $result = (new Notification())->create($payload);
+        } catch (Throwable $e) {
+            $result = ['success' => false, 'error' => $e->getMessage()];
+        }
+
+        if (empty($result['success'])) {
+            error_log(sprintf(
+                '[VendoLink][Notification] %s user=%d machine=%d: %s',
+                $context,
+                (int) ($payload['user_id'] ?? 0),
+                (int) ($payload['machine_id'] ?? 0),
+                (string) ($result['error'] ?? 'Notification creation failed.')
+            ));
+        }
+
+        return $result;
     }
 
     /** Idempotently verify or add live coin telemetry columns on machines. */
@@ -66,6 +91,49 @@ class Machine
     {
         self::ensureLiveSyncSchema();
         return (bool) self::$hasLiveSyncCols;
+    }
+
+    /** Ensure tank status and transition timestamp fields required by ESP32 alerts exist. */
+    private function ensureTankSensorSchema(): void
+    {
+        if (self::$hasTankSensorCols !== null) {
+            return;
+        }
+
+        $needed = [
+            'water_tank_low'      => "ALTER TABLE `machines` ADD COLUMN `water_tank_low` TINYINT(1) NOT NULL DEFAULT 0",
+            'soap_tank_low'       => "ALTER TABLE `machines` ADD COLUMN `soap_tank_low` TINYINT(1) NOT NULL DEFAULT 0",
+            'water_tank_updated_at' => "ALTER TABLE `machines` ADD COLUMN `water_tank_updated_at` DATETIME NULL DEFAULT NULL",
+            'soap_tank_updated_at'  => "ALTER TABLE `machines` ADD COLUMN `soap_tank_updated_at` DATETIME NULL DEFAULT NULL",
+        ];
+        $allPresent = true;
+
+        foreach ($needed as $column => $alterSql) {
+            try {
+                $exists = (bool) $this->db->query("SHOW COLUMNS FROM `machines` LIKE '{$column}'")->fetch();
+                if (!$exists) {
+                    $this->db->query($alterSql);
+                }
+            } catch (Throwable $e) {
+                $allPresent = false;
+                error_log('[VendoLink][Schema] Unable to ensure machines.' . $column . ': ' . $e->getMessage());
+            }
+        }
+
+        if ($allPresent) {
+            foreach (array_keys($needed) as $column) {
+                try {
+                    if (!$this->db->query("SHOW COLUMNS FROM `machines` LIKE '{$column}'")->fetch()) {
+                        $allPresent = false;
+                    }
+                } catch (Throwable $e) {
+                    $allPresent = false;
+                    error_log('[VendoLink][Schema] Tank column verification failed: ' . $e->getMessage());
+                }
+            }
+        }
+
+        self::$hasTankSensorCols = $allPresent;
     }
 
     /**
@@ -346,24 +414,29 @@ class Machine
                 log_activity($action, $eventDesc . ' (' . ($machine['name'] ?? 'Machine Unit') . ')', $ownerId > 0 ? $ownerId : null);
 
                 // Notify owner if preference enabled
-                $settingModel = new Setting();
-                if ($ownerId > 0 && $settingModel->get('notif_machine_online', '1') === '1') {
-                    $reconnectedAt = date('M j, Y g:i:s A');
-                    $mName = $machine['name'] ?? 'Machine';
-                    $mCode = $machine['machine_code'] ?? 'Unit';
-                    (new Notification())->create([
-                        'user_id'     => $ownerId,
-                        'machine_id'  => (int)$machine['id'],
-                        'category'    => 'hardware',
-                        'type'        => 'success',
-                        'title'       => 'MACHINE ONLINE – Device connection restored.',
-                        'message'     => "Device {$mName} ({$mCode}) reconnected at {$reconnectedAt}.",
-                        'icon'        => 'bi-wifi',
-                        'badge'       => 'Connection',
-                        'is_critical' => 0,
-                        'action_link' => BASE_URL . '/dashboard/machines.php',
-                        'skip_dedup'  => true,
-                    ]);
+                try {
+                    $settingModel = new Setting();
+                    if ($ownerId > 0) {
+                        $reconnectedAt = date('M j, Y g:i:s A');
+                        $mName = $machine['name'] ?? 'Machine';
+                        $mCode = $machine['machine_code'] ?? 'Unit';
+                        $this->createNotificationSafely([
+                            'user_id'     => $ownerId,
+                            'machine_id'  => (int)$machine['id'],
+                            'category'    => 'hardware',
+                            'type'        => 'success',
+                            'event_key'   => 'machine_online',
+                            'title'       => 'Machine Online',
+                            'message'     => "{$mName} is back online as of {$reconnectedAt}.",
+                            'icon'        => 'bi-wifi',
+                            'badge'       => 'Connection',
+                            'is_critical' => 0,
+                            'action_link' => BASE_URL . '/dashboard/machines.php',
+                            'skip_dedup'  => true,
+                        ], 'machine online transition');
+                    }
+                } catch (Throwable $e) {
+                    error_log('[VendoLink][Notification] Online transition preference check failed: ' . $e->getMessage());
                 }
             }
 
@@ -374,7 +447,7 @@ class Machine
                 log_activity('FIRMWARE_UPGRADED', "Machine {$machine['machine_code']} ({$machine['name']}) successfully upgraded firmware from {$oldFw} to {$newFw}.", $ownerId > 0 ? $ownerId : null);
 
                 require_once ROOT_PATH . '/models/Notification.php';
-                (new Notification())->create([
+                $this->createNotificationSafely([
                     'user_id'     => $ownerId > 0 ? $ownerId : 1,
                     'machine_id'  => (int)$machine['id'],
                     'category'    => 'system',
@@ -385,7 +458,7 @@ class Machine
                     'badge'       => 'OTA Update',
                     'is_critical' => 0,
                     'action_link' => BASE_URL . '/admin/ota/index.php',
-                ]);
+                ], 'firmware update');
             }
         }
 
@@ -470,6 +543,16 @@ class Machine
             sprintf('Coin inserted on %s: PHP %.2f (Live credit: PHP %.2f)', $machineName, $cleanCoin, $nextCredit),
             $ownerId > 0 ? $ownerId : null
         );
+        if ($ownerId > 0) {
+            $this->createNotificationSafely([
+                'user_id' => $ownerId, 'machine_id' => (int)$machine['id'], 'event_key' => 'coin_inserted',
+                'category' => 'activity', 'type' => 'info', 'title' => 'Coin Inserted',
+                'message' => sprintf('₱%.2f was added to %s.', $cleanCoin, $machineName),
+                'icon' => 'bi-cash-coin', 'badge' => 'Transaction', 'is_critical' => 0,
+                'skip_dedup' => true,
+                'action_link' => BASE_URL . '/dashboard/sales.php',
+            ], 'coin insertion');
+        }
 
         return [
             'success'          => true,
@@ -537,11 +620,11 @@ class Machine
         }
 
         $diff = time() - $lastSeenTime;
-        $timeout = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
+        $timeout = MACHINE_HEARTBEAT_TIMEOUT_SECONDS;
 
         if ($diff <= $timeout) {
             return 'online';
-        } elseif ($diff <= ($timeout * 3)) {
+        } elseif ($diff <= ($timeout * MACHINE_HEARTBEAT_STALE_MULTIPLIER)) {
             return 'stale';
         } else {
             return 'offline';
@@ -565,11 +648,8 @@ class Machine
         $candidates = $this->db->query("SELECT * FROM machines WHERE {$where}", $params)->fetchAll();
         $transitioned = 0;
 
-        $timeout = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
         foreach ($candidates as $m) {
-            $lastSeenTs = !empty($m['last_seen']) ? strtotime($m['last_seen']) : false;
-            $isTimedOut = ($lastSeenTs === false) || ((time() - $lastSeenTs) > $timeout);
-            if (!$isTimedOut && $this->evaluateOnlineStatus($m) !== 'offline') {
+            if ($this->evaluateOnlineStatus($m) !== 'offline') {
                 continue;
             }
             $stmt = $this->db->query(
@@ -588,22 +668,27 @@ class Machine
             log_activity('MACHINE_DISCONNECTED', "Machine disconnected ({$machineName})", $notifyOwnerId > 0 ? $notifyOwnerId : null);
 
             if ($notifyOwnerId > 0) {
-                $settingModel = new Setting();
-                if ($settingModel->get('notif_machine_online', '1') === '1') {
-                    $detectedAt = date('M j, Y g:i:s A');
-                    (new Notification())->create([
-                        'user_id'     => $notifyOwnerId,
-                        'machine_id'  => (int) $m['id'],
-                        'category'    => 'hardware',
-                        'type'        => 'danger',
-                        'title'       => 'MACHINE OFFLINE – Device has lost connection.',
-                        'message'     => "Device {$machineName} ({$machineCode}) lost connection at {$detectedAt}.",
-                        'icon'        => 'bi-wifi-off',
-                        'badge'       => 'Connection Lost',
-                        'is_critical' => 1,
-                        'action_link' => BASE_URL . '/dashboard/machines.php',
-                        'skip_dedup'  => true,
-                    ]);
+                try {
+                    $settingModel = new Setting();
+                    if ($notifyOwnerId > 0) {
+                        $detectedAt = date('M j, Y g:i:s A');
+                        $this->createNotificationSafely([
+                            'user_id'     => $notifyOwnerId,
+                            'machine_id'  => (int) $m['id'],
+                            'category'    => 'hardware',
+                            'type'        => 'danger',
+                            'event_key'   => 'machine_offline',
+                            'title'       => 'Machine Offline',
+                            'message'     => "{$machineName} went offline at {$detectedAt}.",
+                            'icon'        => 'bi-wifi-off',
+                            'badge'       => 'Connection Lost',
+                            'is_critical' => 1,
+                            'action_link' => BASE_URL . '/dashboard/machines.php',
+                            'skip_dedup'  => true,
+                        ], 'machine offline transition');
+                    }
+                } catch (Throwable $e) {
+                    error_log('[VendoLink][Notification] Offline transition preference check failed: ' . $e->getMessage());
                 }
             }
         }
@@ -733,7 +818,6 @@ class Machine
             $machineName = $machine['name'] ?? 'Machine 01';
             $tankName    = ($tankKey === 'water') ? 'Water' : 'Soap';
             $ownerId     = $this->resolveOwnerId($machine);
-            $notifModel  = new Notification();
 
             if ($isLow) {
                 // 1. Create persistent critical notification for owner
@@ -741,25 +825,26 @@ class Machine
                 $detectedAt = date('M j, Y g:i:s A');
                 $machineCode = $machine['machine_code'] ?? 'Unit';
                 $notifTitle = ($tankKey === 'water')
-                    ? 'WATER LEVEL ALERT – Float Sensor Activated.'
-                    : "CRITICAL: Low {$tankName} Reservoir Level";
+                    ? 'Water Level Low'
+                    : 'Soap Level Low';
                 $notifMsg = ($tankKey === 'water')
-                    ? "Device {$machineName} ({$machineCode}) detected low water at {$detectedAt} (GPIO {$gpioPin}). Refill water immediately."
-                    : "{$tankName} tank level sensor (GPIO {$gpioPin}) triggered LOW on {$machineName} ({$machineCode}) at {$detectedAt}. Refill {$tankName} immediately.";
+                    ? "{$machineName} needs a water refill. The float sensor was triggered at {$detectedAt}."
+                    : "{$machineName} needs a soap refill. The tank level is low.";
 
-                $notificationResult = $notifModel->create([
+                $notificationResult = $this->createNotificationSafely([
                     'user_id'     => $ownerId,
                     'machine_id'  => (int)$machine['id'],
+                    'event_key'   => $tankKey . '_low',
                     'category'    => 'critical',
                     'type'        => 'danger',
                     'title'       => $notifTitle,
                     'message'     => $notifMsg,
                     'icon'        => ($tankKey === 'water') ? 'bi-droplet-half' : 'bi-exclamation-circle-fill',
-                    'badge'       => 'Hardware Alert',
+                    'badge'       => ($tankKey === 'water') ? 'Low Water' : 'Low Soap',
                     'is_critical' => 1,
                     'action_link' => BASE_URL . '/dashboard/machines.php',
                     'skip_dedup'  => true,
-                ]);
+                ], "{$tankKey} tank low transition");
 
                 // 2. Log activity with owner_id
                 log_activity(
@@ -769,18 +854,22 @@ class Machine
                 );
             } else {
                 // 1. Create recovery notification for owner
-                $notificationResult = $notifModel->create([
+                $notificationResult = $this->createNotificationSafely([
                     'user_id'     => $ownerId,
                     'machine_id'  => (int)$machine['id'],
                     'category'    => 'hardware',
                     'type'        => 'success',
-                    'title'       => "{$tankName} Reservoir Restored",
-                    'message'     => "{$tankName} tank level on {$machineName} returned to normal.",
+                    'event_key'   => $tankKey . '_restored',
+                    'title'       => "{$tankName} Level Back to Normal",
+                    'message'     => "{$tankName} on {$machineName} is ready to use again.",
                     'icon'        => 'bi-check-circle-fill',
                     'badge'       => 'Restored',
                     'is_critical' => 0,
                     'action_link' => BASE_URL . '/dashboard/machines.php',
-                ]);
+                    // A recovery is a distinct state transition and must always
+                    // notify the owner, even if an identical recovery is unread.
+                    'skip_dedup'  => true,
+                ], "{$tankKey} tank restored transition");
 
                 // 2. Log activity with owner_id
                 log_activity(
@@ -790,14 +879,6 @@ class Machine
                 );
             }
 
-            if (empty($notificationResult['success'])) {
-                error_log(sprintf(
-                    '[TankStatus] Notification creation failed for machine %s, tank %s: %s',
-                    $machineKey,
-                    $tankKey,
-                    (string)($notificationResult['error'] ?? 'unknown error')
-                ));
-            }
         }
 
         return [

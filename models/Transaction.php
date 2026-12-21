@@ -222,6 +222,21 @@ class Transaction
             $pdo->commit();
             if ($status === 'completed') {
                 (new Maintenance())->refreshMachineLock((int)$service['machine_id']);
+                $machine = $this->db->query('SELECT id, name, owner_id, machine_code FROM machines WHERE id = :id LIMIT 1', [':id' => (int)$service['machine_id']])->fetch();
+                $ownerId = (int)($machine['owner_id'] ?? 0);
+                if ($machine && $ownerId > 0) {
+                    try {
+                        (new Notification())->create([
+                            'user_id' => $ownerId, 'machine_id' => (int)$machine['id'], 'event_key' => 'transaction_completed',
+                            'category' => 'activity', 'type' => 'success', 'title' => 'Completed Transaction',
+                            'message' => sprintf('%s completed a service worth ₱%.2f.', $machine['name'] ?: 'Your machine', $amount),
+                            'icon' => 'bi-check-circle', 'badge' => 'Completed', 'skip_dedup' => true,
+                            'action_link' => BASE_URL . '/dashboard/sales.php',
+                        ]);
+                    } catch (Throwable $notificationError) {
+                        error_log('[VendoLink][Notification] Completed transaction alert failed: ' . $notificationError->getMessage());
+                    }
+                }
             }
             return $transactionId;
         } catch (Throwable $e) {

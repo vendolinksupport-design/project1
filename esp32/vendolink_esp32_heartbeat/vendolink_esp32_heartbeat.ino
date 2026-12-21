@@ -742,6 +742,7 @@ volatile bool isOtaUpdating     = false;
 volatile int   pendingWaterAlert = -1;
 volatile int   pendingSoapAlert  = -1;
 volatile bool  waterTankLowDebounced = false;
+volatile bool  soapTankLowDebounced = false;
 volatile float pendingCoinAmount = 0.0f;
 volatile float pendingCoinCredit = 0.0f;
 volatile bool  hasPendingCoinAlert = false;
@@ -1563,7 +1564,7 @@ void networkWorkerTask(void *pvParameters) {
 
                 String ipStr = WiFi.localIP().toString();
                 bool waterLowNow = (machineType == "carwash") && waterTankLowDebounced;
-                bool soapLowNow  = (machineType == "carwash") && (digitalRead(SOAP_FLOATER_PIN)  == LOW);
+                bool soapLowNow  = (machineType == "carwash") && soapTankLowDebounced;
                 String jsonPayload = "{";
                 jsonPayload += "\"machine_key\":\"" + configMachineKey + "\",";
                 jsonPayload += "\"status\":\"online\",";
@@ -1770,6 +1771,10 @@ void networkWorkerTask(void *pvParameters) {
                         }
                     }
                 } else {
+                    String errorBody = http.getString();
+                    Serial.print(F("[NET:Heartbeat] Error response: "));
+                    Serial.println(errorBody.length() ? errorBody : String("<empty>"));
+
                     if (httpResponseCode == 401 || httpResponseCode == 404) {
                         Serial.println(F("⚠️ [AUTH] Device token or identity rejected by server. Refreshing enrollment..."));
                         isDeviceEnrolled = false;
@@ -1911,7 +1916,10 @@ void networkWorkerTask(void *pvParameters) {
         }
 
         // 5. Background Tank Alerts (Send immediately even during an active wash cycle)
-        if (isWiFiConnected && isServerOnline && (pendingWaterAlert != -1 || pendingSoapAlert != -1)) {
+        static unsigned long tankRetryAfterMs = 0;
+        if (isWiFiConnected && isServerOnline &&
+            (pendingWaterAlert != -1 || pendingSoapAlert != -1) &&
+            (long)(millis() - tankRetryAfterMs) >= 0) {
             String tKey = (pendingWaterAlert != -1) ? "water" : "soap";
             int alertVal = (pendingWaterAlert != -1) ? pendingWaterAlert : pendingSoapAlert;
             if (pendingWaterAlert != -1) pendingWaterAlert = -1;
@@ -1921,7 +1929,9 @@ void networkWorkerTask(void *pvParameters) {
 
             unsigned long startMs = millis();
             Serial.print(F("[NET:TankAlert] Starting request for "));
-            Serial.println(tKey);
+            Serial.print(tKey);
+            Serial.print(F(" status="));
+            Serial.println(sStr);
 
             WiFiClientSecure secClient;
             WiFiClient plainClient;
@@ -1948,10 +1958,17 @@ void networkWorkerTask(void *pvParameters) {
             bool appSucceeded = (httpCode == 200) && responseBody.indexOf("\"success\":true") >= 0;
             bool appIgnored = responseBody.indexOf("\"status\":\"ignored\"") >= 0;
             if (!appSucceeded) {
-                if (tKey == "water") pendingWaterAlert = alertVal;
-                else pendingSoapAlert = alertVal;
+                if (tKey == "water") {
+                    if (pendingWaterAlert == -1) pendingWaterAlert = alertVal;
+                } else if (pendingSoapAlert == -1) {
+                    pendingSoapAlert = alertVal;
+                }
+                tankRetryAfterMs = millis() + 3000;
             } else if (appIgnored) {
                 Serial.println(F("[NET:TankAlert] Server ignored this tank report; check the registered machine type."));
+                tankRetryAfterMs = 0;
+            } else {
+                tankRetryAfterMs = 0;
             }
         }
 
@@ -2003,6 +2020,7 @@ void checkTankSensors() {
             Serial.println((rawSoap == LOW) ? F("LOW (queuing tank.php)") : F("NORMAL (queuing tank.php)"));
         }
         lastSoapFloaterState = rawSoap;
+            soapTankLowDebounced = (rawSoap == LOW);
     }
 
     updateCoinSlotPower();
@@ -2077,7 +2095,7 @@ bool isSoapAvailable() {
         return isSoapServiceEnabled;
     }
     if (!isWaterAvailable()) return false;
-    bool soapTankOk = (digitalRead(SOAP_FLOATER_PIN) != LOW);
+    bool soapTankOk = !soapTankLowDebounced;
     return (soapTankOk && isSoapServiceEnabled);
 }
 
@@ -2227,7 +2245,7 @@ void updateLCDDisplay() {
     }
 
     bool isWaterEmpty = waterTankLowDebounced;
-    bool isSoapEmpty  = (digitalRead(SOAP_FLOATER_PIN)  == LOW);
+    bool isSoapEmpty  = soapTankLowDebounced;
     bool waterAvail   = isWaterAvailable();
     bool soapAvail    = isSoapAvailable();
 
@@ -2517,7 +2535,7 @@ void handleServiceButtonPress(String serviceKeyName, int relayPin, float service
         Serial.println(F("❌ [Service 2] Service UNAVAILABLE!"));
         playBeep(120, 3);
         if (machineType == "carwash") {
-            printLCDLine(2, (digitalRead(SOAP_FLOATER_PIN) == LOW) ? "SOAP TANK EMPTY!" : "SOAP UNAVAILABLE!");
+            printLCDLine(2, soapTankLowDebounced ? "SOAP TANK EMPTY!" : "SOAP UNAVAILABLE!");
         } else {
             printLCDLine(2, "SERVICE DISABLED!");
         }
@@ -2912,6 +2930,7 @@ void setup() {
     lastWaterFloaterState = digitalRead(WATER_FLOATER_PIN);
     lastSoapFloaterState  = digitalRead(SOAP_FLOATER_PIN);
     waterTankLowDebounced = (lastWaterFloaterState == LOW);
+    soapTankLowDebounced  = (lastSoapFloaterState == LOW);
     if (machineType == "carwash") {
         if (lastWaterFloaterState == LOW) pendingWaterAlert = 0;
         if (lastSoapFloaterState  == LOW) pendingSoapAlert  = 0;

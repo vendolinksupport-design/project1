@@ -39,10 +39,12 @@ if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
     </div>
 
     <div class="topnav-right">
-        <!-- Quick Refresh -->
-        <button class="topnav-icon-btn d-none d-sm-flex" onclick="location.reload()" title="Refresh Data">
-            <?= lucide_icon('rotate-cw') ?>
-        </button>
+        <div class="topnav-icon-btn topnav-live-btn d-none d-sm-flex" role="status" aria-live="polite"
+             title="Admin pages refresh automatically every 5 seconds while idle; refresh pauses during edits">
+            <span class="live-dot" style="background: #22c55e;"></span>
+            <span class="topnav-live-label d-none d-md-inline">Live</span>
+            <?= lucide_icon('rotate-cw', 'live-sync-icon') ?>
+        </div>
 
         <!-- Profile Dropdown -->
         <div class="dropdown topnav-dropdown">
@@ -73,6 +75,8 @@ if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
         </div>
     </div>
 </header>
+
+<script defer src="<?= ASSETS_URL ?>/js/admin-auto-refresh.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/admin-auto-refresh.js')) ?>"></script>
 
 <!-- Logout Confirmation Modal (Admin) -->
 <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-labelledby="adminLogoutModalLabel" aria-hidden="true" style="z-index: 10040;">

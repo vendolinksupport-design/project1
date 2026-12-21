@@ -104,7 +104,7 @@ const char* FACTORY_WIFI_PASS         = "factory12345";
 // ============================================================
 // Telemetry Timing Settings
 // ============================================================
-const unsigned long HEARTBEAT_INTERVAL_MS = 15000;
+const unsigned long HEARTBEAT_INTERVAL_MS = 5000;
 const unsigned long WIFI_TIMEOUT_MS        = 10000;
 const unsigned long AP_PORTAL_TIMEOUT_MS   = 180000; // 3 minutes captive portal window before retry
 

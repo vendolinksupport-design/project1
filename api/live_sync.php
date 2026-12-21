@@ -171,18 +171,24 @@ try {
                 'is_critical'    => (bool) $r['is_critical'],
                 'action_link'    => $r['action_link'] ?: BASE_URL . '/dashboard/alerts.php',
                 'is_read'        => (bool) $r['is_read'],
+                'event_key'      => Notification::eventKeyFromTitle((string)$r['title']),
                 'formatted_time' => date('M j, Y g:i A', strtotime($r['created_at'])),
             ];
         }
     }
 
     $unreadCount = $notifModel->getUnreadCount($notifOwnerId);
+    $notifPreferences = [];
+    foreach (['machine_online','machine_offline','water_low','water_restored','soap_low','soap_restored','float_sensor_activated','coin_inserted','transaction_completed'] as $eventKey) {
+        $notifPreferences[$eventKey] = $settingModel->getOwnerNotification($notifOwnerId, 'notif_' . $eventKey . '_web', '1') === '1';
+    }
     $notifPayload = [
         'latest_id'      => $latestNotifId,
         'unread_count'   => $unreadCount,
         'summary'        => $notifModel->getSummaryCounts($notifOwnerId),
         'dropdown_items' => $notifModel->getRecentDropdown($notifOwnerId, 5),
         'new_items'      => $newNotifs,
+        'event_preferences' => $notifPreferences,
     ];
 
     // 2. Live Transaction & Coin Insertion Cursors
@@ -447,7 +453,11 @@ try {
             'latest_coin_seq'   => $maxCoinSeq,
             'new_transactions'  => $newTransactions,
             'coin_events'       => $coinEvents,
-            'web_notif_enabled' => ($settingModel->get('inapp_notif_enabled', '1') === '1'),
+            'web_notif_enabled' => ($settingModel->getOwnerNotification($notifOwnerId, 'inapp_notif_enabled', '1') === '1'),
+            'sound_enabled' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_enabled', '1') === '1'),
+            'sound_critical' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_critical', '1') === '1'),
+            'sound_machine' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_machine', '1') === '1'),
+            'sound_transaction' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_transaction', '1') === '1'),
         ],
         'switcher'       => array_map(static fn($m) => [
             'id'     => (int) $m['id'],

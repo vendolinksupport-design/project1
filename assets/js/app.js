@@ -966,14 +966,9 @@ function initNotificationPoller() {
 
     function setSyncIndicator(syncing, healthy = true) {
         const syncBtn = document.getElementById('topnavLiveSyncBtn');
-        const refreshBtn = document.getElementById('btnRefreshAlerts');
         const dot = document.getElementById('topnavLiveDot');
         const label = document.getElementById('topnavLiveLabel');
         if (syncBtn) syncBtn.classList.toggle('is-syncing', syncing);
-        if (refreshBtn) {
-            const icon = refreshBtn.querySelector('i, svg');
-            if (icon) icon.classList.toggle('spin-icon', syncing);
-        }
         if (dot) {
             dot.style.background = healthy ? 'var(--vl-online, #22c55e)' : '#f59e0b';
         }
@@ -1080,7 +1075,7 @@ function initNotificationPoller() {
             const kpiHw    = document.getElementById('kpiHardwareCount');
             if (kpiTotal) kpiTotal.textContent = notif.summary.total;
             if (kpiCrit)  kpiCrit.textContent  = notif.summary.critical;
-            if (kpiHw)    kpiHw.textContent    = notif.summary.hardware;
+            if (kpiHw)    kpiHw.textContent    = notif.summary.unread;
 
             const filterAll    = document.getElementById('filterAllCount');
             const filterUnread = document.getElementById('filterUnreadCount');
@@ -1190,9 +1185,17 @@ function initNotificationPoller() {
                 if (Array.isArray(data.notif.new_items) && data.notif.new_items.length > 0) {
                     appendAlertsToStream(data.notif.new_items);
                     const hasCrit = data.notif.new_items.some(a => a.is_critical || a.type === 'danger');
-                    playAlertChime(hasCrit);
+                    const hasTransaction = data.notif.new_items.some(a => ['coin_inserted','transaction_completed'].includes(a.event_key));
+                    const soundAllowed = data.events && data.events.sound_enabled && (hasCrit ? data.events.sound_critical : (hasTransaction ? data.events.sound_transaction : data.events.sound_machine));
+                    if (soundAllowed) playAlertChime(hasCrit);
                     if (data.events && data.events.web_notif_enabled && window.VendoLink) {
-                        data.notif.new_items.slice(0, 3).forEach(alert => {
+                        // Surface every recovery notice even when several alerts
+                        // arrive in one poll; otherwise the three-item cap can
+                        // advance the cursor past a restoration without showing it.
+                        const allowedAlerts = data.notif.new_items.filter(alert => { const key = alert.event_key || 'activity'; const prefs = data.notif.event_preferences || {}; return key === 'water_low' ? (prefs.water_low !== false || prefs.float_sensor_activated !== false) : prefs[key] !== false; });
+                        const recoveries = allowedAlerts.filter(alert => alert.type === 'success');
+                        const otherAlerts = allowedAlerts.filter(alert => alert.type !== 'success').slice(0, 3);
+                        [...recoveries, ...otherAlerts].forEach(alert => {
                             if (typeof window.VendoLink.toast === 'function') {
                                 const toastType = alert.type === 'danger' ? 'danger' : (alert.type === 'success' ? 'success' : 'warning');
                                 window.VendoLink.toast(`${alert.title}: ${alert.message}`, toastType, 6000);
@@ -1211,22 +1214,6 @@ function initNotificationPoller() {
 
             // 2. Coin Insertion & Transaction Toasts
             if (data.events) {
-                if (!isFirstPoll && Array.isArray(data.events.coin_events) && data.events.coin_events.length > 0 && data.events.web_notif_enabled) {
-                    data.events.coin_events.slice(0, 2).forEach(ev => {
-                        if (window.VendoLink && typeof window.VendoLink.toast === 'function') {
-                            const amt = Number(ev.last_coin_amount || 0).toFixed(2);
-                            const crd = Number(ev.live_credit || 0).toFixed(2);
-                            window.VendoLink.toast(`Coin inserted on ${ev.machine_name}: +₱${amt} (Credit: ₱${crd})`, 'info', 5000);
-                        }
-                    });
-                }
-                if (!isFirstPoll && Array.isArray(data.events.new_transactions) && data.events.new_transactions.length > 0 && data.events.web_notif_enabled) {
-                    data.events.new_transactions.slice(0, 2).forEach(tx => {
-                        if (window.VendoLink && typeof window.VendoLink.toast === 'function') {
-                            window.VendoLink.toast(`Sale completed on ${tx.machine_name}: ${tx.service_name} (${tx.amount_formatted})`, 'success', 5000);
-                        }
-                    });
-                }
 
                 if (typeof data.events.latest_tx_id === 'number' && data.events.latest_tx_id >= lastTxId) {
                     lastTxId = data.events.latest_tx_id;
@@ -1288,9 +1275,6 @@ function initNotificationPoller() {
         getScope: detectScope,
         updateBellAndDropdown: updateBellAndDropdown,
         playAlertChime: playAlertChime
-    };
-    window.VendoLink.refreshAlertsFeed = function () {
-        return syncNow(true);
     };
 
     // Initial baseline sync right after page boot + background loop

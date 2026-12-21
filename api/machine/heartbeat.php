@@ -125,16 +125,27 @@ if (!$updated) {
 }
 
 // 7.1 Self-healing tank floater sync (ensures missed tank.php alerts still trigger dashboard + email)
+$tankSync = [];
 if (array_key_exists('water_tank_low', $data)) {
     $waterLow = filter_var($data['water_tank_low'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
     if ($waterLow !== null && (int)($machine['water_tank_low'] ?? 0) !== ($waterLow ? 1 : 0)) {
-        $machineModel->updateTankStatus($machineKey, 'water', $waterLow ? 'low' : 'normal');
+        try {
+            $tankSync['water'] = $machineModel->updateTankStatus($machineKey, 'water', $waterLow ? 'low' : 'normal');
+        } catch (Throwable $e) {
+            error_log('[VendoLink][Heartbeat] Water tank sync failed for ' . $machineKey . ': ' . $e->getMessage());
+            $tankSync['water'] = ['success' => false, 'error' => 'Water tank sync failed.'];
+        }
     }
 }
 if (array_key_exists('soap_tank_low', $data)) {
     $soapLow = filter_var($data['soap_tank_low'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
     if ($soapLow !== null && (int)($machine['soap_tank_low'] ?? 0) !== ($soapLow ? 1 : 0)) {
-        $machineModel->updateTankStatus($machineKey, 'soap', $soapLow ? 'low' : 'normal');
+        try {
+            $tankSync['soap'] = $machineModel->updateTankStatus($machineKey, 'soap', $soapLow ? 'low' : 'normal');
+        } catch (Throwable $e) {
+            error_log('[VendoLink][Heartbeat] Soap tank sync failed for ' . $machineKey . ': ' . $e->getMessage());
+            $tankSync['soap'] = ['success' => false, 'error' => 'Soap tank sync failed.'];
+        }
     }
 }
 
@@ -258,6 +269,7 @@ echo json_encode([
     'firmware_version'   => $currentFw,
     'last_seen'          => $now,
     'server_time'        => $now,
+    'tank_sync'          => $tankSync,
     'lcd_custom'         => [
         'line1' => $line1,
         'line2' => $maintenanceLocked ? 'UNDER MAINTENANCE' : (!empty($machine['lcd_line2']) ? $machine['lcd_line2'] : 'WELCOME CUSTOMER!'),

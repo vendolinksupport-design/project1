@@ -68,37 +68,54 @@ if (empty($machineKey) || empty($tankKey)) {
     exit;
 }
 
-$machineModel = new Machine();
+try {
+    $machineModel = new Machine();
 
-// 5. Validate Machine Identity Existence
-$machine = $machineModel->findByKey($machineKey);
-if (!$machine) {
-    http_response_code(404);
-    echo json_encode([
-        'success' => false,
-        'error'   => "Machine identity '{$machineKey}' not found."
-    ]);
-    exit;
-}
+    // 5. Validate Machine Identity Existence
+    $machine = $machineModel->findByKey($machineKey);
+    if (!$machine) {
+        http_response_code(404);
+        echo json_encode([
+            'success' => false,
+            'error'   => "Machine identity '{$machineKey}' not found."
+        ]);
+        exit;
+    }
 
-// 6. Authenticate Security Token
-if (empty($token) || !$machineModel->verifyApiToken($machineKey, $token)) {
-    http_response_code(401);
-    echo json_encode([
-        'success' => false,
-        'error'   => 'Invalid or missing machine authentication token.'
-    ]);
-    exit;
-}
+    // 6. Authenticate Security Token
+    if (empty($token) || !$machineModel->verifyApiToken($machineKey, $token)) {
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'error'   => 'Invalid or missing machine authentication token.'
+        ]);
+        exit;
+    }
 
-// 7. Update Tank Status in Database & Generate Notifications
-$result = $machineModel->updateTankStatus($machineKey, $tankKey, $status);
+    // 7. Update Tank Status in Database & Generate Notifications
+    $result = $machineModel->updateTankStatus($machineKey, $tankKey, $status);
 
-if (!$result['success']) {
-    http_response_code(400);
+    if (!$result['success']) {
+        http_response_code(400);
+        echo json_encode($result);
+        exit;
+    }
+
+    http_response_code(200);
     echo json_encode($result);
-    exit;
+} catch (Throwable $e) {
+    $errorReference = 'tank-' . substr(hash('sha256', uniqid('', true)), 0, 8);
+    error_log(sprintf(
+        '[VendoLink][TankAPI] %s machine=%s tank=%s error=%s',
+        $errorReference,
+        $machineKey,
+        $tankKey,
+        $e->getMessage()
+    ));
+    http_response_code(500);
+    echo json_encode([
+        'success'        => false,
+        'error'          => 'Tank update failed on the server.',
+        'error_reference'=> $errorReference,
+    ]);
 }
-
-http_response_code(200);
-echo json_encode($result);

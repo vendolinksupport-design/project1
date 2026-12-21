@@ -1,7 +1,7 @@
 <?php
 /**
  * ============================================================
- * VendoLink — Setting Model
+ * VendoLink Â— Setting Model
  * ============================================================
  *
  * Key-value configuration store using the `settings` table.
@@ -36,6 +36,20 @@ class Setting
         )->fetch();
 
         return $row ? $row['setting_value'] : $default;
+    }
+
+    public function getOwnerNotification(int $ownerId, string $key, ?string $default = null): ?string
+    {
+        if ($ownerId <= 0) return $this->get($key, $default);
+        return $this->get('owner_' . $ownerId . '_' . $key, $this->get($key, $default));
+    }
+
+    public function saveOwnerNotifications(int $ownerId, array $map): void
+    {
+        if ($ownerId <= 0) throw new InvalidArgumentException('A valid owner is required to save notification preferences.');
+        foreach ($map as $key => $value) {
+            $this->set('owner_' . $ownerId . '_' . (string)$key, (string)$value, 'Owner notification preference');
+        }
     }
 
     /**

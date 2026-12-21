@@ -11,6 +11,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/machine_status.php';
 
 class AdminDashboard
 {
@@ -30,7 +31,7 @@ class AdminDashboard
         $activeCustomers   = (int)$this->db->query("SELECT COUNT(*) FROM users WHERE role = 'owner' AND status = 'active'")->fetchColumn();
         $inactiveCustomers = $totalCustomers - $activeCustomers;
 
-        $timeout           = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
+        $timeout           = MACHINE_HEARTBEAT_TIMEOUT_SECONDS;
         $threshold         = date('Y-m-d H:i:s', time() - $timeout);
 
         $totalMachines     = (int)$this->db->query("SELECT COUNT(*) FROM machines")->fetchColumn();
@@ -92,7 +93,7 @@ class AdminDashboard
              LIMIT {$limit}"
         )->fetchAll();
 
-        $timeout = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
+        $timeout = MACHINE_HEARTBEAT_TIMEOUT_SECONDS;
         $now = time();
 
         foreach ($machines as &$m) {
@@ -103,7 +104,7 @@ class AdminDashboard
                 $diff = $now - $lastSeenSec;
                 if ($diff <= $timeout) {
                     $m['calculated_status'] = 'online';
-                } elseif ($diff <= ($timeout * 3)) {
+                } elseif ($diff <= ($timeout * MACHINE_HEARTBEAT_STALE_MULTIPLIER)) {
                     $m['calculated_status'] = 'stale';
                 } else {
                     $m['calculated_status'] = 'offline';
@@ -263,7 +264,7 @@ class AdminDashboard
              ORDER BY m.id ASC"
         )->fetchAll();
 
-        $timeout = defined('HEARTBEAT_TIMEOUT_SECONDS') ? HEARTBEAT_TIMEOUT_SECONDS : 60;
+        $timeout = MACHINE_HEARTBEAT_TIMEOUT_SECONDS;
         $now = time();
 
         // Group machines by owner_id
@@ -293,7 +294,7 @@ class AdminDashboard
                 $diff = $now - $lastSeenTime;
                 if ($diff <= $timeout) {
                     $m['calculated_status'] = 'online';
-                } elseif ($diff <= ($timeout * 3)) {
+                } elseif ($diff <= ($timeout * MACHINE_HEARTBEAT_STALE_MULTIPLIER)) {
                     $m['calculated_status'] = 'stale';
                 } else {
                     $m['calculated_status'] = 'offline';

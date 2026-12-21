@@ -8,15 +8,18 @@ $deployUrl = 'https://vendolink.online/deploy.php';
 $rootDir = realpath(__DIR__);
 $zipPath = $rootDir . '/sync_payload.zip';
 $listPath = $rootDir . '/sync_files.txt';
+$arguments = array_slice($argv, 1);
+$dryRun = in_array('--dry-run', $arguments, true);
+$arguments = array_values(array_filter($arguments, static fn($arg) => $arg !== '--dry-run'));
 
 if (file_exists($zipPath)) unlink($zipPath);
 if (file_exists($listPath)) unlink($listPath);
 
 // 1. Determine files to sync
 $filesToSync = [];
-if (!empty($argv[1])) {
-    for ($i = 1; $i < $argc; $i++) {
-        $filesToSync[] = str_replace('\\', '/', $argv[$i]);
+if (!empty($arguments)) {
+    foreach ($arguments as $arg) {
+        $filesToSync[] = str_replace('\\', '/', $arg);
     }
 } else {
     echo "============================================================\n";
@@ -59,6 +62,11 @@ foreach ($filesToSync as $f) {
     echo "  + " . $f . "\n";
 }
 
+if ($dryRun) {
+    echo "[DRY RUN] No package created and no files uploaded.\n";
+    exit(0);
+}
+
 // 2. Create Zip using tar.exe
 file_put_contents($listPath, implode("\n", $filesToSync));
 $cmd = 'tar.exe -a -c -f "' . $zipPath . '" -T "' . $listPath . '"';
@@ -85,8 +93,8 @@ curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 30,
     CURLOPT_FOLLOWLOCATION => false,
-    CURLOPT_SSL_VERIFYPEER => false,
-    CURLOPT_SSL_VERIFYHOST => 0,
+    CURLOPT_SSL_VERIFYPEER => true,
+    CURLOPT_SSL_VERIFYHOST => 2,
 ]);
 
 $response = curl_exec($ch);

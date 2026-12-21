@@ -48,6 +48,7 @@ class Notification
         $isCritical = !empty($data['is_critical']) ? 1 : 0;
         $actionLink = $data['action_link'] ?? null;
         $skipDedup  = !empty($data['skip_dedup']);
+        $eventKey = preg_replace('/[^a-z0-9_]/', '', strtolower((string)($data['event_key'] ?? self::eventKeyFromTitle($title))));
         $eventTimestamp = date(DATE_ATOM);
 
         if ($userId <= 0 || empty($title) || empty($message)) {
@@ -110,8 +111,12 @@ class Notification
 
         $notificationId = (int)$pdo->lastInsertId();
 
-        // 3. Evaluate Owner Notification Preferences
-        $emailEnabled = ($this->setting->get('email_notif_enabled', '1') === '1');
+        // 3. Apply master and event-level delivery preferences.
+        $eventEmailEnabled = $this->setting->getOwnerNotification($userId, 'notif_' . $eventKey . '_email', '1') === '1';
+        if ($eventKey === 'water_low') {
+            $eventEmailEnabled = $eventEmailEnabled || $this->setting->getOwnerNotification($userId, 'notif_float_sensor_activated_email', '1') === '1';
+        }
+        $emailEnabled = $this->setting->getOwnerNotification($userId, 'email_notif_enabled', '1') === '1' && $eventEmailEnabled;
 
         if ($emailEnabled) {
             $userRow = $this->db->query(
@@ -140,6 +145,19 @@ class Notification
         ];
     }
 
+    public static function eventKeyFromTitle(string $title): string
+    {
+        $title = strtolower($title);
+        if (str_contains($title, 'offline')) return 'machine_offline';
+        if (str_contains($title, 'online')) return 'machine_online';
+        if (str_contains($title, 'water')) return str_contains($title, 'low') || str_contains($title, 'float') ? 'water_low' : 'water_restored';
+        if (str_contains($title, 'soap')) return str_contains($title, 'low') ? 'soap_low' : 'soap_restored';
+        if (str_contains($title, 'coin')) return 'coin_inserted';
+        if (str_contains($title, 'transaction') || str_contains($title, 'sale completed')) return 'transaction_completed';
+        if (str_contains($title, 'float')) return 'float_sensor_activated';
+        return 'activity';
+    }
+
     /**
      * Get paginated notifications for an owner with category filtering.
      *
@@ -149,29 +167,38 @@ class Notification
      * @param int    $offset
      * @return array
      */
-    public function getForOwner(int $ownerId, string $filter = 'all', int $limit = 15, int $offset = 0): array
+    public function getForOwner(int $ownerId, string $filter = 'all', int $limit = 15, int $offset = 0, array $extraFilters = []): array
     {
-        $where = ["user_id = :uid", "category != 'financial'"];
+        $where = ["n.user_id = :uid", "n.category != 'financial'"];
         $params = [':uid' => $ownerId];
 
-        if ($filter === 'unread') {
-            $where[] = "is_read = 0";
-        } elseif ($filter === 'critical') {
-            $where[] = "(category = 'critical' OR is_critical = 1)";
+        if (in_array($filter, ['unread', 'new'], true)) {
+            $where[] = "n.is_read = 0";
+        } elseif (in_array($filter, ['critical', 'important'], true)) {
+            $where[] = "(n.category = 'critical' OR n.is_critical = 1)";
         } elseif (in_array($filter, ['hardware', 'logs', 'system_logs', 'system'], true)) {
-            $where[] = "(category = 'hardware' OR category = 'system')";
+            $where[] = "(n.category = 'hardware' OR n.category = 'system')";
         } elseif ($filter === 'maintenance') {
-            $where[] = "category = 'maintenance'";
+            $where[] = "n.category = 'maintenance'";
+        } elseif ($filter === 'activity') {
+            $where[] = "n.category = 'activity'";
         }
+
+        $search = trim((string)($extraFilters['search'] ?? ''));
+        if ($search !== '') { $where[] = '(n.title LIKE :search_title OR n.message LIKE :search_message OR m.name LIKE :search_machine)'; $params[':search_title'] = '%' . $search . '%'; $params[':search_message'] = '%' . $search . '%'; $params[':search_machine'] = '%' . $search . '%'; }
+        $date = (string)($extraFilters['date'] ?? '');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $where[] = 'DATE(n.created_at) = :filter_date'; $params[':filter_date'] = $date; }
+        $machineId = (int)($extraFilters['machine'] ?? 0);
+        if ($machineId > 0) { $where[] = 'n.machine_id = :filter_machine'; $params[':filter_machine'] = $machineId; }
 
         $whereClause = implode(' AND ', $where);
         $limit  = max(1, (int)$limit);
         $offset = max(0, (int)$offset);
 
-        $sql = "SELECT id, user_id, machine_id, category, type, title, message, icon, badge, is_critical, action_link, is_read, read_at, created_at
-                FROM notifications
+        $sql = "SELECT n.id, n.user_id, n.machine_id, m.name AS machine_name, n.category, n.type, n.title, n.message, n.icon, n.badge, n.is_critical, n.action_link, n.is_read, n.read_at, n.created_at
+                FROM notifications n LEFT JOIN machines m ON m.id = n.machine_id
                 WHERE {$whereClause}
-                ORDER BY created_at DESC, id DESC
+                ORDER BY n.created_at DESC, n.id DESC
                 LIMIT {$limit} OFFSET {$offset}";
 
         $rows = $this->db->query($sql, $params)->fetchAll();
@@ -190,24 +217,33 @@ class Notification
      * @param string $filter
      * @return int
      */
-    public function getTotalCount(int $ownerId, string $filter = 'all'): int
+    public function getTotalCount(int $ownerId, string $filter = 'all', array $extraFilters = []): int
     {
-        $where = ["user_id = :uid", "category != 'financial'"];
+        $where = ["n.user_id = :uid", "n.category != 'financial'"];
         $params = [':uid' => $ownerId];
 
-        if ($filter === 'unread') {
-            $where[] = "is_read = 0";
-        } elseif ($filter === 'critical') {
-            $where[] = "(category = 'critical' OR is_critical = 1)";
+        if (in_array($filter, ['unread', 'new'], true)) {
+            $where[] = "n.is_read = 0";
+        } elseif (in_array($filter, ['critical', 'important'], true)) {
+            $where[] = "(n.category = 'critical' OR n.is_critical = 1)";
         } elseif (in_array($filter, ['hardware', 'logs', 'system_logs', 'system'], true)) {
-            $where[] = "(category = 'hardware' OR category = 'system')";
+            $where[] = "(n.category = 'hardware' OR n.category = 'system')";
         } elseif ($filter === 'maintenance') {
-            $where[] = "category = 'maintenance'";
+            $where[] = "n.category = 'maintenance'";
+        } elseif ($filter === 'activity') {
+            $where[] = "n.category = 'activity'";
         }
+
+        $search = trim((string)($extraFilters['search'] ?? ''));
+        if ($search !== '') { $where[] = '(n.title LIKE :search_title OR n.message LIKE :search_message OR m.name LIKE :search_machine)'; $params[':search_title'] = '%' . $search . '%'; $params[':search_message'] = '%' . $search . '%'; $params[':search_machine'] = '%' . $search . '%'; }
+        $date = (string)($extraFilters['date'] ?? '');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) { $where[] = 'DATE(n.created_at) = :filter_date'; $params[':filter_date'] = $date; }
+        $machineId = (int)($extraFilters['machine'] ?? 0);
+        if ($machineId > 0) { $where[] = 'n.machine_id = :filter_machine'; $params[':filter_machine'] = $machineId; }
 
         $whereClause = implode(' AND ', $where);
         $row = $this->db->query(
-            "SELECT COUNT(*) as cnt FROM notifications WHERE {$whereClause}",
+            "SELECT COUNT(*) as cnt FROM notifications n LEFT JOIN machines m ON m.id = n.machine_id WHERE {$whereClause}",
             $params
         )->fetch();
 
@@ -327,6 +363,12 @@ class Notification
             [':id' => $id, ':uid' => $ownerId]
         );
 
+        return $stmt->rowCount() > 0;
+    }
+
+    public function delete(int $id, int $ownerId): bool
+    {
+        $stmt = $this->db->query('DELETE FROM notifications WHERE id = :id AND user_id = :uid', [':id' => $id, ':uid' => $ownerId]);
         return $stmt->rowCount() > 0;
     }
 

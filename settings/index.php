@@ -25,12 +25,25 @@ require_role([ROLE_ADMIN, ROLE_OWNER]);
 
 $settingModel = new Setting();
 $user         = current_user();
+$ownerNotifId = (int)($user['id'] ?? 0);
 
 // Define notification keys and defaults
-$notifDefaults = [
-    'inapp_notif_enabled' => '1',
-    'email_notif_enabled' => '1',
+$notificationEvents = [
+    'machine_online' => ['Machine Online', 'Machine is back and ready to use.'],
+    'machine_offline' => ['Machine Offline', 'Machine has gone offline.'],
+    'water_low' => ['Water Level Low', 'Water is running low. Please refill the tank.'],
+    'water_restored' => ['Water Level Restored', 'Water level is back to normal.'],
+    'soap_low' => ['Soap Level Low', 'Soap is running low. Please refill the tank.'],
+    'soap_restored' => ['Soap Level Restored', 'Soap level is back to normal.'],
+    'float_sensor_activated' => ['Float Sensor Activated', 'A water level sensor has been triggered.'],
+    'coin_inserted' => ['Coin Inserted', 'A customer added credit to the machine.'],
+    'transaction_completed' => ['Completed Transaction', 'A customer finished a service.'],
 ];
+$notifDefaults = ['inapp_notif_enabled' => '1', 'email_notif_enabled' => '1', 'notif_sound_enabled' => '1', 'notif_sound_critical' => '1', 'notif_sound_machine' => '1', 'notif_sound_transaction' => '1'];
+foreach ($notificationEvents as $eventKey => $_eventCopy) {
+    $notifDefaults['notif_' . $eventKey . '_web'] = '1';
+    $notifDefaults['notif_' . $eventKey . '_email'] = '1';
+}
 $notifKeys = array_keys($notifDefaults);
 
 // Define business keys and defaults
@@ -46,7 +59,7 @@ $businessKeys = array_keys($businessDefaults);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 
-    $action = $_POST['action'] ?? 'save_notifications';
+    $action = isset($_POST['reset_notifications']) ? 'reset_notifications' : ($_POST['action'] ?? 'save_notifications');
 
     if ($action === 'save_business') {
         $businessName    = trim($_POST['business_name']    ?? '');
@@ -77,13 +90,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         redirect('settings/index.php');
     }
 
-    if ($action === 'save_notifications') {
-        $newSettings = [
-            'inapp_notif_enabled' => isset($_POST['inapp_notif_enabled']) ? '1' : '0',
-            'email_notif_enabled' => isset($_POST['email_notif_enabled']) ? '1' : '0',
-        ];
-
-        $settingModel->saveMany($newSettings);
+    if ($action === 'save_notifications' || $action === 'reset_notifications') {
+        $newSettings = [];
+        foreach ($notifDefaults as $key => $default) {
+            $newSettings[$key] = $action === 'reset_notifications' ? $default : (isset($_POST[$key]) ? '1' : '0');
+        }
+        $settingModel->saveOwnerNotifications($ownerNotifId, $newSettings);
 
         log_activity('SETTINGS_UPDATED', 'Updated notification preferences.', (int)$user['id']);
 
@@ -93,7 +105,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 // Fetch current persisted settings
-$notifSettings    = $settingModel->getMany($notifKeys, $notifDefaults);
+$notifSettings = [];
+foreach ($notifDefaults as $key => $default) { $notifSettings[$key] = $settingModel->getOwnerNotification($ownerNotifId, $key, $default); }
 $businessSettings = $settingModel->getMany($businessKeys, $businessDefaults);
 
 $pageTitle   = 'Settings';
@@ -260,90 +273,38 @@ $currentPage = 'settings';
                         </form>
                     </div>
 
-                    <!-- ====================================================
-                         2. NOTIFICATION PREFERENCES SECTION
-                         ==================================================== -->
+                    <!-- Notification Preferences -->
                     <form method="POST" action="<?= BASE_URL ?>/settings/index.php" id="notifForm">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="save_notifications">
-
                         <div class="vl-profile-panel mb-4">
-                            <div class="vl-profile-panel-heading text-white fw-bold">
-                                <i class="bi bi-bell-fill me-2" style="color: var(--vl-primary);"></i>Owner Notifications
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <div class="vl-profile-panel-heading text-white fw-bold"><i class="bi bi-bell-fill me-2" style="color:var(--vl-primary)"></i>Owner Notifications</div>
+                                <button class="btn btn-outline-secondary btn-sm" type="submit" name="reset_notifications" value="1">Reset to Default</button>
                             </div>
-
-                            <p class="text-slate-300 small mb-4">
-                                Control how and when you receive real-time operational alerts, sales reports, and machine updates.
-                            </p>
-
-                            <!-- Notification Channels -->
-                            <div class="settings-master-section mb-0">
-                                <div class="row g-3">
-                                    
-                                    <!-- Web Notifications -->
-                                    <div class="col-12 col-sm-6">
-                                        <div class="settings-toggle-card">
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <div class="d-flex align-items-center gap-3">
-                                                    <div class="settings-card-icon bg-primary-subtle text-primary">
-                                                        <i class="bi bi-bell-fill"></i>
-                                                    </div>
-                                                    <div>
-                                                        <div class="settings-card-title text-white fw-bold">Web Notifications</div>
-                                                        <div class="settings-card-sub text-slate-300">Receive real-time operational alerts and system updates directly in the VendoLink web dashboard.</div>
-                                                    </div>
-                                                </div>
-                                                <label class="switch" title="Toggle Web Notifications">
-                                                    <input
-                                                        type="checkbox"
-                                                        class="checkbox auto-save-toggle"
-                                                        id="inapp_notif_enabled"
-                                                        name="inapp_notif_enabled"
-                                                        role="switch"
-                                                        aria-label="Toggle Web Notifications"
-                                                        <?= $notifSettings['inapp_notif_enabled'] === '1' ? 'checked' : '' ?>
-                                                    >
-                                                    <div class="slider"></div>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Email Notifications -->
-                                    <div class="col-12 col-sm-6">
-                                        <div class="settings-toggle-card">
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <div class="d-flex align-items-center gap-3">
-                                                    <div class="settings-card-icon bg-info-subtle text-info">
-                                                        <i class="bi bi-envelope-at-fill"></i>
-                                                    </div>
-                                                    <div>
-                                                        <div class="settings-card-title text-white fw-bold">Email Notifications</div>
-                                                        <div class="settings-card-sub text-slate-300">SMTP email alerts</div>
-                                                    </div>
-                                                </div>
-                                                <label class="switch" title="Toggle Email Notifications">
-                                                    <input
-                                                        type="checkbox"
-                                                        class="checkbox auto-save-toggle"
-                                                        id="email_notif_enabled"
-                                                        name="email_notif_enabled"
-                                                        role="switch"
-                                                        aria-label="Toggle Email Notifications"
-                                                        <?= $notifSettings['email_notif_enabled'] === '1' ? 'checked' : '' ?>
-                                                    >
-                                                    <div class="slider"></div>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                </div>
+                            <p class="text-slate-300 small mb-3">Choose which updates appear on screen and which ones are emailed.</p>
+                            <div class="row g-2 mb-4">
+                                <?php foreach (['inapp_notif_enabled'=>'Web popups','email_notif_enabled'=>'Email','notif_sound_enabled'=>'Sound','notif_sound_critical'=>'Critical alert sound','notif_sound_machine'=>'Machine status sound','notif_sound_transaction'=>'Transaction sound'] as $key=>$label): ?>
+                                <div class="col-12 col-md-6 col-xl-4"><label class="settings-toggle-card d-flex align-items-center justify-content-between gap-2"><span class="settings-card-title text-white fw-semibold"><?= e($label) ?></span><input type="checkbox" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></label></div>
+                                <?php endforeach; ?>
                             </div>
+                            <h6 class="text-white fw-semibold mb-2">Event preferences</h6>
+                            <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-3"><thead><tr><th>Update</th><th class="text-center">Web popup</th><th class="text-center">Email</th></tr></thead><tbody>
+                            <?php foreach ($notificationEvents as $eventKey=>$eventCopy): ?>
+                            <tr><td><strong><?= e($eventCopy[0]) ?></strong><div class="small text-secondary"><?= e($eventCopy[1]) ?></div></td>
+                            <?php foreach (['web','email'] as $channel): $key='notif_'.$eventKey.'_'.$channel; ?>
+                            <td class="text-center"><input type="checkbox" class="form-check-input" aria-label="<?= e($eventCopy[0] . ' ' . $channel) ?>" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></td>
+                            <?php endforeach; ?></tr><?php endforeach; ?>
+                            </tbody></table></div>
+                            <div class="d-flex gap-2 flex-wrap"><button type="button" id="testNotifButton" class="btn btn-outline-info btn-sm"><i class="bi bi-bell me-1"></i>Test Notification</button><button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Save Changes</button></div>
                         </div>
                     </form>
-                </div>
-
+                    <script>
+                    document.getElementById('testNotifButton')?.addEventListener('click',()=>{
+                        if(window.VendoLink?.toast) window.VendoLink.toast('Test notification: your popup settings are working.','info',5000);
+                        if(window.VendoLink?.LiveSync?.playAlertChime) window.VendoLink.LiveSync.playAlertChime(false);
+                    });
+                    </script>
                 <!-- RIGHT COLUMN: Support & Assistance -->
                 <div class="col-12 col-lg-4">
                     <!-- Quick Support Panel -->

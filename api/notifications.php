@@ -73,6 +73,13 @@ if ($action === 'mark_read') {
     exit;
 }
 
+if ($action === 'delete') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo json_encode(['success' => false]); exit; }
+    $ok = $notifModel->delete((int)($_POST['id'] ?? 0), $ownerId);
+    echo json_encode(['success' => $ok, 'unread_count' => $notifModel->getUnreadCount($ownerId), 'summary' => $notifModel->getSummaryCounts($ownerId)]);
+    exit;
+}
+
 // Default action: 'poll' — release session lock immediately so polling never blocks navigation
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
@@ -117,7 +124,7 @@ if ($lastId > 0) {
 
 // Get setting for inapp web notification
 $settingModel = new Setting();
-$webNotifEnabled = ($settingModel->get('inapp_notif_enabled', '1') === '1');
+$webNotifEnabled = ($settingModel->getOwnerNotification($ownerId, 'inapp_notif_enabled', '1') === '1');
 
 echo json_encode([
     'success'            => true,
