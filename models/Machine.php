@@ -638,7 +638,10 @@ class Machine
         }
 
         // Check Low Tank Floater Alerts (ONLY for carwash machines with liquid tanks)
-        $machType = $machine['machine_type'] ?? 'carwash';
+        $machType = strtolower(trim((string)($machine['machine_type'] ?? '')));
+        if ($machType === '') {
+            $machType = 'carwash';
+        }
         if ($machType === 'carwash') {
             if (!empty($machine['water_tank_low'])) {
                 $alerts[] = [
@@ -693,7 +696,10 @@ class Machine
         }
 
         // For non-carwash machines (air/blower, tire air), physical floaters are not installed
-        $machType = $machine['machine_type'] ?? 'carwash';
+        $machType = strtolower(trim((string)($machine['machine_type'] ?? '')));
+        if ($machType === '') {
+            $machType = 'carwash';
+        }
         if ($machType !== 'carwash') {
             return [
                 'success'     => true,

@@ -1968,10 +1968,12 @@ void checkTankSensors() {
         rawWater = readingWater;
         waterChangedAt = now;
     }
-    if (now - waterChangedAt >= 200) {
+    if (now - waterChangedAt >= 50) {
         if (lastWaterFloaterState != -1 && rawWater != lastWaterFloaterState) {
             pendingWaterAlert = (rawWater == LOW) ? 0 : 1;
             lcdNeedsRefresh   = true;
+            Serial.print(F("[SENSOR] Water floater -> "));
+            Serial.println((rawWater == LOW) ? F("LOW (queuing tank.php)") : F("NORMAL (queuing tank.php)"));
         }
         lastWaterFloaterState = rawWater;
     }
@@ -1980,10 +1982,12 @@ void checkTankSensors() {
         rawSoap = readingSoap;
         soapChangedAt = now;
     }
-    if (now - soapChangedAt >= 200) {
+    if (now - soapChangedAt >= 50) {
         if (lastSoapFloaterState != -1 && rawSoap != lastSoapFloaterState) {
             pendingSoapAlert = (rawSoap == LOW) ? 0 : 1;
             lcdNeedsRefresh  = true;
+            Serial.print(F("[SENSOR] Soap floater -> "));
+            Serial.println((rawSoap == LOW) ? F("LOW (queuing tank.php)") : F("NORMAL (queuing tank.php)"));
         }
         lastSoapFloaterState = rawSoap;
     }
