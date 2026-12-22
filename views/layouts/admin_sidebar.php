@@ -69,7 +69,7 @@ $authUser = current_user();
     <div class="sidebar-header">
         <a href="<?= BASE_URL ?>/admin/dashboard/index.php" class="sidebar-logo">
             <div class="sidebar-logo-icon">
-                <i class="bi bi-shield-check text-danger" aria-hidden="true"></i>
+                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="38" height="38">
             </div>
             <div class="sidebar-logo-text">
                 <span class="sidebar-logo-brand">Vendo<strong>Admin</strong></span>

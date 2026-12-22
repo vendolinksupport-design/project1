@@ -341,6 +341,7 @@ $currentDir  = 'ota';
             border-bottom: 2px solid #38bdf8;
         }
     </style>
+    <link rel="icon" type="image/svg+xml" href="<?= ASSETS_URL ?>/images/favicon.svg?v=<?= e((string) filemtime(ROOT_PATH . '/assets/images/favicon.svg')) ?>">
 </head>
 <body class="dashboard-body">
 
@@ -922,7 +923,7 @@ $currentDir  = 'ota';
         
         <!-- App Footer -->
         <footer class="app-footer">
-            <span><?= APP_NAME ?> v<?= APP_VERSION ?> &copy; <?= date('Y') ?></span>
+            <span><?= APP_NAME ?> &copy; <?= date('Y') ?></span>
             <span>Powered by VendoCore IoT Controller</span>
         </footer>
     </div>
