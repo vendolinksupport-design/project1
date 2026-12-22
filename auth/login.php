@@ -211,9 +211,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Submit -->
                 <button type="submit" class="btn-auth-submit" id="loginBtn">
-                    <span class="btn-text">
-                        <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
-                    </span>
+                    <span class="btn-text">Sign In</span>
                     <span class="btn-loading d-none">
                         <span class="spinner-border spinner-border-sm me-2" role="status"></span>
                         Signing in...
