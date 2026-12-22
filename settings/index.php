@@ -108,6 +108,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'business_phone'   => $businessPhone,
                 'business_address' => $businessAddress,
             ]);
+        } elseif ($action === 'save_all') {
+            $settingModel->saveMany([
+                'business_name'    => '',
+                'business_email'   => '',
+                'business_phone'   => '',
+                'business_address' => '',
+            ]);
         }
 
         if ($action === 'save_business') {
