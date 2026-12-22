@@ -272,14 +272,17 @@ a:hover { color: var(--vl-primary-dark); }
     .auth-mobile-brand-wrap {
         display: flex;
         flex-direction: column;
-        gap: 0.9rem;
+        align-items: center;
+        text-align: center;
+        gap: 0.35rem;
         margin-bottom: 1.25rem;
     }
 
     .auth-mobile-brand-head {
         display: flex;
         align-items: center;
-        gap: 0.85rem;
+        justify-content: center;
+        gap: 0.75rem;
     }
 
     .auth-mobile-brand-icon {
@@ -430,6 +433,15 @@ a:hover { color: var(--vl-primary-dark); }
 }
 
 .auth-input::placeholder { color: var(--vl-text-muted) !important; }
+
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover,
+.auth-input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--vl-surface-2) inset !important;
+    -webkit-text-fill-color: var(--vl-text-primary) !important;
+    caret-color: var(--vl-text-primary) !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
 
 /* Password input wrapper */
 .input-password-wrapper { position: relative; }

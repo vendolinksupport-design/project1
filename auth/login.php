@@ -87,35 +87,15 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="auth-form-panel">
         <div class="auth-form-container">
 
-            <!-- Mobile & tablet branding header (matches desktop split panel, seamless 1024px handoff) -->
+            <!-- Mobile & tablet branding header (Option B: ultra-minimal centered header) -->
             <div class="auth-mobile-brand-wrap">
                 <div class="auth-mobile-brand-head">
                     <div class="auth-mobile-brand-icon">
                         <i class="bi bi-cpu-fill"></i>
                     </div>
-                    <div>
-                        <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
-                        <p class="auth-mobile-brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
-                    </div>
+                    <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
                 </div>
-                <div class="auth-mobile-features">
-                    <div class="auth-mobile-feature-pill">
-                        <i class="bi bi-activity"></i>
-                        <span>Real-time Machine Monitoring</span>
-                    </div>
-                    <div class="auth-mobile-feature-pill">
-                        <i class="bi bi-graph-up-arrow"></i>
-                        <span>Sales Analytics &amp; Reporting</span>
-                    </div>
-                    <div class="auth-mobile-feature-pill">
-                        <i class="bi bi-shield-check"></i>
-                        <span>Secure Role-Based Access</span>
-                    </div>
-                    <div class="auth-mobile-feature-pill">
-                        <i class="bi bi-bell"></i>
-                        <span>Instant Alerts &amp; Notifications</span>
-                    </div>
-                </div>
+                <p class="auth-mobile-brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
             </div>
 
             <div class="auth-form-card">
@@ -219,13 +199,9 @@ require_once __DIR__ . '/../includes/header.php';
                 </button>
             </form>
 
-            <div class="auth-footer-text mt-4 text-center">
+            <div class="auth-footer-text mt-4 pt-3 border-top border-secondary border-opacity-25 text-center">
                 <div class="mb-2 text-slate-300">
                     Don't have an account? <a href="<?= BASE_URL ?>/auth/register.php" class="auth-link fw-bold ms-1">Create Owner Account</a>
-                </div>
-                <div class="mb-2">
-                    <i class="bi bi-shield-lock me-1"></i>
-                    Secured with bcrypt encryption &amp; CSRF protection
                 </div>
                 <div class="small">
                     <a href="<?= BASE_URL ?>/terms.php" class="auth-link">Terms &amp; Conditions</a>
