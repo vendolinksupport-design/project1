@@ -88,15 +88,12 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="auth-form-container">
 
             <div class="auth-form-card">
-                <!-- Mobile & tablet branding header (inside top of login card) -->
+                <!-- Mobile & tablet branding header (GitHub-style clean centered icon + heading) -->
                 <div class="auth-mobile-brand-wrap">
-                    <div class="auth-mobile-brand-head">
-                        <div class="auth-mobile-brand-icon">
-                            <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="44" height="44">
-                        </div>
-                        <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
+                    <div class="auth-mobile-brand-icon">
+                        <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="48" height="48">
                     </div>
-                    <p class="auth-mobile-brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
+                    <div class="auth-mobile-brand-title">Sign in to Vendo<span>Link</span></div>
                 </div>
 
                 <h2 class="auth-form-title">Welcome back</h2>
@@ -155,9 +152,14 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Password -->
                 <div class="form-group-auth mb-3">
-                    <label for="password" class="auth-label">
-                        <i class="bi bi-lock me-1"></i>Password
-                    </label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label for="password" class="auth-label mb-0">
+                            <i class="bi bi-lock me-1"></i>Password
+                        </label>
+                        <a href="<?= BASE_URL ?>/auth/forgot_password.php" class="auth-link small">
+                            Forgot password?
+                        </a>
+                    </div>
                     <div class="input-password-wrapper">
                         <input
                             type="password"
@@ -175,8 +177,8 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <!-- Remember Me + Forgot Password -->
-                <div class="d-flex justify-content-between align-items-center mb-4">
+                <!-- Remember Me -->
+                <div class="mb-4">
                     <div class="form-check auth-check">
                         <input class="form-check-input" type="checkbox"
                                id="remember_me" name="remember_me" value="1">
@@ -184,9 +186,6 @@ require_once __DIR__ . '/../includes/header.php';
                             Remember me for 30 days
                         </label>
                     </div>
-                    <a href="<?= BASE_URL ?>/auth/forgot_password.php" class="auth-link">
-                        Forgot password?
-                    </a>
                 </div>
 
                 <!-- Submit -->
@@ -201,12 +200,12 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="auth-footer-text mt-4 pt-3 border-top border-secondary border-opacity-25 text-center">
                 <div class="mb-2 text-slate-300">
-                    Don't have an account? <a href="<?= BASE_URL ?>/auth/register.php" class="auth-link fw-bold ms-1">Create Owner Account</a>
+                    New to VendoLink? <a href="<?= BASE_URL ?>/auth/register.php" class="auth-link fw-bold ms-1">Create an account</a>
                 </div>
                 <div class="small">
-                    <a href="<?= BASE_URL ?>/terms.php" class="auth-link">Terms &amp; Conditions</a>
+                    <a href="<?= BASE_URL ?>/terms.php" class="auth-link">Terms</a>
                     <span class="text-secondary mx-2">&bull;</span>
-                    <a href="<?= BASE_URL ?>/privacy.php" class="auth-link">Privacy Policy (RA 10173)</a>
+                    <a href="<?= BASE_URL ?>/privacy.php" class="auth-link">Privacy (RA 10173)</a>
                 </div>
             </div>
             </div>
