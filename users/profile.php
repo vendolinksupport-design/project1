@@ -477,7 +477,7 @@ $currentPage = 'profile';
                                                 <?php endif; ?>
                                             </div>
                                             <div class="sec-detail mono security-card-meta">
-                                                <span class="font-monospace" style="word-break:break-all;"><?= e($profileUser['email']) ?></span>
+                                                <span class="font-monospace" style="overflow-wrap:anywhere;"><?= e($profileUser['email']) ?></span>
                                                 <?php if (!$emailVerified): ?>
                                                     <form method="POST" action="profile.php" class="d-inline-block ms-1">
                                                         <?= csrf_field() ?>
