@@ -196,10 +196,10 @@ $currentDir  = 'system';
         <?php require_once __DIR__ . '/../../views/layouts/admin_topnav.php'; ?>
 
         <main class="content-wrapper p-3 p-md-4">
-            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-2">
+            <div class="admin-page-header">
                 <div>
-                    <h3 class="fw-bold mb-1 text-light"><i class="bi bi-arrow-counterclockwise text-danger me-2"></i>Pre-Sale System Reset</h3>
-                    <p class="text-secondary mb-0">Clean all test machines, transactions, customer accounts, and logs to prepare machines for deployment and sale.</p>
+                    <h1 class="admin-page-title"><i class="bi bi-arrow-counterclockwise text-danger"></i>Pre-Sale System Reset</h1>
+                    <p class="admin-page-subtitle">Clean all test machines, transactions, customer accounts, and logs to prepare machines for deployment and sale.</p>
                 </div>
             </div>
 
@@ -208,7 +208,7 @@ $currentDir  = 'system';
 
             <!-- Metrics Summary Cards -->
             <div class="row g-3 mb-4">
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-lg-3">
                     <div class="admin-stat-card admin-stat-danger">
                         <div>
                             <div class="admin-stat-value text-danger"><?= (int)$summary['machines'] ?></div>
@@ -220,7 +220,7 @@ $currentDir  = 'system';
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-lg-3">
                     <div class="admin-stat-card admin-stat-warning">
                         <div>
                             <div class="admin-stat-value text-warning"><?= (int)$summary['customer_users'] ?></div>
@@ -232,7 +232,7 @@ $currentDir  = 'system';
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-lg-3">
                     <div class="admin-stat-card admin-stat-primary">
                         <div>
                             <div class="admin-stat-value text-primary"><?= (int)$summary['product_keys'] + (int)$summary['license_keys'] ?></div>
@@ -244,7 +244,7 @@ $currentDir  = 'system';
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-lg-3">
                     <div class="admin-stat-card admin-stat-success">
                         <div>
                             <div class="admin-stat-value text-success"><?= (int)$summary['service_transactions'] ?></div>

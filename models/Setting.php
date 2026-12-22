@@ -119,4 +119,32 @@ class Setting
             $this->set((string)$key, (string)$value);
         }
     }
+
+    /**
+     * Check whether owner quiet hours are active using the system's local timezone.
+     * Supports overnight spans such as 22:00 to 06:00.
+     */
+    public function isQuietHoursActive(int $ownerId, ?int $nowTs = null): bool
+    {
+        if ($this->getOwnerNotification($ownerId, 'quiet_hours_enabled', '0') !== '1') {
+            return false;
+        }
+        $from = trim((string)$this->getOwnerNotification($ownerId, 'quiet_hours_from', '22:00'));
+        $to   = trim((string)$this->getOwnerNotification($ownerId, 'quiet_hours_to', '06:00'));
+        if (!preg_match('/^(\d{2}):(\d{2})$/', $from, $mFrom) || !preg_match('/^(\d{2}):(\d{2})$/', $to, $mTo)) {
+            return false;
+        }
+        $fromMin = ((int)$mFrom[1]) * 60 + (int)$mFrom[2];
+        $toMin   = ((int)$mTo[1]) * 60 + (int)$mTo[2];
+        if ($fromMin === $toMin) {
+            return false;
+        }
+        $ts = $nowTs ?? time();
+        $curMin = ((int)date('H', $ts)) * 60 + (int)date('i', $ts);
+
+        if ($fromMin < $toMin) {
+            return $curMin >= $fromMin && $curMin < $toMin;
+        }
+        return $curMin >= $fromMin || $curMin < $toMin;
+    }
 }

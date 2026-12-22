@@ -128,11 +128,11 @@ $totalMaintCount = count($maintItems);
             <div>
                 <div class="admin-stat-label"><?= (!empty($allMachineMetrics) && count($allMachineMetrics) > 1) ? "Total Today's Revenue" : "Today's Revenue" ?></div>
                 <div class="admin-stat-value text-white" id="kpiTodayRevenue">₱<?= number_format($todayStats['total_revenue'], 2) ?></div>
-                <div class="admin-stat-secondary text-success">
-                    <i class="bi bi-calendar-event me-1"></i><?= (!empty($allMachineMetrics) && count($allMachineMetrics) > 1) ? count($allMachineMetrics) . ' Machines Total' : term('todays_sales', "Today's Sales") ?>
+                <div class="admin-stat-secondary text-slate-400">
+                    <?= (!empty($allMachineMetrics) && count($allMachineMetrics) > 1) ? count($allMachineMetrics) . ' Machines Total' : term('todays_sales', "Today's Sales") ?>
                 </div>
             </div>
-            <div class="admin-stat-icon" style="background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.25); color: #34d399;">
+            <div class="admin-stat-icon admin-kpi-icon-calm">
                 <i class="bi bi-cash-stack"></i>
             </div>
         </a>
@@ -144,13 +144,13 @@ $totalMaintCount = count($maintItems);
             <div>
                 <div class="admin-stat-label">Today's Transactions</div>
                 <div class="admin-stat-value text-white" id="kpiTodayTxCount"><?= number_format($todayStats['total_transactions']) ?></div>
-                <div class="admin-stat-secondary">
-                    <span class="text-info"><i class="bi bi-receipt me-1"></i>Completed</span>
+                <div class="admin-stat-secondary text-slate-400">
+                    <span>Completed</span>
                     <span class="text-slate-500 mx-1">&bull;</span>
-                    <span class="text-slate-400" id="kpiTodayAvg">Avg. ₱<?= number_format($todayStats['avg_transaction_value'], 2) ?></span>
+                    <span id="kpiTodayAvg">Avg. ₱<?= number_format($todayStats['avg_transaction_value'], 2) ?></span>
                 </div>
             </div>
-            <div class="admin-stat-icon" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.25); color: #38bdf8;">
+            <div class="admin-stat-icon admin-kpi-icon-calm">
                 <i class="bi bi-receipt-cutoff"></i>
             </div>
         </a>
@@ -162,13 +162,13 @@ $totalMaintCount = count($maintItems);
             <div>
                 <div class="admin-stat-label"><?= e($s1Title) ?> Sales</div>
                 <div class="admin-stat-value text-white" id="kpiWaterRevenue">₱<?= number_format($todayStats['water_revenue'], 2) ?></div>
-                <div class="admin-stat-secondary">
-                    <span style="color: #38bdf8;"><i class="bi <?= $s1Icon ?> me-1"></i><span id="kpiWaterShare"><?= $todayStats['water_share'] ?>% Share</span></span>
+                <div class="admin-stat-secondary text-slate-400">
+                    <span id="kpiWaterShare"><?= $todayStats['water_share'] ?>% Share</span>
                     <span class="text-slate-500 mx-1">&bull;</span>
-                    <span class="text-slate-400" id="kpiWaterCount"><?= number_format($todayStats['water_count']) ?> txns</span>
+                    <span id="kpiWaterCount"><?= number_format($todayStats['water_count']) ?> txns</span>
                 </div>
             </div>
-            <div class="admin-stat-icon" style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); color: #38bdf8;">
+            <div class="admin-stat-icon admin-kpi-icon-calm">
                 <i class="bi <?= $s1Icon ?>"></i>
             </div>
         </a>
@@ -180,13 +180,13 @@ $totalMaintCount = count($maintItems);
             <div>
                 <div class="admin-stat-label"><?= e($s2Title) ?> Sales</div>
                 <div class="admin-stat-value text-white" id="kpiSoapRevenue">₱<?= number_format($todayStats['soap_revenue'], 2) ?></div>
-                <div class="admin-stat-secondary">
-                    <span class="text-warning"><i class="bi <?= $s2Icon ?> me-1"></i><span id="kpiSoapShare"><?= $todayStats['soap_share'] ?>% Share</span></span>
+                <div class="admin-stat-secondary text-slate-400">
+                    <span id="kpiSoapShare"><?= $todayStats['soap_share'] ?>% Share</span>
                     <span class="text-slate-500 mx-1">&bull;</span>
-                    <span class="text-slate-400" id="kpiSoapCount"><?= number_format($todayStats['soap_count']) ?> txns</span>
+                    <span id="kpiSoapCount"><?= number_format($todayStats['soap_count']) ?> txns</span>
                 </div>
             </div>
-            <div class="admin-stat-icon" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24;">
+            <div class="admin-stat-icon admin-kpi-icon-calm">
                 <i class="bi <?= $s2Icon ?>"></i>
             </div>
         </a>
@@ -324,11 +324,11 @@ $totalMaintCount = count($maintItems);
         <div class="col-6 col-xl-3">
             <div class="vendoai-metric-box h-100">
                 <div class="d-flex align-items-center gap-2 mb-1.5">
-                    <i class="bi bi-graph-up-arrow" style="color: #22c55e;"></i>
+                    <i class="bi bi-graph-up-arrow text-slate-400"></i>
                     <span class="vendoai-metric-label"><?= term('estimated_monthly_sales', 'Estimated Monthly Sales') ?></span>
                 </div>
                 <?php if (empty($aiInsights['has_sales'])): ?>
-                    <div class="vendoai-metric-value text-success">
+                    <div class="vendoai-metric-value text-white">
                         ₱0.00
                     </div>
                     <div class="vendoai-metric-subtext">
@@ -355,7 +355,7 @@ $totalMaintCount = count($maintItems);
         <div class="col-6 col-xl-3">
             <div class="vendoai-metric-box h-100">
                 <div class="d-flex align-items-center gap-2 mb-1.5">
-                    <i class="bi bi-droplet-half" style="color: #38bdf8;"></i>
+                    <i class="bi bi-droplet-half text-slate-400"></i>
                     <span class="vendoai-metric-label"><?= term('water_refill_estimate', 'Water Refill Estimate') ?></span>
                 </div>
                 <?php if (!empty($aiInsights['water_tank_low'])): ?>
@@ -369,7 +369,7 @@ $totalMaintCount = count($maintItems);
                         <span class="badge bg-danger-subtle text-danger border border-danger border-opacity-25" style="font-size: 0.7rem;">Supply Alert</span>
                     </div>
                 <?php else: ?>
-                    <div class="vendoai-metric-value" style="color: #38bdf8;">
+                    <div class="vendoai-metric-value text-white">
                         Auto-Supply
                     </div>
                     <div class="vendoai-metric-subtext">
@@ -387,7 +387,7 @@ $totalMaintCount = count($maintItems);
             <div class="vendoai-metric-box h-100" id="soapRefillCard" data-owner-id="<?= (int)$ownerId ?>">
                 <div class="d-flex align-items-center justify-content-between gap-2 mb-1.5">
                     <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-funnel-fill" style="color: #c084fc;"></i>
+                        <i class="bi bi-funnel-fill text-slate-400"></i>
                         <span class="vendoai-metric-label"><?= term('soap_refill_estimate', 'Soap Refill Estimate') ?></span>
                     </div>
                     <button type="button" class="soap-settings-toggle" id="soapSettingsToggle"
@@ -462,7 +462,7 @@ $totalMaintCount = count($maintItems);
         <div class="col-6 col-xl-3">
             <div class="vendoai-metric-box h-100">
                 <div class="d-flex align-items-center gap-2 mb-1.5">
-                    <i class="bi bi-clock-history" style="color: #38bdf8;"></i>
+                    <i class="bi bi-clock-history text-slate-400"></i>
                     <span class="vendoai-metric-label"><?= term('peak_usage_time', 'Peak Usage Time') ?></span>
                 </div>
                 <?php if (empty($aiInsights['has_sales']) || ((int)($aiInsights['total_tx'] ?? 0) < 5)): ?>
@@ -492,7 +492,7 @@ $totalMaintCount = count($maintItems);
 
     <!-- Priority Action Slider [ < 1 of 3 > ] -->
     <div class="vendoai-priority-card p-3 rounded-3 mt-2">
-        <div class="d-flex align-items-center justify-content-between flex-nowrap gap-2 mb-2">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
             <div class="d-flex align-items-center gap-2 min-w-0">
                 <i class="bi bi-lightbulb-fill text-warning fs-5 flex-shrink-0"></i>
                 <span class="fw-bold text-white fs-6 text-truncate">VendoAI Priority Action</span>
@@ -513,7 +513,7 @@ $totalMaintCount = count($maintItems);
 
         <div id="vendoaiTipsContainer">
             <?php foreach ($tipsList as $idx => $tip): ?>
-            <div class="vendoai-tip-slide <?= $idx === 0 ? '' : 'd-none' ?>" data-index="<?= $idx ?>" data-category="<?= e($tip['category']) ?>" data-icon="<?= e($tip['icon'] ?? '💡') ?>" data-timestamp="<?= e($tip['timestamp'] ?? date(DATE_ATOM)) ?>">
+            <div class="vendoai-tip-slide <?= $idx === 0 ? '' : 'd-none' ?>" data-index="<?= $idx ?>" data-category="<?= e($tip['category']) ?>" data-icon="<?= e($tip['icon'] ?? 'bi-lightbulb') ?>" data-timestamp="<?= e($tip['timestamp'] ?? date(DATE_ATOM)) ?>">
                 <p class="text-light mb-2" style="font-size: 0.9rem; line-height: 1.5;">
                     <?= e($tip['text']) ?>
                 </p>

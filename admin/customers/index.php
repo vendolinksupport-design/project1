@@ -304,10 +304,10 @@ $currentDir  = 'customers';
         <?php require_once __DIR__ . '/../../views/layouts/admin_topnav.php'; ?>
 
         <main class="content-wrapper p-3 p-md-4">
-            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-2">
+            <div class="admin-page-header">
                 <div>
-                    <h3 class="fw-bold mb-1 text-light"><i class="bi bi-person-badge-fill text-primary me-2"></i><?= term('customers') ?></h3>
-                    <p class="text-secondary mb-0">View, monitor, and manage registered customer accounts.</p>
+                    <h1 class="admin-page-title"><i class="bi bi-person-badge-fill text-info"></i><?= term('customers') ?></h1>
+                    <p class="admin-page-subtitle">View, monitor, and manage registered customer accounts.</p>
                 </div>
             </div>
 

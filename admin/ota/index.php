@@ -244,10 +244,11 @@ $histUrl        = function(int $p, ?string $filter = null) use ($preselectedMach
     return '?' . http_build_query($params);
 };
 
-$allMachines    = $dashboardModel->getAllMachines();
-$allCustomers   = $dashboardModel->getAllCustomers();
-$metrics        = $dashboardModel->getSummaryMetrics();
-$latestRelease  = !empty($otaReleases) ? $otaReleases[0] : null;
+$allMachines      = $dashboardModel->getAllMachines();
+$allCustomers     = $dashboardModel->getAllCustomers();
+$metrics          = $dashboardModel->getSummaryMetrics();
+$latestRelease    = !empty($otaReleases) ? $otaReleases[0] : null;
+$totalDeployments = (int)($historyCounts['all'] ?? 0) + (int)$totalActive;
 
 $pageTitle   = 'Wireless Updates (OTA)';
 $currentPage = 'ota';
@@ -352,12 +353,12 @@ $currentDir  = 'ota';
         <main class="content-wrapper p-3 p-md-4">
             
             <!-- Page Title -->
-            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-2">
+            <div class="admin-page-header">
                 <div>
-                    <h3 class="fw-bold mb-1 text-light">
-                        <i class="bi bi-radio text-primary me-2"></i>Wireless Updates (OTA)
-                    </h3>
-                    <p class="text-secondary mb-0">Send new software updates to ESP32 vending machines wirelessly over Wi-Fi.</p>
+                    <h1 class="admin-page-title">
+                        <i class="bi bi-cloud-arrow-up-fill text-info"></i>Wireless Updates (OTA)
+                    </h1>
+                    <p class="admin-page-subtitle">Send new software updates to ESP32 vending machines wirelessly over Wi-Fi.</p>
                 </div>
             </div>
 
@@ -380,49 +381,49 @@ $currentDir  = 'ota';
 
             <!-- Metric Summary Cards -->
             <div class="row g-3 mb-4">
-                <div class="col-6 col-md-3">
-                    <div class="admin-stat-card d-flex align-items-center justify-content-between">
-                        <div>
+                <div class="col-6 col-lg-3">
+                    <div class="admin-stat-card d-flex align-items-center justify-content-between gap-2">
+                        <div class="min-w-0">
                             <div class="fs-4 fw-bold text-primary"><?= e($latestRelease['version'] ?? 'None') ?></div>
                             <div class="text-secondary small fw-semibold text-uppercase">Latest Build</div>
                         </div>
-                        <div class="p-3 rounded-3 bg-primary bg-opacity-10 text-primary fs-4">
+                        <div class="p-3 rounded-3 bg-primary bg-opacity-10 text-primary fs-4 flex-shrink-0">
                             <i class="bi bi-tag-fill"></i>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
-                    <div class="admin-stat-card d-flex align-items-center justify-content-between">
-                        <div>
+                <div class="col-6 col-lg-3">
+                    <div class="admin-stat-card d-flex align-items-center justify-content-between gap-2">
+                        <div class="min-w-0">
                             <div class="fs-4 fw-bold text-success"><?= (int)($metrics['online_machines'] ?? 0) ?></div>
                             <div class="text-secondary small fw-semibold text-uppercase">Online Machines</div>
                         </div>
-                        <div class="p-3 rounded-3 bg-success bg-opacity-10 text-success fs-4">
+                        <div class="p-3 rounded-3 bg-success bg-opacity-10 text-success fs-4 flex-shrink-0">
                             <i class="bi bi-wifi"></i>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
-                    <div class="admin-stat-card d-flex align-items-center justify-content-between">
-                        <div>
+                <div class="col-6 col-lg-3">
+                    <div class="admin-stat-card d-flex align-items-center justify-content-between gap-2">
+                        <div class="min-w-0">
                             <div class="fs-4 fw-bold text-info"><?= count($otaReleases) ?></div>
                             <div class="text-secondary small fw-semibold text-uppercase">Stored Builds</div>
                         </div>
-                        <div class="p-3 rounded-3 bg-info bg-opacity-10 text-info fs-4">
+                        <div class="p-3 rounded-3 bg-info bg-opacity-10 text-info fs-4 flex-shrink-0">
                             <i class="bi bi-hdd-stack"></i>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
-                    <div class="admin-stat-card d-flex align-items-center justify-content-between">
-                        <div>
+                <div class="col-6 col-lg-3">
+                    <div class="admin-stat-card d-flex align-items-center justify-content-between gap-2">
+                        <div class="min-w-0">
                             <div class="fs-4 fw-bold text-warning"><?= $totalDeployments ?></div>
                             <div class="text-secondary small fw-semibold text-uppercase">Deployments</div>
                         </div>
-                        <div class="p-3 rounded-3 bg-warning bg-opacity-10 text-warning fs-4">
+                        <div class="p-3 rounded-3 bg-warning bg-opacity-10 text-warning fs-4 flex-shrink-0">
                             <i class="bi bi-send-check"></i>
                         </div>
                     </div>

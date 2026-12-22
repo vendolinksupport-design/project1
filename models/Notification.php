@@ -23,6 +23,12 @@ class Notification
     private Database $db;
     private Setting $setting;
 
+    public static function cleanDisplayText(string $text): string
+    {
+        $cleaned = preg_replace('/[\x{1F000}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}\x{200D}\x{1F3FB}-\x{1F3FF}]/u', '', $text);
+        return trim(preg_replace('/[ \t]{2,}/', ' ', (string)$cleaned));
+    }
+
     public function __construct()
     {
         $this->db = Database::getInstance();
@@ -90,9 +96,8 @@ class Notification
         $title      = trim($data['title'] ?? '');
         $message    = trim($data['message'] ?? '');
         // Keep notification copy consistent with the text-only dashboard style.
-        $emojiPattern = '/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}\x{1F3FB}-\x{1F3FF}]/u';
-        $title = trim((string)preg_replace($emojiPattern, '', $title));
-        $message = trim((string)preg_replace($emojiPattern, '', $message));
+        $title = self::cleanDisplayText($title);
+        $message = self::cleanDisplayText($message);
         $icon       = $data['icon'] ?? 'bi-bell';
         $badge      = $data['badge'] ?? 'Alert';
         $isCritical = !empty($data['is_critical']) ? 1 : 0;
@@ -263,6 +268,8 @@ class Notification
         $rows = $this->db->query($sql, $params)->fetchAll();
 
         foreach ($rows as &$r) {
+            $r['title'] = self::cleanDisplayText((string)$r['title']);
+            $r['message'] = self::cleanDisplayText((string)$r['message']);
             $r['formatted_time'] = $this->formatTime($r['created_at']);
             $date = date('Y-m-d', strtotime($r['created_at']));
             $r['day_label'] = $date === date('Y-m-d') ? 'Today' : ($date === date('Y-m-d', strtotime('-1 day')) ? 'Yesterday' : date('F j, Y', strtotime($r['created_at'])));

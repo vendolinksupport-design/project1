@@ -185,13 +185,13 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                 title="Live Auto-Sync Active (Click to sync now; Shift+Click for full reload)">
             <span class="live-dot" id="topnavLiveDot"></span>
             <span class="topnav-live-label d-none d-md-inline" id="topnavLiveLabel">Live</span>
-            <?= lucide_icon('rotate-cw', 'live-sync-icon') ?>
+            <i class="bi bi-arrow-clockwise live-sync-icon" aria-hidden="true"></i>
         </button>
 
         <!-- Notifications Dropdown -->
         <div class="dropdown topnav-dropdown">
             <button class="topnav-icon-btn" id="topnavNotifBtn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
-                <?= lucide_icon('bell') ?>
+                <i class="bi bi-bell" aria-hidden="true"></i>
                 <span class="topnav-badge <?= $notificationCount > 0 ? '' : 'd-none' ?>" id="topnavNotifBadge"><?= $notificationCount ?></span>
             </button>
             <div class="dropdown-menu dropdown-menu-end notif-dropdown">
@@ -200,21 +200,23 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                     <span class="notif-count-label" id="topnavNotifCount"><?= $notificationCount ?> unread</span>
                 </div>
                 <div class="notif-list" id="topnavNotifList">
-                    <?php foreach ($topNavAlerts as $item): ?>
+                    <?php foreach ($topNavAlerts as $item):
+                        $nIcon = str_starts_with((string)$item['icon'], 'bi-') ? $item['icon'] : 'bi-bell';
+                    ?>
                         <div class="notif-item <?= !empty($item['unread']) ? 'notif-unread' : '' ?>">
                             <div class="notif-icon notif-icon-<?= $item['type'] ?>">
-                                <?= lucide_icon($item['icon']) ?>
+                                <i class="bi <?= e($nIcon) ?>" aria-hidden="true"></i>
                             </div>
                             <div class="notif-body">
                                 <div class="notif-text"><?= e($item['text']) ?></div>
-                                <div class="notif-time"><?= lucide_icon('clock', 'me-1') ?><?= e($item['time']) ?></div>
+                                <div class="notif-time"><i class="bi bi-clock me-1" aria-hidden="true"></i><?= e($item['time']) ?></div>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
                 <div class="notif-footer">
                     <a href="<?= BASE_URL ?>/dashboard/alerts.php" class="btn btn-sm btn-outline-primary w-100 py-2 font-semibold">
-                        <?= lucide_icon('bell', 'me-1') ?> View Notifications
+                        <i class="bi bi-bell me-1" aria-hidden="true"></i> View Notifications
                     </a>
                 </div>
             </div>
@@ -231,7 +233,7 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                     <div class="topnav-user-name"><?= e($authUser['full_name'] ?? 'User') ?></div>
                     <div class="topnav-user-role"><?= ucfirst(e($authUser['role'] ?? '')) ?></div>
                 </div>
-                <?= lucide_icon('chevron-down', 'topnav-chevron d-none d-md-block') ?>
+                <i class="bi bi-chevron-down topnav-chevron d-none d-md-block" aria-hidden="true"></i>
             </button>
 
             <ul class="dropdown-menu dropdown-menu-end profile-dropdown">
@@ -242,20 +244,20 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
                 <li><hr class="dropdown-divider my-1"></li>
                 <li>
                     <a class="dropdown-item" href="<?= BASE_URL ?>/users/profile.php">
-                        <?= lucide_icon('user', 'me-2') ?>My Profile
+                        <i class="bi bi-person me-2" aria-hidden="true"></i>My Profile
                     </a>
                 </li>
                 <?php if (is_admin()): ?>
                 <li>
                     <a class="dropdown-item" href="<?= BASE_URL ?>/settings/index.php">
-                        <?= lucide_icon('settings', 'me-2') ?>System Settings
+                        <i class="bi bi-gear me-2" aria-hidden="true"></i>System Settings
                     </a>
                 </li>
                 <?php endif; ?>
                 <li><hr class="dropdown-divider my-1"></li>
                 <li>
                     <a class="dropdown-item text-danger" href="<?= BASE_URL ?>/auth/logout.php" data-bs-toggle="modal" data-bs-target="#logoutConfirmModal" id="topnavLogout">
-                        <?= lucide_icon('log-out', 'me-2') ?>Sign Out
+                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign Out
                     </a>
                 </li>
             </ul>

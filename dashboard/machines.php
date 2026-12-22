@@ -105,6 +105,7 @@ function runtime_clock_label(int $seconds): string {
             text-shadow: 0 0 6px rgba(103, 232, 249, 0.6);
             letter-spacing: 0.12em;
             font-size: 0.95rem;
+            padding-right: 3.4rem !important;
             transition: all 0.2s ease;
         }
         .lcd-direct-input:focus {
@@ -114,8 +115,10 @@ function runtime_clock_label(int $seconds): string {
             outline: none !important;
         }
         .squircle-badge {
+            box-sizing: border-box;
             width: 44px;
             height: 44px;
+            padding: 0;
             border-radius: 12px;
             display: flex;
             align-items: center;
@@ -190,9 +193,9 @@ function runtime_clock_label(int $seconds): string {
 
         /* Floating Icon Selection Overlay Popover */
         .icon-overlay-popover {
-            width: 240px !important;
-            min-width: 240px !important;
-            max-width: none !important;
+            width: min(240px, calc(100vw - 2.5rem)) !important;
+            min-width: 0 !important;
+            max-width: calc(100vw - 2.5rem) !important;
             transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
             transform-origin: top left;
         }
@@ -257,7 +260,7 @@ function runtime_clock_label(int $seconds): string {
                     ?>
                     <a href="<?= BASE_URL ?>/dashboard/switch_machine.php?id=<?= (int)$mItem['id'] ?>&return_to=<?= urlencode(BASE_URL . '/dashboard/machines.php') ?>" 
                        class="btn btn-sm d-flex align-items-center gap-2 px-3 py-2 text-start rounded-3 <?= $isCurrent ? 'btn-info text-dark fw-bold shadow-sm' : 'btn-dark border-secondary border-opacity-25 text-light' ?>"
-                       style="min-width: 175px;">
+                       style="min-width: 0; flex: 1 1 175px; max-width: 100%;">
                         <span class="status-dot <?= $mItemDot ?>"></span>
                         <div class="min-w-0 flex-grow-1 text-truncate">
                             <div class="text-truncate" style="font-size: 0.85rem;"><?= e($mItem['name']) ?></div>
@@ -295,8 +298,8 @@ function runtime_clock_label(int $seconds): string {
                 ?>
 
                 <!-- 1. MACHINE STATUS / HEADER -->
-                <div class="row g-4 mb-4">
-                    <div class="col-12 col-lg-6">
+                <div class="row g-4 mb-4 mh-summary-row">
+                    <div class="col-12 col-xxl-6">
                         <div class="mh-card">
                             <div class="mh-header">
                                 <div class="mh-header-left">
@@ -357,7 +360,7 @@ function runtime_clock_label(int $seconds): string {
                             </div>
                         </div>
                     </div>
-                    <div class="col-12 col-lg-6">
+                    <div class="col-12 col-xxl-6">
                         <div class="mh-card">
                             <div class="mh-title"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Alerts</div>
                             <div class="alert-box-container" id="mhAlertsBox">
@@ -409,7 +412,7 @@ function runtime_clock_label(int $seconds): string {
                                     <span class="input-group-text bg-dark text-slate-300 border-secondary border-opacity-25 small fw-semibold">
                                         <i class="bi bi-sliders text-info me-1"></i> Profile
                                     </span>
-                                    <select name="machine_template" id="machineTemplateSelect" class="form-select bg-dark text-light border-secondary border-opacity-25" style="min-width: 195px;">
+                                    <select name="machine_template" id="machineTemplateSelect" class="form-select bg-dark text-light border-secondary border-opacity-25" style="min-width: 0; max-width: 100%;">
                                         <option value="carwash" <?= $machineType === 'carwash' ? 'selected' : '' ?>>Carwash Vendo</option>
                                         <option value="air_blower" <?= $machineType === 'air_blower' ? 'selected' : '' ?>>Tire Air &amp; Blower</option>
                                         <option value="preset_1" <?= $machineType === 'preset_1' ? 'selected' : '' ?>>Preset 1 (Custom Dual)</option>
@@ -517,8 +520,8 @@ function runtime_clock_label(int $seconds): string {
                                         <input type="hidden" name="services[<?= $serviceId ?>][type]" id="out<?= $outletNum ?>InputType" value="<?= e($serviceType) ?>">
 
                                         <!-- Outlet Card Header: Squircle Icon Badge + Name & GPIO -->
-                                        <div class="d-flex align-items-start justify-content-between mb-3 gap-2">
-                                            <div class="d-flex align-items-center" style="gap: 16px;">
+                                        <div class="d-flex align-items-start justify-content-between flex-wrap mb-3 gap-2">
+                                            <div class="d-flex align-items-center min-w-0" style="gap: 12px; flex: 1 1 180px;">
                                                 <div class="position-relative" style="z-index: 1020;">
                                                     <button type="button" onclick="toggleIconOverlay(<?= $outletNum ?>)" id="out<?= $outletNum ?>IconBadge" class="squircle-badge shadow-sm position-relative border-0" style="background: rgba(<?= $outletNum === 1 ? '6,182,212' : '245,158,11' ?>,.15); border: 1px solid rgba(<?= $outletNum === 1 ? '6,182,212' : '245,158,11' ?>,.35) !important; color: <?= $outletNum === 1 ? '#22d3ee' : '#fbbf24' ?>; cursor: pointer;" title="Click to choose a new icon">
                                                         <?php if ($serviceIcon === 'water'): ?>
@@ -537,13 +540,13 @@ function runtime_clock_label(int $seconds): string {
                                                         <?php else: ?>
                                                             <i class="bi bi-droplet-fill fs-5"></i>
                                                         <?php endif; ?>
-                                                        <span class="position-absolute rounded-circle d-flex align-items-center justify-content-center bg-dark border border-secondary text-info shadow" style="width: 16px; height: 16px; bottom: -3px; right: -3px; font-size: 8px;">
+                                                        <span class="position-absolute rounded-circle d-flex align-items-center justify-content-center bg-dark border border-secondary text-info shadow" style="width: 16px; height: 16px; bottom: 0; right: 0; font-size: 8px;">
                                                             <i class="bi bi-pencil-fill"></i>
                                                         </span>
                                                     </button>
 
                                                     <!-- Floating Overlay: Select New Icon Popover -->
-                                                    <div id="out<?= $outletNum ?>Overlay" onclick="if(window.event)window.event.stopPropagation();" class="icon-overlay-popover hidden-popover position-absolute p-2.5 rounded-3 border border-cyan-500 border-opacity-50 shadow-lg" style="top: 50px; left: 0; width: 240px !important; min-width: 240px !important; max-width: none !important; z-index: 1050; background: #0b1324 !important;">
+                                                    <div id="out<?= $outletNum ?>Overlay" onclick="if(window.event)window.event.stopPropagation();" class="icon-overlay-popover hidden-popover position-absolute p-2.5 rounded-3 border border-cyan-500 border-opacity-50 shadow-lg" style="top: 50px; left: 0; width: min(240px, calc(100vw - 2.5rem)) !important; min-width: 0 !important; max-width: calc(100vw - 2.5rem) !important; z-index: 1050; background: #0b1324 !important;">
                                                         <div class="d-flex align-items-center justify-content-between pb-1.5 mb-2 border-bottom border-secondary border-opacity-25" style="font-size: 0.72rem;">
                                                             <span class="fw-bold text-info d-flex align-items-center gap-1 font-monospace">
                                                                 <i class="bi bi-palette"></i> Select New Icon
@@ -581,9 +584,9 @@ function runtime_clock_label(int $seconds): string {
                                                     </div>
                                                 </div>
 
-                                                <div>
-                                                    <input type="text" name="services[<?= $serviceId ?>][name]" id="out<?= $outletNum ?>InputName" class="form-control form-control-sm bg-dark text-light border-secondary border-opacity-25 fw-bold px-3 py-1.5 mb-1.5" style="min-width: 180px; max-width: 220px; font-size: 0.95rem;" value="<?= e($serviceTitle) ?>" title="Edit service display name">
-                                                    <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                                                <div class="min-w-0 flex-grow-1">
+                                                    <input type="text" name="services[<?= $serviceId ?>][name]" id="out<?= $outletNum ?>InputName" class="form-control form-control-sm bg-dark text-light border-secondary border-opacity-25 fw-bold px-3 py-1.5 mb-2" style="min-width: 0; width: 100%; max-width: 240px; font-size: 0.95rem;" value="<?= e($serviceTitle) ?>" title="Edit service display name">
+                                                    <div class="d-flex align-items-center gap-2 flex-wrap">
                                                         <span class="badge font-monospace" style="background: rgba(<?= $outletNum === 1 ? '6,182,212' : '245,158,11' ?>,.15); border: 1px solid rgba(<?= $outletNum === 1 ? '6,182,212' : '245,158,11' ?>,.35); color: <?= $outletNum === 1 ? '#22d3ee' : '#fbbf24' ?>; font-size: 0.72rem;">
                                                             <i class="bi bi-plug-fill me-0.5"></i>Outlet <?= $outletNum ?>
                                                         </span>
@@ -595,7 +598,7 @@ function runtime_clock_label(int $seconds): string {
                                             </div>
 
                                             <!-- Compact Integrated Toggle Switch (Zero Text) -->
-                                            <label class="integrated-switch" title="<?= $service['is_enabled'] ? 'Outlet enabled' : 'Outlet disabled' ?>">
+                                            <label class="integrated-switch flex-shrink-0" title="<?= $service['is_enabled'] ? 'Outlet enabled' : 'Outlet disabled' ?>">
                                                 <input type="checkbox" class="checkbox service-enable-toggle" id="enabled-<?= $serviceId ?>" name="services[<?= $serviceId ?>][is_enabled]" role="switch" aria-label="Enable <?= e($service['name']) ?>" <?= $service['is_enabled'] ? 'checked' : '' ?>>
                                                 <span class="integrated-slider">
                                                     <span class="integrated-knob"></span>
@@ -863,7 +866,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // Update squircle badge preserving the edit pencil badge
         const badge = document.getElementById('out' + outletNum + 'IconBadge');
         if (badge) {
-            badge.innerHTML = tmpl.html + '<span class="position-absolute rounded-circle d-flex align-items-center justify-content-center bg-dark border border-secondary text-info shadow" style="width: 16px; height: 16px; bottom: -3px; right: -3px; font-size: 8px;"><i class="bi bi-pencil-fill"></i></span>';
+            badge.innerHTML = tmpl.html + '<span class="position-absolute rounded-circle d-flex align-items-center justify-content-center bg-dark border border-secondary text-info shadow" style="width: 16px; height: 16px; bottom: 0; right: 0; font-size: 8px;"><i class="bi bi-pencil-fill"></i></span>';
             badge.style.cssText = tmpl.style + ' cursor: pointer;';
             badge.setAttribute('style', tmpl.style + ' cursor: pointer;');
         }

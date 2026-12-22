@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'VendoLink System Alert',
     body: 'Hardware telemetry update received.',
-    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="%230eac5e"/><text y=".75em" x="15" font-size="70" fill="white">⚡</text></svg>',
+    icon: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"%3E%3Crect width="100" height="100" rx="22" fill="%230ea5e9"/%3E%3Cpath d="M56 12 27 54h20l-5 34 31-46H52z" fill="white"/%3E%3C/svg%3E',
     data: { url: `${basePath}/dashboard/alerts.php` }
   };
 

@@ -320,7 +320,7 @@ class AiAssistant
      */
     public function getPriorityTips(array $context, ?int $ownerId = null): array
     {
-        $cacheKey = 'vendoai_priority_tips_' . ($ownerId ?? 0);
+        $cacheKey = 'vendoai_priority_tips_v2_' . ($ownerId ?? 0);
         $now = time();
         $isEmergency = (!empty($context['machine']['water_tank_low']) || !empty($context['machine']['soap_tank_low']));
 
@@ -337,22 +337,22 @@ class AiAssistant
         // Tip 1: Supply & Weather Synergy (Hardware Specific: 100L Auto-Water + 20L Soap + 10% Reserve)
         $weatherCondition = 'clear sunny skies (32°C)';
         if (!empty($mach['soap_tank_low']) || ($pred['has_sales'] && $pred['soap_vends_left'] <= $pred['soap_reserve_washes'])) {
-            $tip1Content = "⚠️ 10% Soap Reserve Triggered (~2L / ~{$pred['soap_reserve_washes']} washes remaining). With {$weatherCondition} forecasted this weekend, replenish your 20L soap container today to avoid missing weekend customer washes.";
-            $tip1Icon = '⚠️';
+            $tip1Content = "Soap reserve is low (~2L / ~{$pred['soap_reserve_washes']} washes remaining). With {$weatherCondition} forecasted this weekend, replenish your 20L soap container today to avoid missing weekend customer washes.";
+            $tip1Icon = 'bi-exclamation-triangle';
         } elseif (!empty($mach['water_tank_low'])) {
-            $tip1Content = "⚠️ Water Line Inflow Alert! Water level dropped into 10% buffer (~10L / ~{$pred['water_reserve_washes']} washes left). Check if the municipal water supply is cut or the auto shut-off valve is stuck.";
-            $tip1Icon = '⚠️';
+            $tip1Content = "Water level is low (~10L / ~{$pred['water_reserve_washes']} washes left). Check the municipal supply and confirm the automatic shut-off valve is working.";
+            $tip1Icon = 'bi-exclamation-triangle';
         } else {
-            $tip1Content = "💧 Water is continuous via Automatic Shut-Off Valve (100L drum full). 20L Soap reservoir is healthy with 10% safety reserve armed. With {$weatherCondition} forecasted, machine is primed for peak volume.";
-            $tip1Icon = '💧';
+            $tip1Content = "Water supply is steady and the 100L drum is full. The 20L soap tank has a 10% reserve. With {$weatherCondition} forecasted, the machine is ready for busy periods.";
+            $tip1Icon = 'bi-droplet';
         }
 
         // Tip 2: Revenue & Peak Rush Window
         if (empty($pred['has_sales'])) {
-            $tip2Content = "⏰ Traffic Analytics Standby: Machine is active and awaiting customer transactions. Peak rush hour windows will calibrate automatically as vends occur.";
+            $tip2Content = "The machine is active and waiting for customer transactions. Peak usage times will appear as sales are recorded.";
         } else {
             $peakHour = !empty($pred['peak_rush_hour']) ? $pred['peak_rush_hour'] : '2:00 PM – 4:00 PM';
-            $tip2Content = "⏰ Peak customer rush is detected between {$peakHour}. Ensure the coin slot is cleared and fluid lines have optimal pressure before peak traffic windows.";
+            $tip2Content = "Customer activity is highest between {$peakHour}. Check the coin slot and fluid lines before this busy period.";
         }
 
         // Tip 3: Machine Health & Cash Box Maintenance
@@ -373,7 +373,7 @@ class AiAssistant
             [
                 'category' => 'Peak Hours & Revenue',
                 'badge'    => 'Traffic Surge',
-                'icon'     => '⏰',
+                'icon'     => 'bi-clock-history',
                 'text'     => $tip2Content,
                 'updated'  => $updatedLabel,
                 'timestamp' => $generatedAt
@@ -381,7 +381,7 @@ class AiAssistant
             [
                 'category' => 'Hardware & Cash Box',
                 'badge'    => 'Maintenance',
-                'icon'     => '🪙',
+                'icon'     => 'bi-cash-coin',
                 'text'     => $tip3Content,
                 'updated'  => $updatedLabel,
                 'timestamp' => $generatedAt
@@ -445,6 +445,18 @@ class AiAssistant
      * @return array
      */
     public function ask(string $prompt, ?int $ownerId = null): array
+    {
+        $result = $this->askGrounded($prompt, $ownerId);
+        if (isset($result['answer']) && is_string($result['answer'])) {
+            $answer = preg_replace('/[\x{1F000}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{FE0F}\x{200D}\x{1F3FB}-\x{1F3FF}]/u', '', $result['answer']);
+            $answer = preg_replace('/\s*\[(?:HIGH|MEDIUM|PREDICTIVE)[^\]]*\]/i', '', (string)$answer);
+            $answer = preg_replace('/[ \t]{2,}/u', ' ', (string)$answer);
+            $result['answer'] = trim($answer);
+        }
+        return $result;
+    }
+
+    private function askGrounded(string $prompt, ?int $ownerId = null): array
     {
         $promptRaw   = trim($prompt);
         $promptLower = strtolower($promptRaw);

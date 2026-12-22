@@ -1182,12 +1182,18 @@ function initNotificationPoller() {
                     const hasCrit = data.notif.new_items.some(a => a.is_critical || a.type === 'danger');
                     const hasTransaction = data.notif.new_items.some(a => ['coin_received','wash_completed'].includes(a.event_key));
                     const soundAllowed = data.events && data.events.sound_enabled && (hasCrit ? data.events.sound_critical : (hasTransaction ? data.events.sound_transaction : data.events.sound_machine));
-                    if (soundAllowed) playAlertChime(hasCrit);
+                    const quietActive = !!(data.events && data.events.quiet_hours_active);
+                    if (soundAllowed && (!quietActive || hasCrit)) playAlertChime(hasCrit);
                     if (data.events && data.events.web_notif_enabled && window.VendoLink) {
                         // Surface every recovery notice even when several alerts
                         // arrive in one poll; otherwise the three-item cap can
                         // advance the cursor past a restoration without showing it.
-                        const allowedAlerts = data.notif.new_items.filter(alert => { const key = alert.event_key || 'activity'; const prefs = data.notif.event_preferences || {}; return key === 'water_low' ? (prefs.water_low !== false || prefs.float_sensor_activated !== false) : prefs[key] !== false; });
+                        const allowedAlerts = data.notif.new_items.filter(alert => {
+                            if (quietActive && !alert.is_critical && alert.type !== 'danger') return false;
+                            const key = alert.event_key || 'activity';
+                            const prefs = data.notif.event_preferences || {};
+                            return key === 'water_low' ? (prefs.water_low !== false || prefs.float_sensor_activated !== false) : prefs[key] !== false;
+                        });
                         const recoveries = allowedAlerts.filter(alert => alert.type === 'success');
                         const otherAlerts = allowedAlerts.filter(alert => alert.type !== 'success').slice(0, 3);
                         [...recoveries, ...otherAlerts].forEach(alert => {

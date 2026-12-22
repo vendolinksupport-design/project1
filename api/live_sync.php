@@ -165,8 +165,8 @@ try {
                 'machine_id'     => (int)($r['machine_id'] ?? 0),
                 'category'       => $r['category'],
                 'type'           => $r['type'],
-                'title'          => $r['title'],
-                'message'        => $r['message'],
+                'title'          => Notification::cleanDisplayText((string)$r['title']),
+                'message'        => Notification::cleanDisplayText((string)$r['message']),
                 'icon'           => $r['icon'],
                 'badge'          => $r['badge'],
                 'is_critical'    => (bool) $r['is_critical'],
@@ -462,6 +462,7 @@ try {
             'sound_critical' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_critical', '1') === '1'),
             'sound_machine' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_machine', '1') === '1'),
             'sound_transaction' => ($settingModel->getOwnerNotification($notifOwnerId, 'notif_sound_transaction', '1') === '1'),
+            'quiet_hours_active' => $settingModel->isQuietHoursActive($notifOwnerId),
         ],
         'switcher'       => array_map(static fn($m) => [
             'id'     => (int) $m['id'],

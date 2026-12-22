@@ -59,8 +59,8 @@ $perPage            = 15;
 $notificationFilters = ['search' => trim((string)($_GET['search'] ?? '')), 'date' => (string)($_GET['date'] ?? ''), 'machine' => (int)($_GET['machine'] ?? 0)];
 $totalFilteredItems = $notificationModel->getTotalCount($ownerId, $activeFilter, $notificationFilters);
 $totalPages = max(1, (int)ceil($totalFilteredItems / $perPage));
-$currentPage = min($totalPages, max(1, (int)($_GET['page'] ?? 1)));
-$offset = ($currentPage - 1) * $perPage;
+$notificationPage = min($totalPages, max(1, (int)($_GET['page'] ?? 1)));
+$offset = ($notificationPage - 1) * $perPage;
 
 $pagedNotifications = $notificationModel->getForOwner($ownerId, $activeFilter, $perPage, $offset, $notificationFilters);
 
@@ -158,14 +158,6 @@ $currentPage = 'alerts';
                 <?php endforeach; ?>
             </nav>
 
-            <form method="GET" class="row g-2 mb-3" id="notificationFilters" action="<?= BASE_URL ?>/dashboard/alerts.php">
-                <input type="hidden" name="filter" value="<?= e($activeFilter) ?>">
-                <div class="col-12 col-md-4"><label class="visually-hidden" for="notifSearch">Search notifications</label><input id="notifSearch" name="search" value="<?= e($notificationFilters['search']) ?>" class="form-control form-control-sm" placeholder="Search notifications" type="search"></div>
-                <div class="col-6 col-md-3"><label class="visually-hidden" for="notifDate">Filter by date</label><input id="notifDate" name="date" value="<?= e($notificationFilters['date']) ?>" class="form-control form-control-sm" type="date"></div>
-                <div class="col-6 col-md-3"><label class="visually-hidden" for="notifMachine">Filter by machine</label><select id="notifMachine" name="machine" class="form-select form-select-sm"><option value="">All machines</option><?php foreach($notificationMachines as $machine): ?><option value="<?= (int)$machine['id'] ?>" <?= (int)$notificationFilters['machine'] === (int)$machine['id'] ? 'selected' : '' ?>><?= e($machine['name']) ?></option><?php endforeach; ?></select></div>
-                <div class="col-12 col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary flex-grow-1" type="submit">Filter</button><a class="btn btn-sm btn-outline-secondary" href="<?= BASE_URL ?>/dashboard/alerts.php?filter=<?= e(urlencode($activeFilter)) ?>">Clear</a></div>
-            </form>
-
             <!-- Filter Tabs & Main Panel -->
             <div class="report-section-card alert-stream-card mb-4">
 
@@ -224,13 +216,29 @@ $currentPage = 'alerts';
                     </div>
                 </div>
 
+                <?php
+                $shownCount = count($pagedNotifications);
+                $hasMoreNotifications = ($shownCount > 0 && $totalFilteredItems > $shownCount);
+                $lastShownId = $shownCount > 0 ? (int)($pagedNotifications[$shownCount - 1]['id'] ?? 0) : 0;
+                ?>
                 <div class="notification-load-more-footer">
-                    <div class="small text-secondary" aria-live="polite">Showing <?= count($pagedNotifications) ?> of <?= (int)$totalFilteredItems ?> notifications (Page <?= $currentPage ?> of <?= $totalPages ?>)</div>
-                    <nav class="notification-page-switcher" aria-label="Notification pages">
-                        <?php if ($currentPage > 1): ?><a class="notification-page-link" href="<?= e(build_alerts_url(['page'=>$currentPage-1])) ?>" aria-label="Previous page">&laquo; Prev</a><?php else: ?><span class="notification-page-link is-disabled" aria-disabled="true">&laquo; Prev</span><?php endif; ?>
-                        <span class="notification-page-link is-current" aria-current="page"><?= $currentPage ?></span>
-                        <?php if ($currentPage < $totalPages): ?><a class="notification-page-link" href="<?= e(build_alerts_url(['page'=>$currentPage+1])) ?>" aria-label="Next page">Next &raquo;</a><?php else: ?><span class="notification-page-link is-disabled" aria-disabled="true">Next &raquo;</span><?php endif; ?>
-                    </nav>
+                    <div class="small text-secondary" id="loadMoreCount" aria-live="polite">Showing <?= $shownCount ?> of <?= (int)$totalFilteredItems ?> notifications</div>
+                    <?php if ($hasMoreNotifications): ?>
+                    <div id="loadMoreWrap">
+                        <button type="button"
+                                class="notification-mark-all d-inline-flex align-items-center gap-2"
+                                id="loadMoreNotifications"
+                                data-endpoint="<?= BASE_URL ?>/api/notifications.php"
+                                data-before-id="<?= $lastShownId ?>"
+                                data-filter="<?= e($activeFilter) ?>"
+                                data-search="<?= e($notificationFilters['search'] ?? '') ?>"
+                                data-date="<?= e($notificationFilters['date'] ?? '') ?>"
+                                data-machine="<?= (int)($notificationFilters['machine'] ?? 0) ?>">
+                            <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                            <span class="load-more-label">View More</span>
+                        </button>
+                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -330,7 +338,7 @@ loadMoreButton?.addEventListener('click', async () => {
         const count = document.getElementById('loadMoreCount');
         if (count) count.textContent = `Showing ${shown} of ${result.total} notifications (Page ${currentPage} of ${totalPages})`;
         if (!result.has_more || !result.loaded) document.getElementById('loadMoreWrap')?.remove();
-        else { button.disabled = false; label.textContent = 'Load more notifications'; spinner?.classList.add('d-none'); }
+        else { button.disabled = false; label.textContent = 'View More'; spinner?.classList.add('d-none'); }
     } catch (error) {
         button.disabled = false;
         label.textContent = 'Try again';
@@ -366,10 +374,6 @@ function appendNotificationPage(items) {
         list.insertBefore(card, cursor);
     });
 }
-
-function filterNotificationCards(){const q=(document.getElementById('notifSearch')?.value||'').toLowerCase();const day=document.getElementById('notifDate')?.value||'';const machine=document.getElementById('notifMachine')?.value||'';document.querySelectorAll('#alertStreamList .alert-card-item').forEach(card=>{const text=(card.dataset.title+' '+card.dataset.message).toLowerCase();card.hidden=!!((q&&!text.includes(q))||(day&&card.dataset.date!==day)||(machine&&card.dataset.machineId!==machine));});}
-['notifSearch','notifDate','notifMachine'].forEach(id=>document.getElementById(id)?.addEventListener(id==='notifSearch'?'input':'change',filterNotificationCards));
-
 
 </script>
 </body>

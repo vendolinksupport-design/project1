@@ -49,7 +49,7 @@ $pageTitle = $pageTitle ?? APP_NAME;
 
     <!-- Favicon placeholder -->
     <link rel="icon" type="image/svg+xml"
-          href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+          href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230ea5e9'/%3E%3Cpath d='M56 12 27 54h20l-5 34 31-46H52z' fill='white'/%3E%3C/svg%3E">
     <script>window.BASE_URL = <?= json_encode(BASE_URL) ?>;</script>
 </head>
 <body class="auth-body">

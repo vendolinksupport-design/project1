@@ -288,15 +288,15 @@ $activeAdminCount = $userModel->countActiveAdmins();
             <?php endif; ?>
 
             <!-- Header Section -->
-            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-2">
+            <div class="admin-page-header">
                 <div>
-                    <h3 class="fw-bold mb-1 text-light">
-                        <i class="bi bi-people-fill text-primary me-2"></i><?= term('admin_accounts') ?>
-                    </h3>
-                    <p class="text-secondary mb-0">View, monitor, and manage administrative accounts.</p>
+                    <h1 class="admin-page-title">
+                        <i class="bi bi-people-fill text-info"></i><?= term('admin_accounts') ?>
+                    </h1>
+                    <p class="admin-page-subtitle">View, monitor, and manage administrative accounts.</p>
                 </div>
                 <div>
-                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#addAdminModal">
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 py-2 text-nowrap" data-bs-toggle="modal" data-bs-target="#addAdminModal">
                         <i class="bi bi-plus-lg me-1"></i><?= term('add_admin_account') ?>
                     </button>
                 </div>
@@ -359,7 +359,7 @@ $activeAdminCount = $userModel->countActiveAdmins();
                                         </span>
                                     </td>
                                     <td class="text-end pe-3">
-                                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5 fw-semibold" style="font-size: .78rem;" data-bs-toggle="modal" data-bs-target="#editAdminModal<?= (int)$u['id'] ?>">
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5 fw-semibold text-nowrap d-inline-flex align-items-center" style="font-size: .78rem;" data-bs-toggle="modal" data-bs-target="#editAdminModal<?= (int)$u['id'] ?>">
                                             <i class="bi bi-pencil-square me-1"></i>Edit
                                         </button>
                                     </td>

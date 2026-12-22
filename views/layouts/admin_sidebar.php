@@ -39,7 +39,15 @@ if (!function_exists('nav_item')) {
             }
         }
 
-        $iconHtml = lucide_icon($icon, 'sidebar-lucide-icon');
+        $biMap = [
+            'gauge'      => 'bi-grid-1x2',
+            'cpu'        => 'bi-cpu',
+            'radio'      => 'bi-cloud-arrow-up',
+            'users'      => 'bi-person-badge',
+            'user-check' => 'bi-people',
+        ];
+        $biClass  = str_starts_with($icon, 'bi-') ? $icon : ($biMap[$icon] ?? 'bi-circle');
+        $iconHtml = '<i class="bi ' . e($biClass) . ' sidebar-bi-icon" aria-hidden="true"></i>';
 
         echo <<<HTML
         <li class="nav-item-sidebar">
@@ -61,7 +69,7 @@ $authUser = current_user();
     <div class="sidebar-header">
         <a href="<?= BASE_URL ?>/admin/dashboard/index.php" class="sidebar-logo">
             <div class="sidebar-logo-icon">
-                <?= lucide_icon('shield-check', 'text-danger') ?>
+                <i class="bi bi-shield-check text-danger" aria-hidden="true"></i>
             </div>
             <div class="sidebar-logo-text">
                 <span class="sidebar-logo-brand">Vendo<strong>Admin</strong></span>
@@ -70,7 +78,7 @@ $authUser = current_user();
         </a>
         <!-- Mobile close button -->
         <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close sidebar">
-            <?= lucide_icon('x') ?>
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
         </button>
     </div>
 

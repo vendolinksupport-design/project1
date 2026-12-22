@@ -4,13 +4,14 @@
  * VendoLink — Owner & System Settings
  * ============================================================
  *
- * Allows Owners and Administrators to configure business
- * preferences, notification channels, and system defaults.
+ * Allows Owners and Administrators to configure notification
+ * channels, quiet hours, daily summary, business profile,
+ * retention, and support preferences.
  *
  * Settings are persisted in the `settings` database table.
  *
  * @package VendoLink
- * @version 1.1
+ * @version 1.2
  */
 
 require_once __DIR__ . '/../config/config.php';
@@ -27,91 +28,125 @@ $settingModel = new Setting();
 $user         = current_user();
 $ownerNotifId = (int)($user['id'] ?? 0);
 
-// Define notification keys and defaults
-$notificationEvents = [
-    'machine_offline' => ['Machine Offline', 'The machine has lost connection.', 'bi-wifi-off', 'alert'],
-    'water_low' => ['Water Level Low', 'Refill the water tank soon.', 'bi-droplet', 'alert'],
-    'soap_low' => ['Soap Level Low', 'Refill the soap tank soon.', 'bi-bottle', 'alert'],
-    'float_sensor_activated' => ['Float Sensor Activated', 'The water float sensor has been triggered.', 'bi-exclamation-triangle', 'alert'],
-    'machine_online' => ['Machine Online', 'The machine is back online.', 'bi-wifi', 'activity'],
-    'water_refilled' => ['Water Tank Refilled', 'The water level is back to normal.', 'bi-droplet', 'activity'],
-    'soap_refilled' => ['Soap Tank Refilled', 'The soap level is back to normal.', 'bi-bottle', 'activity'],
-    'coin_received' => ['Coin Received', 'A customer added credit to the machine.', 'bi-coin', 'activity'],
-    'wash_completed' => ['Wash Completed', 'A wash cycle finished.', 'bi-washing-machine', 'activity'],
+// Grouped notification events
+$notificationGroups = [
+    'Critical alerts' => [
+        'machine_offline'        => ['Machine offline', 'Connection lost'],
+        'water_low'              => ['Water level low', 'Refill the water tank soon'],
+        'soap_low'               => ['Soap level low', 'Refill the soap tank soon'],
+        'float_sensor_activated' => ['Float sensor activated', 'Water float sensor triggered'],
+    ],
+    'Back to normal' => [
+        'machine_online' => ['Machine online', ''],
+        'water_refilled' => ['Water tank refilled', ''],
+        'soap_refilled'  => ['Soap tank refilled', ''],
+    ],
+    'Sales activity' => [
+        'coin_received'  => ['Coin received', ''],
+        'wash_completed' => ['Wash completed', ''],
+    ],
 ];
-$notifDefaults = ['inapp_notif_enabled' => '1', 'email_notif_enabled' => '1', 'notif_sound_enabled' => '1', 'notif_sound_critical' => '1', 'notif_sound_machine' => '1', 'notif_sound_transaction' => '1', 'retention_days' => '90', 'export_before_delete' => '0'];
-foreach ($notificationEvents as $eventKey => $_eventCopy) {
-    $notifDefaults['notif_' . $eventKey . '_web'] = '1';
-    $notifDefaults['notif_' . $eventKey . '_email'] = '1';
-}
-$notifKeys = array_keys($notifDefaults);
 
-// Define business keys and defaults
+$notifDefaults = [
+    'inapp_notif_enabled'     => '1',
+    'email_notif_enabled'     => '1',
+    'notif_sound_enabled'     => '1',
+    'notif_sound_critical'    => '1',
+    'notif_sound_machine'     => '1',
+    'notif_sound_transaction' => '1',
+    'quiet_hours_enabled'     => '0',
+    'quiet_hours_from'        => '22:00',
+    'quiet_hours_to'          => '06:00',
+    'daily_summary_enabled'   => '1',
+    'retention_days'          => '30',
+    'export_before_delete'    => '0',
+];
+foreach ($notificationGroups as $groupEvents) {
+    foreach ($groupEvents as $eventKey => $_eventCopy) {
+        $notifDefaults['notif_' . $eventKey . '_web']   = '1';
+        $notifDefaults['notif_' . $eventKey . '_email'] = in_array($eventKey, ['coin_received', 'wash_completed'], true) ? '0' : '1';
+    }
+}
+
+// Business profile keys and defaults (empty so users see placeholder guides instead of sample data)
 $businessDefaults = [
-    'business_name'    => 'VendoLink Car Wash',
-    'business_email'   => 'vendolink.support@gmail.com',
-    'business_phone'   => '+63 917 123 4567',
-    'business_address' => '123 VendoLink Way, Metro Manila, Philippines',
+    'business_name'    => '',
+    'business_email'   => '',
+    'business_phone'   => '',
+    'business_address' => '',
 ];
 $businessKeys = array_keys($businessDefaults);
 
-// Handle POST — Save business or notification settings
+// Handle POST — Unified save_all, legacy save_business / save_notifications / reset_notifications
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 
-    $action = isset($_POST['reset_notifications']) ? 'reset_notifications' : ($_POST['action'] ?? 'save_notifications');
+    $action = isset($_POST['reset_notifications'])
+        ? 'reset_notifications'
+        : ($_POST['action'] ?? 'save_all');
 
-    if ($action === 'save_business') {
+    if ($action === 'save_all' || $action === 'save_business') {
         $businessName    = trim($_POST['business_name']    ?? '');
         $businessEmail   = trim($_POST['business_email']   ?? '');
         $businessPhone   = trim($_POST['business_phone']   ?? '');
         $businessAddress = trim($_POST['business_address'] ?? '');
 
-        if (empty($businessName) || empty($businessEmail) || empty($businessPhone) || empty($businessAddress)) {
-            flash('danger', 'Please fill in all required business fields.');
-            redirect('settings/index.php');
+        $hasAnyBusiness = ($businessName !== '' || $businessEmail !== '' || $businessPhone !== '' || $businessAddress !== '');
+        if ($action === 'save_business' || $hasAnyBusiness) {
+            if (empty($businessName) || empty($businessEmail) || empty($businessPhone) || empty($businessAddress)) {
+                flash('danger', 'Please fill in all required business profile fields.');
+                redirect('settings/index.php');
+            }
+            if (!validate_email($businessEmail)) {
+                flash('danger', 'Please enter a valid business email address.');
+                redirect('settings/index.php');
+            }
+
+            $settingModel->saveMany([
+                'business_name'    => $businessName,
+                'business_email'   => $businessEmail,
+                'business_phone'   => $businessPhone,
+                'business_address' => $businessAddress,
+            ]);
         }
 
-        if (!validate_email($businessEmail)) {
-            flash('danger', 'Please enter a valid business email address.');
+        if ($action === 'save_business') {
+            log_activity('BUSINESS_SETTINGS_UPDATED', 'Updated business preferences.', (int)$user['id']);
+            flash('success', 'Business preferences saved successfully!');
             redirect('settings/index.php');
         }
-
-        $settingModel->saveMany([
-            'business_name'    => $businessName,
-            'business_email'   => $businessEmail,
-            'business_phone'   => $businessPhone,
-            'business_address' => $businessAddress,
-        ]);
-
-        log_activity('BUSINESS_SETTINGS_UPDATED', 'Updated business preferences.', (int)$user['id']);
-
-        flash('success', 'Business preferences saved successfully!');
-        redirect('settings/index.php');
     }
 
-    if ($action === 'save_notifications' || $action === 'reset_notifications') {
+    if ($action === 'save_all' || $action === 'save_notifications' || $action === 'reset_notifications') {
         $newSettings = [];
         foreach ($notifDefaults as $key => $default) {
-            if ($action === 'reset_notifications') { $newSettings[$key] = $default; continue; }
+            if ($action === 'reset_notifications') {
+                $newSettings[$key] = $default;
+                continue;
+            }
             if ($key === 'retention_days') {
-                $newSettings[$key] = in_array((string)($_POST[$key] ?? ''), ['30','90','365'], true) ? (string)$_POST[$key] : '90';
+                $postedRet = (string)($_POST[$key] ?? '');
+                $newSettings[$key] = in_array($postedRet, ['7', '30', '90', '365'], true) ? $postedRet : '30';
+            } elseif ($key === 'quiet_hours_from' || $key === 'quiet_hours_to') {
+                $postedTime = trim((string)($_POST[$key] ?? $default));
+                $newSettings[$key] = preg_match('/^\d{2}:\d{2}$/', $postedTime) ? $postedTime : $default;
             } else {
                 $newSettings[$key] = isset($_POST[$key]) ? '1' : '0';
             }
         }
         $settingModel->saveOwnerNotifications($ownerNotifId, $newSettings);
 
-        log_activity('SETTINGS_UPDATED', 'Updated notification preferences.', (int)$user['id']);
-
-        flash('success', 'Notification preferences saved successfully!');
+        log_activity('SETTINGS_UPDATED', 'Updated system and notification preferences.', (int)$user['id']);
+        flash('success', 'Settings saved successfully!');
         redirect('settings/index.php');
     }
 }
 
-// Fetch current persisted settings
+// Fetch persisted settings
 $notifSettings = [];
-foreach ($notifDefaults as $key => $default) { $notifSettings[$key] = $settingModel->getOwnerNotification($ownerNotifId, $key, $default); }
+foreach ($notifDefaults as $key => $default) {
+    $notifSettings[$key] = $settingModel->getOwnerNotification($ownerNotifId, $key, $default);
+}
 $businessSettings = $settingModel->getMany($businessKeys, $businessDefaults);
 
 $pageTitle   = 'Settings';
@@ -153,7 +188,6 @@ $currentPage = 'settings';
         <!-- Page Content -->
         <main class="page-content" id="pageContent">
 
-            <!-- Flash Messages -->
             <?php if ($flashHtml = render_flash()): ?>
             <div class="flash-container mb-3"><?= $flashHtml ?></div>
             <?php endif; ?>
@@ -165,7 +199,7 @@ $currentPage = 'settings';
                         <i class="bi bi-gear-fill me-2" style="color: var(--vl-primary);"></i>Settings
                     </h1>
                     <p class="page-subtitle text-slate-300">
-                        Manage business profile preferences, owner notification channels, and system defaults.
+                        Your business, alerts and data in one place.
                     </p>
                 </div>
                 <div class="page-header-actions">
@@ -175,164 +209,273 @@ $currentPage = 'settings';
                 </div>
             </div>
 
-            <!-- Settings Grid Layout -->
-            <div class="row g-4">
+            <!-- 4-Section Settings Layout -->
+            <div class="settings-layout">
 
-                <!-- LEFT / MAIN COLUMN: Business & Notification Settings -->
-                <div class="col-12 col-lg-8">
+                <!-- Left Section Menu -->
+                <nav class="settings-nav" aria-label="Settings sections">
+                    <button type="button" class="settings-nav-btn active" data-section="notifications">
+                        <i class="bi bi-bell"></i>Notifications
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-section="business">
+                        <i class="bi bi-building"></i>Business profile
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-section="data">
+                        <i class="bi bi-database"></i>Data and history
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-section="support">
+                        <i class="bi bi-headset"></i>Support
+                    </button>
+                </nav>
 
-                    <!-- ====================================================
-                         1. BUSINESS PREFERENCES SECTION
-                         ==================================================== -->
-                    <div class="vl-profile-panel mb-4">
-                        <div class="vl-profile-panel-heading text-white fw-bold">
-                            <i class="bi bi-building-fill me-2" style="color: var(--vl-primary);"></i>Business Preferences
-                        </div>
+                <!-- Unified Settings Form -->
+                <form method="POST" action="<?= BASE_URL ?>/settings/index.php" id="notifForm" class="settings-main-form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="save_all">
 
-                        <p class="text-slate-300 small mb-4">
-                            Configure your establishment details and official business contact information for automated financial reports and audit summaries.
-                        </p>
+                    <!-- SECTION 1: NOTIFICATIONS (Default) -->
+                    <div class="settings-section-pane d-flex flex-column gap-3" data-pane="notifications">
 
-                        <form method="POST" action="<?= BASE_URL ?>/settings/index.php" id="businessForm" data-loading="true" data-confirm-save="true" data-confirm-message="Are you sure you want to save these updated business preferences?">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="action" value="save_business">
+                        <!-- How to reach you -->
+                        <section class="vl-profile-panel settings-card">
+                            <div class="vl-profile-panel-heading text-white fw-bold mb-2">
+                                How to reach you
+                            </div>
 
-                            <div class="row g-3 mb-3">
-                                <!-- Business Name -->
-                                <div class="col-12 col-sm-6">
-                                    <label for="business_name" class="form-label text-white fw-semibold small">
-                                        <i class="bi bi-shop me-1 text-primary"></i>Business / Establishment Name <span class="text-danger">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="business_name"
-                                        name="business_name"
-                                        class="form-control dark-input"
-                                        value="<?= e($businessSettings['business_name']) ?>"
-                                        placeholder="e.g. VendoLink Car Wash"
-                                        required
-                                    >
+                            <label class="settings-row-item">
+                                <span class="text-white small fw-semibold">Web popups</span>
+                                <span class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" name="inapp_notif_enabled" value="1" <?= ($notifSettings['inapp_notif_enabled'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                </span>
+                            </label>
+
+                            <label class="settings-row-item border-top border-secondary border-opacity-25">
+                                <span class="text-white small fw-semibold">Email</span>
+                                <span class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" name="email_notif_enabled" value="1" <?= ($notifSettings['email_notif_enabled'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                </span>
+                            </label>
+
+                            <label class="settings-row-item border-top border-secondary border-opacity-25">
+                                <span class="text-white small fw-semibold">Sound</span>
+                                <span class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="soundMasterToggle" name="notif_sound_enabled" value="1" <?= ($notifSettings['notif_sound_enabled'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                </span>
+                            </label>
+
+                            <div id="soundSubOptions" class="d-flex flex-wrap gap-3 ps-3 pt-2 <?= ($notifSettings['notif_sound_enabled'] ?? '1') === '1' ? '' : 'd-none' ?>">
+                                <label class="d-flex align-items-center gap-2 small text-slate-300" style="min-height: 36px; cursor: pointer;">
+                                    <input class="form-check-input m-0" type="checkbox" name="notif_sound_critical" value="1" <?= ($notifSettings['notif_sound_critical'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                    Critical alerts
+                                </label>
+                                <label class="d-flex align-items-center gap-2 small text-slate-300" style="min-height: 36px; cursor: pointer;">
+                                    <input class="form-check-input m-0" type="checkbox" name="notif_sound_machine" value="1" <?= ($notifSettings['notif_sound_machine'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                    Machine status
+                                </label>
+                                <label class="d-flex align-items-center gap-2 small text-slate-300" style="min-height: 36px; cursor: pointer;">
+                                    <input class="form-check-input m-0" type="checkbox" name="notif_sound_transaction" value="1" <?= ($notifSettings['notif_sound_transaction'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                    Transactions
+                                </label>
+                            </div>
+                        </section>
+
+                        <!-- Quiet hours + Daily summary -->
+                        <section class="vl-profile-panel settings-card">
+                            <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="vl-profile-panel-heading text-white fw-bold mb-0">Quiet hours</span>
+                                        <span class="badge bg-success-subtle text-success border border-success border-opacity-25 rounded-pill" style="font-size: 0.68rem;">NEW</span>
+                                    </div>
+                                    <p class="small text-secondary mb-0 mt-1">Pause sounds and popups at night. Critical alerts still come through.</p>
                                 </div>
+                                <span class="form-check form-switch m-0 flex-shrink-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="quietHoursToggle" aria-label="Quiet hours" name="quiet_hours_enabled" value="1" <?= ($notifSettings['quiet_hours_enabled'] ?? '0') === '1' ? 'checked' : '' ?>>
+                                </span>
+                            </div>
 
-                                <!-- Business Email -->
+                            <div id="quietHoursRange" class="row g-3 mt-1 mb-3 <?= ($notifSettings['quiet_hours_enabled'] ?? '0') === '1' ? '' : 'd-none' ?>">
                                 <div class="col-12 col-sm-6">
-                                    <label for="business_email" class="form-label text-white fw-semibold small">
-                                        <i class="bi bi-envelope-at me-1 text-info"></i>Business Email <span class="text-danger">*</span>
-                                    </label>
-                                    <input
-                                        type="email"
-                                        id="business_email"
-                                        name="business_email"
-                                        class="form-control dark-input"
-                                        value="<?= e($businessSettings['business_email']) ?>"
-                                        placeholder="business@domain.com"
-                                        required
-                                    >
+                                    <label for="quiet_hours_from" class="form-label text-slate-300 small fw-semibold">From</label>
+                                    <input type="time" id="quiet_hours_from" name="quiet_hours_from" class="form-control dark-input" value="<?= e($notifSettings['quiet_hours_from'] ?? '22:00') ?>" style="color-scheme: dark;">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label for="quiet_hours_to" class="form-label text-slate-300 small fw-semibold">To</label>
+                                    <input type="time" id="quiet_hours_to" name="quiet_hours_to" class="form-control dark-input" value="<?= e($notifSettings['quiet_hours_to'] ?? '06:00') ?>" style="color-scheme: dark;">
                                 </div>
                             </div>
 
-                            <div class="row g-3 mb-3">
-                                <!-- Contact Number -->
-                                <div class="col-12 col-sm-6">
-                                    <label for="business_phone" class="form-label text-white fw-semibold small">
-                                        <i class="bi bi-telephone me-1 text-success"></i>Contact Number <span class="text-danger">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="business_phone"
-                                        name="business_phone"
-                                        class="form-control dark-input"
-                                        value="<?= e($businessSettings['business_phone']) ?>"
-                                        placeholder="+63 917 123 4567"
-                                        required
-                                    >
-                                </div>
-
-                                <!-- Business Address -->
-                                <div class="col-12 col-sm-6">
-                                    <label for="business_address" class="form-label text-white fw-semibold small">
-                                        <i class="bi bi-geo-alt me-1 text-warning"></i>Business Address <span class="text-danger">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="business_address"
-                                        name="business_address"
-                                        class="form-control dark-input"
-                                        value="<?= e($businessSettings['business_address']) ?>"
-                                        placeholder="123 VendoLink Way, Metro Manila"
-                                        required
-                                    >
-                                </div>
+                            <div class="border-top border-secondary border-opacity-25 pt-3 mt-2">
+                                <label class="settings-row-item">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="text-white fw-bold small">Daily summary email</span>
+                                            <span class="badge bg-success-subtle text-success border border-success border-opacity-25 rounded-pill" style="font-size: 0.68rem;">NEW</span>
+                                        </div>
+                                        <div class="small text-secondary mt-1">One email at 8:00 PM with coins received and completed washes.</div>
+                                    </div>
+                                    <span class="form-check form-switch m-0 flex-shrink-0">
+                                        <input class="form-check-input" type="checkbox" role="switch" name="daily_summary_enabled" value="1" <?= ($notifSettings['daily_summary_enabled'] ?? '1') === '1' ? 'checked' : '' ?>>
+                                    </span>
+                                </label>
                             </div>
+                        </section>
 
-                            <div class="pt-3 border-top border-slate-700 text-end">
-                                <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold">
-                                    <span class="btn-text">
-                                        <i class="bi bi-check2-circle me-1"></i><?= term('save_changes') ?>
-                                    </span>
-                                    <span class="btn-loading d-none">
-                                        <span class="spinner-border spinner-border-sm me-1"></span>Saving...
-                                    </span>
+                        <!-- What to notify -->
+                        <section class="vl-profile-panel settings-card">
+                            <div class="vl-profile-panel-heading text-white fw-bold mb-3">What to notify</div>
+
+                            <?php foreach ($notificationGroups as $groupTitle => $groupEvents): ?>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-dark table-hover align-middle mb-0 settings-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col" style="width: 68%;"><?= e($groupTitle) ?></th>
+                                                <th scope="col" class="text-center" style="width: 16%;">Popup</th>
+                                                <th scope="col" class="text-center" style="width: 16%;">Email</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($groupEvents as $eventKey => $eventCopy): ?>
+                                            <tr>
+                                                <td>
+                                                    <div class="fw-semibold text-white small"><?= e($eventCopy[0]) ?></div>
+                                                    <?php if ($eventCopy[1] !== ''): ?>
+                                                        <div class="small text-secondary"><?= e($eventCopy[1]) ?></div>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <?php foreach (['web', 'email'] as $channel):
+                                                    $key = 'notif_' . $eventKey . '_' . $channel;
+                                                ?>
+                                                <td class="text-center">
+                                                    <span class="form-check form-switch d-inline-flex justify-content-center m-0">
+                                                        <input class="form-check-input" type="checkbox" role="switch" aria-label="<?= e($eventCopy[0] . ' ' . $channel) ?>" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>>
+                                                    </span>
+                                                </td>
+                                                <?php endforeach; ?>
+                                            </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php endforeach; ?>
+
+                            <div class="d-flex flex-wrap align-items-center gap-2 pt-2">
+                                <button type="button" id="testNotifButton" class="btn btn-outline-info btn-sm" data-endpoint="<?= BASE_URL ?>/api/notifications.php" data-csrf="<?= e(csrf_token()) ?>">
+                                    <i class="bi bi-bell me-1"></i><span>Send test notification</span>
+                                </button>
+                                <button type="reset" class="btn btn-outline-secondary btn-sm">
+                                    Undo my changes
                                 </button>
                             </div>
-                        </form>
+                        </section>
                     </div>
 
-                    <!-- Notification Preferences -->
-                    <form method="POST" action="<?= BASE_URL ?>/settings/index.php" id="notifForm">
-                        <?= csrf_field() ?>
-                        <input type="hidden" name="action" value="save_notifications">
-                        <div class="vl-profile-panel mb-4">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                                <div class="vl-profile-panel-heading text-white fw-bold"><i class="bi bi-bell-fill me-2" style="color:var(--vl-primary)"></i>Owner notifications</div>
-                                <button class="btn btn-outline-secondary btn-sm" type="submit" name="reset_notifications" value="1">Reset to default</button>
+                    <!-- SECTION 2: BUSINESS PROFILE -->
+                    <div class="settings-section-pane d-none flex-column gap-3" data-pane="business">
+                        <section class="vl-profile-panel settings-card">
+                            <div class="vl-profile-panel-heading text-white fw-bold mb-2">
+                                <i class="bi bi-building-fill me-2" style="color: var(--vl-primary);"></i>Business profile
                             </div>
-                            <p class="text-slate-300 small mb-3">Choose how VendoLink keeps you informed.</p>
-                            <div class="row g-2 mb-4">
-                                <?php foreach (['inapp_notif_enabled'=>'Web popups','email_notif_enabled'=>'Email','notif_sound_enabled'=>'Sound','notif_sound_critical'=>'Critical alert sound','notif_sound_machine'=>'Machine status sound','notif_sound_transaction'=>'Transaction sound'] as $key=>$label): ?>
-                                <div class="col-12 col-sm-6 col-xl-4"><label class="settings-toggle-card d-flex align-items-center justify-content-between gap-2"><span class="settings-card-title text-white fw-semibold"><?= e($label) ?></span><input class="form-check-input m-0" type="checkbox" name="<?= e($key) ?>" value="1" aria-label="<?= e($label) ?>" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></label></div>
-                                <?php endforeach; ?>
-                            </div>
-                            <h6 class="text-white fw-semibold mb-2">Event preferences</h6>
-                            <div class="table-responsive"><table class="table table-dark table-hover align-middle mb-4"><thead><tr><th>Event</th><th class="text-center">Web popup</th><th class="text-center">Email</th></tr></thead><tbody>
-                            <?php foreach ($notificationEvents as $eventKey=>$eventCopy): $color = $eventCopy[3] === 'alert' ? '#fca5a5' : (in_array($eventKey,['coin_received','wash_completed'],true) ? '#93c5fd' : '#86efac'); ?>
-                            <tr><td><div class="d-flex align-items-start gap-2"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:<?= e($color) ?>;margin-top:6px;flex:0 0 auto"></span><div><strong><?= e($eventCopy[0]) ?></strong><div class="small text-secondary"><?= e($eventCopy[1]) ?></div></div></div></td>
-                            <?php foreach (['web','email'] as $channel): $key='notif_'.$eventKey.'_'.$channel; ?>
-                            <td class="text-center"><input class="form-check-input" type="checkbox" aria-label="<?= e($eventCopy[0] . ' ' . $channel) ?>" name="<?= e($key) ?>" value="1" <?= ($notifSettings[$key] ?? '1') === '1' ? 'checked' : '' ?>></td>
-                            <?php endforeach; ?></tr><?php endforeach; ?>
-                            </tbody></table></div>
-                            <section class="border-top border-secondary border-opacity-25 pt-3 mb-3" aria-labelledby="notificationRetentionTitle">
-                                <h6 id="notificationRetentionTitle" class="text-white fw-semibold">Retention</h6>
-                                <label for="retention_days" class="form-label small text-slate-300">Show in Notifications for:</label>
-                                <select class="form-select form-select-sm mb-2" id="retention_days" name="retention_days" style="max-width:280px"><option value="30" <?= $notifSettings['retention_days']==='30'?'selected':'' ?>>30 days</option><option value="90" <?= $notifSettings['retention_days']==='90'?'selected':'' ?>>90 days (default)</option><option value="365" <?= $notifSettings['retention_days']==='365'?'selected':'' ?>>1 year</option></select>
-                                <p class="small text-secondary mb-2">Older notifications move to History. History keeps 12 months, then they are deleted.</p>
-                                <label class="d-flex align-items-center gap-2 small text-slate-300"><input class="form-check-input" type="checkbox" name="export_before_delete" value="1" <?= ($notifSettings['export_before_delete'] ?? '0')==='1'?'checked':'' ?>>Export to CSV before deleting</label>
-                            </section>
-                            <div class="d-flex gap-2 flex-wrap"><button type="button" id="testNotifButton" class="btn btn-outline-info btn-sm" data-endpoint="<?= BASE_URL ?>/api/notifications.php" data-csrf="<?= e(csrf_token()) ?>"><i class="bi bi-bell me-1"></i><span>Test notification</span></button><button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Save changes</button></div>
-                        </div>
-                    </form>
-                    <script>document.getElementById('testNotifButton')?.addEventListener('click',async(e)=>{const b=e.currentTarget,s=b.querySelector('span');b.disabled=true;s.textContent='Creating…';try{const r=await fetch(b.dataset.endpoint,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new URLSearchParams({action:'test_notification',csrf_token:b.dataset.csrf})});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.error||'Could not create test notification');window.VendoLink?.toast('Test notification saved to your notification history.','info',5000);if(window.VendoLink?.LiveSync?.playAlertChime)window.VendoLink.LiveSync.playAlertChime(false);s.textContent='Test notification';}catch(err){window.VendoLink?.toast(err.message||'Could not create test notification.','danger',5000);s.textContent='Try again';}finally{b.disabled=false;}});</script>
+                            <p class="text-slate-300 small mb-4">
+                                Shown on financial reports and audit summaries. Optional unless filled in; all 4 fields are required together.
+                            </p>
 
-                <!-- RIGHT COLUMN: Support & Assistance -->
-                <div class="col-12 col-lg-4">
-                    <!-- Quick Support Panel -->
-                    <div class="vl-profile-panel">
-                        <div class="vl-profile-panel-heading text-white fw-bold">
-                            <i class="bi bi-headset me-2" style="color: var(--vl-primary);"></i><?= term('customer_support') ?>
-                        </div>
-                        <p class="text-slate-300 small mb-3">
-                            For system configurations, hardware ESP32 integration, or custom notification setups, reach out to customer support.
-                        </p>
-                        <button type="button" class="btn btn-outline-info btn-sm w-100 fw-semibold" data-bs-toggle="modal" data-bs-target="#contactSupportModal">
-                            <i class="bi bi-envelope-fill me-1"></i><?= term('customer_support') ?>
-                        </button>
+                            <div class="row g-3">
+                                <div class="col-12 col-sm-6">
+                                    <label for="business_name" class="form-label text-white fw-semibold small">
+                                        Business name
+                                    </label>
+                                    <input type="text" id="business_name" name="business_name" class="form-control dark-input" value="<?= e($businessSettings['business_name']) ?>" placeholder="e.g. Sparkle Car Wash">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label for="business_email" class="form-label text-white fw-semibold small">
+                                        Business email
+                                    </label>
+                                    <input type="email" id="business_email" name="business_email" class="form-control dark-input" value="<?= e($businessSettings['business_email']) ?>" placeholder="e.g. owner@yourcarwash.com">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label for="business_phone" class="form-label text-white fw-semibold small">
+                                        Contact number
+                                    </label>
+                                    <input type="text" id="business_phone" name="business_phone" class="form-control dark-input" value="<?= e($businessSettings['business_phone']) ?>" placeholder="e.g. +63 917 123 4567">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label for="business_address" class="form-label text-white fw-semibold small">
+                                        Business address
+                                    </label>
+                                    <input type="text" id="business_address" name="business_address" class="form-control dark-input" value="<?= e($businessSettings['business_address']) ?>" placeholder="e.g. 123 Rizal St, Malolos, Bulacan">
+                                </div>
+                            </div>
+                        </section>
                     </div>
-                </div>
+
+                    <!-- SECTION 3: DATA AND HISTORY -->
+                    <div class="settings-section-pane d-none flex-column gap-3" data-pane="data">
+                        <section class="vl-profile-panel settings-card">
+                            <div class="vl-profile-panel-heading text-white fw-bold mb-3">
+                                Data and history
+                            </div>
+
+                            <div class="mb-3" style="max-width: 300px;">
+                                <label for="retention_days" class="form-label small text-slate-300 fw-semibold">Show in Notifications for</label>
+                                <select class="form-select dark-input" id="retention_days" name="retention_days">
+                                    <option value="7" <?= ($notifSettings['retention_days'] ?? '30') === '7' ? 'selected' : '' ?>>7 days</option>
+                                    <option value="30" <?= ($notifSettings['retention_days'] ?? '30') === '30' ? 'selected' : '' ?>>30 days</option>
+                                    <option value="90" <?= ($notifSettings['retention_days'] ?? '30') === '90' ? 'selected' : '' ?>>90 days</option>
+                                </select>
+                            </div>
+
+                            <p class="small text-secondary mb-3">
+                                Older notifications move to History. History keeps 12 months, then they are deleted.
+                            </p>
+
+                            <label class="settings-row-item border-top border-secondary border-opacity-25 pt-2">
+                                <span class="small text-slate-300 fw-semibold">Export to CSV before deleting</span>
+                                <span class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" name="export_before_delete" value="1" <?= ($notifSettings['export_before_delete'] ?? '0') === '1' ? 'checked' : '' ?>>
+                                </span>
+                            </label>
+                        </section>
+                    </div>
+
+                    <!-- SECTION 4: SUPPORT -->
+                    <div class="settings-section-pane d-none flex-column gap-3" data-pane="support">
+                        <section class="vl-profile-panel settings-card">
+                            <div class="vl-profile-panel-heading text-white fw-bold mb-2">
+                                <i class="bi bi-headset me-2" style="color: var(--vl-primary);"></i><?= term('customer_support') ?>
+                            </div>
+                            <p class="text-slate-300 small mb-3">
+                                Help with system setup, ESP32 hardware integration, or custom notifications.
+                            </p>
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <a href="mailto:vendolink.support@gmail.com" class="small fw-semibold text-info text-decoration-none">
+                                    <i class="bi bi-envelope-at me-1"></i>Email customer support
+                                </a>
+                                <button type="button" class="btn btn-outline-info btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#contactSupportModal">
+                                    <i class="bi bi-headset me-1"></i><?= term('customer_support') ?>
+                                </button>
+                            </div>
+                        </section>
+                    </div>
+
+                    <!-- STICKY BOTTOM SAVE BAR (Only shown when dirty) -->
+                    <div id="settingsStickyBar" class="settings-sticky-bar d-none">
+                        <span class="small fw-semibold text-white">You have unsaved changes</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="reset" class="btn btn-outline-secondary btn-sm">Discard</button>
+                            <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold">
+                                <i class="bi bi-check2 me-1"></i>Save changes
+                            </button>
+                        </div>
+                    </div>
+
+                </form>
 
             </div>
 
         </main>
-        
+
         <!-- Page Footer -->
         <footer class="app-footer">
             <span><?= APP_NAME ?> v<?= APP_VERSION ?> &copy; <?= date('Y') ?></span>
@@ -359,7 +502,6 @@ $currentPage = 'settings';
                     <h6 class="fw-bold text-white mb-1">Official Support Contacts</h6>
                     <p class="text-slate-300 small mb-2">Direct assistance for hardware, software, and accounting.</p>
 
-                    <!-- Support Email Box -->
                     <div class="p-3 bg-slate-800 border border-slate-700 rounded-3 d-flex align-items-center justify-content-between gap-2 mt-3">
                         <div class="d-flex align-items-center gap-2 min-w-0">
                             <i class="bi bi-envelope-at-fill text-info flex-shrink-0"></i>
@@ -370,7 +512,6 @@ $currentPage = 'settings';
                         </button>
                     </div>
 
-                    <!-- Support Phone Box -->
                     <div class="p-3 bg-slate-800 border border-slate-700 rounded-3 d-flex align-items-center justify-content-between gap-2 mt-2">
                         <div class="d-flex align-items-center gap-2">
                             <i class="bi bi-telephone-fill text-success flex-shrink-0"></i>
@@ -387,7 +528,6 @@ $currentPage = 'settings';
                     </div>
                 </div>
 
-                <!-- Webmail Quick Compose Options -->
                 <div class="border-top border-slate-800 pt-3 mb-3">
                     <div class="text-white fw-bold small mb-2"><i class="bi bi-box-arrow-up-right me-1 text-info"></i>Open Directly in Webmail</div>
                     <div class="d-flex flex-wrap gap-2">
@@ -423,46 +563,81 @@ $currentPage = 'settings';
 <!-- Bootstrap 5 JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <!-- VendoLink JS -->
-<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/css/app.css')) ?>"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 
 <script>
 (function(){
     'use strict';
-    // Auto-save notification switches on toggle
-    var notifForm = document.getElementById('notifForm');
-    if (notifForm) {
-        var autoToggles = notifForm.querySelectorAll('.auto-save-toggle');
-        autoToggles.forEach(function(toggle) {
-            toggle.addEventListener('change', function() {
-                if (typeof notifForm.requestSubmit === 'function') {
-                    notifForm.requestSubmit();
-                } else {
-                    notifForm.submit();
-                }
+
+    // 1. Section Tab Switching
+    var navBtns = document.querySelectorAll('.settings-nav-btn');
+    var panes   = document.querySelectorAll('.settings-section-pane');
+    navBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var target = btn.dataset.section;
+            navBtns.forEach(function(b) { b.classList.toggle('active', b === btn); });
+            panes.forEach(function(p) {
+                var match = (p.dataset.pane === target);
+                p.classList.toggle('d-none', !match);
+                p.classList.toggle('d-flex', match);
             });
         });
-    }
+    });
 
-    // Copy Email Action
-    var copyBtn  = document.getElementById('copySupportEmailBtn');
-    var copyText = document.getElementById('copyBtnText');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', function() {
-            var email = 'vendolink.support@gmail.com';
-            copyToClipboard(email, copyBtn, copyText, 'Copy Email');
+    // 2. Sound & Quiet Hours Conditional Controls
+    var soundToggle = document.getElementById('soundMasterToggle');
+    var soundSubs   = document.getElementById('soundSubOptions');
+    var quietToggle = document.getElementById('quietHoursToggle');
+    var quietRange  = document.getElementById('quietHoursRange');
+
+    function syncConditionalPanes() {
+        if (soundToggle && soundSubs) soundSubs.classList.toggle('d-none', !soundToggle.checked);
+        if (quietToggle && quietRange) quietRange.classList.toggle('d-none', !quietToggle.checked);
+    }
+    soundToggle?.addEventListener('change', syncConditionalPanes);
+    quietToggle?.addEventListener('change', syncConditionalPanes);
+
+    // 3. Unsaved Changes Sticky Bar
+    var form      = document.getElementById('notifForm');
+    var stickyBar = document.getElementById('settingsStickyBar');
+    if (form && stickyBar) {
+        var markDirty = function() { stickyBar.classList.remove('d-none'); };
+        form.addEventListener('input', markDirty);
+        form.addEventListener('change', markDirty);
+        form.addEventListener('reset', function() {
+            setTimeout(function() {
+                stickyBar.classList.add('d-none');
+                syncConditionalPanes();
+            }, 0);
         });
     }
 
-    // Copy Phone Action
-    var copyPhoneBtn  = document.getElementById('copySupportPhoneBtn');
-    var copyPhoneText = document.getElementById('copyPhoneBtnText');
-    if (copyPhoneBtn) {
-        copyPhoneBtn.addEventListener('click', function() {
-            var phone = '09625256463';
-            copyToClipboard(phone, copyPhoneBtn, copyPhoneText, 'Copy Phone');
-        });
-    }
+    // 4. Test Notification Button
+    document.getElementById('testNotifButton')?.addEventListener('click', async function(e) {
+        var b = e.currentTarget, s = b.querySelector('span');
+        b.disabled = true;
+        s.textContent = 'Sending...';
+        try {
+            var r = await fetch(b.dataset.endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+                body: new URLSearchParams({ action: 'test_notification', csrf_token: b.dataset.csrf })
+            });
+            var d = await r.json();
+            if (!r.ok || !d.success) throw new Error(d.error || 'Could not create test notification');
+            window.VendoLink?.toast('Test notification sent!', 'info', 5000);
+            if (window.VendoLink?.LiveSync?.playAlertChime) window.VendoLink.LiveSync.playAlertChime(false);
+            s.textContent = 'Send test notification';
+        } catch (err) {
+            window.VendoLink?.toast(err.message || 'Could not create test notification.', 'danger', 5000);
+            s.textContent = 'Try again';
+        } finally {
+            b.disabled = false;
+        }
+    });
 
+    // 5. Support Copy Actions
     function copyToClipboard(text, btnEl, textEl, defaultLabel) {
         var doFeedback = function() {
             if (!textEl) return;
@@ -475,25 +650,24 @@ $currentPage = 'settings';
                 btnEl.classList.add('btn-primary');
             }, 2500);
         };
-
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(doFeedback).catch(function() {
-                doFallback(text, doFeedback);
+                var tmp = document.createElement('textarea');
+                tmp.value = text;
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                document.body.removeChild(tmp);
+                doFeedback();
             });
-        } else {
-            doFallback(text, doFeedback);
         }
     }
-
-    function doFallback(text, callback) {
-        var tempInput = document.createElement('textarea');
-        tempInput.value = text;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-        callback();
-    }
+    document.getElementById('copySupportEmailBtn')?.addEventListener('click', function() {
+        copyToClipboard('vendolink.support@gmail.com', this, document.getElementById('copyBtnText'), 'Copy Email');
+    });
+    document.getElementById('copySupportPhoneBtn')?.addEventListener('click', function() {
+        copyToClipboard('09625256463', this, document.getElementById('copyPhoneBtnText'), 'Copy Phone');
+    });
 })();
 </script>
 

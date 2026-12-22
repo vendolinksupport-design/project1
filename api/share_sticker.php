@@ -61,7 +61,7 @@ $htmlBody = '
   
   <!-- Header -->
   <div style="background-color: #0284c7; padding: 22px 20px; text-align: center; color: #ffffff;">
-    <h2 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">⚡ VendoLink</h2>
+    <h2 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">VendoLink</h2>
     <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.95; margin-top: 4px; font-weight: 700;">Machine Packaging Sticker Details</div>
   </div>
 

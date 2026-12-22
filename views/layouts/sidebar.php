@@ -57,7 +57,16 @@ if (!function_exists('nav_item')) {
             }
         }
 
-        $iconHtml = lucide_icon($icon, 'sidebar-lucide-icon');
+        $biMap = [
+            'gauge'    => 'bi-grid-1x2',
+            'server'   => 'bi-cpu',
+            'bell'     => 'bi-bell',
+            'wrench'   => 'bi-wrench-adjustable',
+            'users'    => 'bi-people',
+            'settings' => 'bi-gear',
+        ];
+        $biClass  = str_starts_with($icon, 'bi-') ? $icon : ($biMap[$icon] ?? 'bi-circle');
+        $iconHtml = '<i class="bi ' . e($biClass) . ' sidebar-bi-icon" aria-hidden="true"></i>';
 
         echo <<<HTML
         <li class="nav-item-sidebar">
@@ -82,7 +91,7 @@ $authUser = current_user();
     <div class="sidebar-header">
         <a href="<?= BASE_URL ?>/dashboard/index.php" class="sidebar-logo">
             <div class="sidebar-logo-icon">
-                <?= lucide_icon('cpu', 'sidebar-logo-lucide-icon') ?>
+                <i class="bi bi-cpu-fill text-info" aria-hidden="true"></i>
             </div>
             <div class="sidebar-logo-text">
                 <span class="sidebar-logo-brand">Vendo<strong>Link</strong></span>
@@ -91,7 +100,7 @@ $authUser = current_user();
         </a>
         <!-- Mobile close button -->
         <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close sidebar">
-            <?= lucide_icon('x') ?>
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
         </button>
     </div>
 
@@ -150,10 +159,10 @@ $authUser = current_user();
                        role="button"
                        aria-expanded="<?= $isSalesParentExpanded ? 'true' : 'false' ?>"
                        aria-controls="salesOverviewSubmenu">
-                        <span class="nav-icon"><?= lucide_icon('trending-up', 'sidebar-lucide-icon') ?></span>
+                        <span class="nav-icon"><i class="bi bi-graph-up sidebar-bi-icon" aria-hidden="true"></i></span>
                         <span class="nav-label">Sales Overview</span>
                         <span class="nav-arrow ms-auto">
-                            <?= lucide_icon('chevron-down', 'sidebar-arrow-icon') ?>
+                            <i class="bi bi-chevron-down sidebar-arrow-bi" aria-hidden="true"></i>
                         </span>
                     </a>
                     <div class="collapse <?= $isSalesParentExpanded ? 'show' : '' ?>" id="salesOverviewSubmenu">
@@ -161,14 +170,14 @@ $authUser = current_user();
                             <li class="nav-submenu-item">
                                 <a href="<?= BASE_URL ?>/dashboard/sales.php"
                                    class="nav-submenu-link <?= $isSalesChildActive ? 'active' : '' ?>">
-                                    <span class="nav-icon"><?= lucide_icon('peso', 'sidebar-lucide-icon') ?></span>
+                                    <span class="nav-icon"><i class="bi bi-cash-coin sidebar-bi-icon" aria-hidden="true"></i></span>
                                     <span class="nav-label">Sales</span>
                                 </a>
                             </li>
                             <li class="nav-submenu-item">
                                 <a href="<?= BASE_URL ?>/dashboard/cash_collections.php"
                                    class="nav-submenu-link <?= $isCollectionsChildActive ? 'active' : '' ?>">
-                                    <span class="nav-icon"><?= lucide_icon('wallet', 'sidebar-lucide-icon') ?></span>
+                                    <span class="nav-icon"><i class="bi bi-wallet2 sidebar-bi-icon" aria-hidden="true"></i></span>
                                     <span class="nav-label">Cash Collections</span>
                                 </a>
                             </li>
@@ -181,7 +190,7 @@ $authUser = current_user();
                 <li class="nav-item-sidebar">
                     <a href="<?= BASE_URL . '/dashboard/archive.php' ?>"
                        class="nav-link-sidebar <?= $isHistoryActive ? 'active' : '' ?>">
-                        <span class="nav-icon"><?= lucide_icon('history', 'sidebar-lucide-icon') ?></span>
+                        <span class="nav-icon"><i class="bi bi-clock-history sidebar-bi-icon" aria-hidden="true"></i></span>
                         <span class="nav-label"><?= term('history', 'History') ?></span>
                     </a>
                 </li>

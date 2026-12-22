@@ -50,13 +50,13 @@
         <!-- Quick Prompt Chips (Sticky / Fixed) -->
         <div class="vendo-ai-prompt-chips p-2.5 border-top border-secondary border-opacity-25 bg-dark d-flex flex-wrap align-items-center justify-content-between gap-1.5">
             <button type="button" class="btn btn-xs btn-outline-info text-nowrap rounded-pill font-semibold py-1.5 px-2.5 flex-fill" style="font-size: 0.74rem;" onclick="sendVendoAiPrompt('Predict next month sales revenue')">
-                📈 Predict Revenue
+                Predict Revenue
             </button>
             <button type="button" class="btn btn-xs btn-outline-warning text-nowrap rounded-pill font-semibold py-1.5 px-2.5 flex-fill" style="font-size: 0.74rem;" onclick="sendVendoAiPrompt('When should I refill tanks')">
-                💧 Refill Forecast
+                Refill Forecast
             </button>
             <button type="button" class="btn btn-xs btn-outline-success text-nowrap rounded-pill font-semibold py-1.5 px-2.5 flex-fill" style="font-size: 0.74rem;" onclick="sendVendoAiPrompt('Recommend cash collection schedule')">
-                💵 Cash Schedule
+                Cash Schedule
             </button>
         </div>
 
@@ -552,12 +552,12 @@ function handleVendoAiSubmit(e) {
         if (data.success) {
             loadingDiv.querySelector('.msg-bubble').innerHTML = parseAiMarkdown(data.answer);
         } else {
-            loadingDiv.querySelector('.msg-bubble').innerHTML = '⚠️ Error: Could not retrieve AI telemetry.';
+            loadingDiv.querySelector('.msg-bubble').innerHTML = 'Could not retrieve the VendoAI response. Please try again.';
         }
         stream.scrollTop = stream.scrollHeight;
     })
     .catch(() => {
-        loadingDiv.querySelector('.msg-bubble').innerHTML = '⚠️ Connection error. Please try again.';
+        loadingDiv.querySelector('.msg-bubble').innerHTML = 'Connection error. Please try again.';
         stream.scrollTop = stream.scrollHeight;
     });
 }

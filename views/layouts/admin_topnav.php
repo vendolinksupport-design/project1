@@ -13,8 +13,23 @@ $pageLabels = [
     'customers' => term('customers'),
     'machines'  => term('machines'),
     'licenses'  => term('machine_activation'),
-    'users'     => term('admin_accounts'),
+    'ota'          => 'Wireless Updates (OTA)',
+    'reset'        => 'System Reset',
+    'system_reset' => 'System Reset',
+    'users'        => term('admin_accounts'),
     'create'    => 'Add Admin Account',
+];
+$pageIcons = [
+    'index'     => 'bi-grid-1x2-fill',
+    'dashboard' => 'bi-grid-1x2-fill',
+    'customers' => 'bi-person-badge-fill',
+    'machines'  => 'bi-cpu-fill',
+    'licenses'  => 'bi-key-fill',
+    'ota'          => 'bi-cloud-arrow-up-fill',
+    'reset'        => 'bi-arrow-counterclockwise',
+    'system_reset' => 'bi-arrow-counterclockwise',
+    'users'        => 'bi-people-fill',
+    'create'    => 'bi-person-plus-fill',
 ];
 if (!isset($currentPage)) {
     $currentPage = basename($_SERVER['PHP_SELF'], '.php');
@@ -23,10 +38,9 @@ if (!isset($currentDir)) {
     $currentDir = basename(dirname($_SERVER['PHP_SELF']));
 }
 
-$pageLabel = $pageLabels[$currentPage] ?? ucfirst($currentPage);
-if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
-    $pageLabel = $pageLabels[$currentDir];
-}
+$pageKey   = ($currentPage === 'index' && isset($pageLabels[$currentDir])) ? $currentDir : $currentPage;
+$pageLabel = $pageLabels[$pageKey] ?? ucfirst($currentPage);
+$pageIcon  = $pageIcons[$pageKey] ?? 'bi-shield-lock-fill';
 ?>
 
 <header class="topnav" id="topnav">
@@ -36,6 +50,10 @@ if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
             <span class="hamburger-line"></span>
             <span class="hamburger-line"></span>
         </button>
+        <div class="admin-topbar-context">
+            <i class="bi <?= e($pageIcon) ?> text-info" aria-hidden="true"></i>
+            <span class="admin-topbar-label"><?= e($pageLabel) ?></span>
+        </div>
     </div>
 
     <div class="topnav-right">
@@ -43,7 +61,7 @@ if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
              title="Admin pages refresh automatically every 5 seconds while idle; refresh pauses during edits">
             <span class="live-dot" style="background: #22c55e;"></span>
             <span class="topnav-live-label d-none d-md-inline">Live</span>
-            <?= lucide_icon('rotate-cw', 'live-sync-icon') ?>
+            <i class="bi bi-arrow-clockwise live-sync-icon" aria-hidden="true"></i>
         </div>
 
         <!-- Profile Dropdown -->
@@ -57,7 +75,7 @@ if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
                     <div class="topnav-user-name"><?= e($authUser['full_name'] ?? 'User') ?></div>
                     <div class="topnav-user-role"><?= ($authUser['role'] === ROLE_SUPPORT) ? 'Support' : 'Admin' ?></div>
                 </div>
-                <?= lucide_icon('chevron-down', 'topnav-chevron d-none d-md-block') ?>
+                <i class="bi bi-chevron-down topnav-chevron d-none d-md-block" aria-hidden="true"></i>
             </button>
 
             <ul class="dropdown-menu dropdown-menu-end profile-dropdown">
@@ -68,7 +86,7 @@ if ($currentPage === 'index' && isset($pageLabels[$currentDir])) {
                 <li><hr class="dropdown-divider my-1"></li>
                 <li>
                     <a class="dropdown-item text-danger" href="<?= BASE_URL ?>/auth/logout.php" data-bs-toggle="modal" data-bs-target="#logoutConfirmModal" id="adminTopnavLogout">
-                        <?= lucide_icon('log-out', 'me-2') ?>Sign Out
+                        <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign Out
                     </a>
                 </li>
             </ul>

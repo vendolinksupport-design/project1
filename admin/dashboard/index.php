@@ -434,18 +434,13 @@ function mask_product_key(string $key): string {
             <?php endif; ?>
 
             <!-- Compact Page Header -->
-            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+            <div class="admin-page-header">
                 <div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <h1 class="page-title text-white fs-4 fw-bold mb-0">
-                            <i class="bi bi-speedometer2 me-2" style="color: var(--vl-primary, #0ea5e9);"></i><?= term('overview') ?>
-                        </h1>
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-0.5 small fw-semibold">
-                            <i class="bi bi-shield-lock-fill me-1"></i>Internal Admin
-                        </span>
-                    </div>
-                    <p class="text-slate-400 small mb-0">
-                        Platform Dashboard &mdash; Platform-wide aggregate metrics, machine health, and operational activity &mdash; Signed in as <strong class="text-slate-200"><?= e($user['full_name']) ?></strong>
+                    <h1 class="admin-page-title">
+                        <i class="bi bi-grid-1x2-fill text-info"></i>Platform Overview
+                    </h1>
+                    <p class="admin-page-subtitle">
+                        <?= number_format($metrics['total_customers']) ?> <?= $metrics['total_customers'] == 1 ? 'customer' : 'customers' ?> &bull; <?= number_format($metrics['total_machines']) ?> <?= $metrics['total_machines'] == 1 ? 'machine' : 'machines' ?> &bull; v<?= e(ltrim($latestFwVersion, 'vV')) ?> OTA ready
                     </p>
                 </div>
                 <div class="page-header-actions d-none">
@@ -476,14 +471,14 @@ function mask_product_key(string $key): string {
                 <div class="col-12 col-sm-6 col-xl-3">
                     <a href="<?= BASE_URL ?>/admin/customers/index.php" class="admin-stat-card admin-stat-primary text-decoration-none" title="View All Customers">
                         <div>
-                            <div class="admin-stat-label">Total Customers</div>
+                            <div class="admin-stat-label">Customers</div>
                             <div class="admin-stat-value text-white"><?= number_format($metrics['total_customers']) ?></div>
-                            <div class="admin-stat-secondary text-success">
-                                <i class="bi bi-person-check-fill me-1"></i><?= number_format($metrics['active_customers']) ?> Active Customers
+                            <div class="admin-stat-secondary text-slate-400">
+                                <?= number_format($metrics['active_customers']) ?> active accounts
                             </div>
                         </div>
-                        <div class="admin-stat-icon" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.25); color: #38bdf8;">
-                            <i class="bi bi-people-fill"></i>
+                        <div class="admin-stat-icon admin-kpi-icon-calm">
+                            <i class="bi bi-people"></i>
                         </div>
                     </a>
                 </div>
@@ -492,16 +487,16 @@ function mask_product_key(string $key): string {
                 <div class="col-12 col-sm-6 col-xl-3">
                     <a href="<?= BASE_URL ?>/admin/machines/index.php" class="admin-stat-card admin-stat-info text-decoration-none" title="View All Machines">
                         <div>
-                            <div class="admin-stat-label">Total Machines</div>
+                            <div class="admin-stat-label">Machines</div>
                             <div class="admin-stat-value text-white"><?= number_format($metrics['total_machines']) ?></div>
                             <div class="admin-stat-secondary">
-                                <span class="text-success"><i class="bi bi-broadcast me-1"></i><?= number_format($metrics['online_machines']) ?> Online Machines</span>
+                                <span class="text-success"><?= number_format($metrics['online_machines']) ?> online</span>
                                 <span class="text-slate-500 mx-1">&bull;</span>
-                                <span class="text-slate-400"><?= number_format($metrics['offline_machines']) ?> Offline</span>
+                                <span class="<?= (int)$metrics['offline_machines'] > 0 ? 'text-danger' : 'text-slate-400' ?>"><?= number_format($metrics['offline_machines']) ?> offline</span>
                             </div>
                         </div>
-                        <div class="admin-stat-icon" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.25); color: #34d399;">
-                            <i class="bi bi-cpu-fill"></i>
+                        <div class="admin-stat-icon admin-kpi-icon-calm">
+                            <i class="bi bi-cpu"></i>
                         </div>
                     </a>
                 </div>
@@ -511,15 +506,13 @@ function mask_product_key(string $key): string {
                     <a href="<?= BASE_URL ?>/admin/licenses/index.php" class="admin-stat-card admin-stat-warning text-decoration-none" title="Manage & Generate Product Keys">
                         <div>
                             <div class="admin-stat-label">Product Keys</div>
-                            <div class="admin-stat-value text-white">
-                                <?= number_format($metrics['unused_keys']) ?> <span class="fs-6 fw-normal text-slate-400">Unused</span>
-                            </div>
-                            <div class="admin-stat-secondary text-warning">
-                                <i class="bi bi-key-fill me-1"></i><?= number_format($metrics['active_activations']) ?> Active Activations
+                            <div class="admin-stat-value text-white"><?= number_format($metrics['unused_keys']) ?></div>
+                            <div class="admin-stat-secondary text-slate-400">
+                                unused &bull; <?= number_format($metrics['active_activations']) ?> active
                             </div>
                         </div>
-                        <div class="admin-stat-icon" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.25); color: #fbbf24;">
-                            <i class="bi bi-qr-code-scan"></i>
+                        <div class="admin-stat-icon admin-kpi-icon-calm">
+                            <i class="bi bi-key"></i>
                         </div>
                     </a>
                 </div>
@@ -528,14 +521,14 @@ function mask_product_key(string $key): string {
                 <div class="col-12 col-sm-6 col-xl-3">
                     <a href="<?= BASE_URL ?>/admin/ota/index.php" class="admin-stat-card admin-stat-indigo text-decoration-none" title="View OTA Firmware Releases">
                         <div>
-                            <div class="admin-stat-label">Latest Firmware</div>
+                            <div class="admin-stat-label">Firmware</div>
                             <div class="admin-stat-value text-white">v<?= e(ltrim($latestFwVersion, 'vV')) ?></div>
-                            <div class="admin-stat-secondary" style="color: #a5b4fc;">
-                                <i class="bi bi-check-circle-fill me-1"></i>OTA Sync Operational
+                            <div class="admin-stat-secondary text-success">
+                                OTA operational
                             </div>
                         </div>
-                        <div class="admin-stat-icon" style="background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.25); color: #818cf8;">
-                            <i class="bi bi-hdd-network-fill"></i>
+                        <div class="admin-stat-icon admin-kpi-icon-calm">
+                            <i class="bi bi-cloud-check"></i>
                         </div>
                     </a>
                 </div>
@@ -606,46 +599,33 @@ function mask_product_key(string $key): string {
                                         $displayKey = !empty($m['product_key']) ? $m['product_key'] : ($m['machine_key'] ?? '');
                                     ?>
                                     <div class="preview-machine-card">
-                                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                                            <div>
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <span class="fw-bold text-white fs-6"><?= e($m['name'] ?: 'Machine #' . $m['id']) ?></span>
-                                                    <span class="text-slate-400 small">#<?= (int)$m['id'] ?></span>
+                                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                                            <div class="min-w-0 flex-grow-1">
+                                                <div class="d-flex align-items-center flex-wrap gap-2">
+                                                    <span class="fw-bold text-white"><?= e($m['name'] ?: 'Machine #' . $m['id']) ?></span>
+                                                    <span class="text-slate-400 font-monospace small">&bull; <?= e($m['machine_code'] ?: 'No Code') ?></span>
                                                 </div>
-                                                <div class="text-slate-400 small mt-0.5 d-flex align-items-center gap-1">
-                                                    <i class="bi bi-geo-alt text-slate-500"></i>
-                                                    <?= e($m['location'] ?: 'Main Station') ?>
+                                                <div class="text-slate-400 small mt-1 d-flex flex-wrap align-items-center gap-2">
+                                                    <span><?= e($m['location'] ?: 'Main Station') ?></span>
+                                                    <span>&bull;</span>
+                                                    <span>Owner: <strong class="text-slate-200"><?= e($m['owner_name'] ?: 'Unassigned') ?></strong></span>
+                                                    <?php if (!empty($displayKey)): ?>
+                                                        <span>&bull;</span>
+                                                        <span class="font-monospace" title="Product Key: <?= e($displayKey) ?>"><?= e(mask_product_key($displayKey)) ?></span>
+                                                    <?php endif; ?>
                                                 </div>
                                             </div>
-                                            <span class="preview-status-pill status-<?= $mStatus ?>">
+                                            <span class="preview-status-pill status-<?= $mStatus ?> flex-shrink-0">
                                                 <span class="preview-status-dot"></span>
                                                 <?= ucfirst($mStatus) ?>
                                             </span>
                                         </div>
 
-                                        <div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top border-slate-700 border-opacity-40">
-                                            <span class="preview-badge-code">
-                                                <i class="bi bi-tag-fill"></i>
-                                                <?= e($m['machine_code'] ?: 'No Code') ?>
-                                            </span>
-
-                                            <?php if (!empty($displayKey)): ?>
-                                                <span class="preview-badge-key" title="Product Key: <?= e($displayKey) ?>">
-                                                    <i class="bi bi-key-fill"></i>
-                                                    <?= e(mask_product_key($displayKey)) ?>
-                                                </span>
-                                            <?php endif; ?>
-
-                                            <span class="small text-slate-400 ms-auto">
-                                                Owner: <strong class="text-slate-200"><?= e($m['owner_name'] ?: 'Unassigned') ?></strong>
-                                            </span>
-                                        </div>
-
-                                        <div class="d-flex align-items-center justify-content-between text-slate-400 small pt-2 mt-1 border-top border-slate-700 border-opacity-30">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <span class="font-monospace text-slate-300"><i class="bi bi-globe me-1"></i><?= e($m['ip_address'] ?: '—') ?></span>
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 text-slate-400 small pt-2 border-top border-slate-700 border-opacity-30">
+                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                <span class="font-monospace text-slate-300"><?= e($m['ip_address'] ?: '—') ?></span>
                                                 <span>&bull;</span>
-                                                <span><i class="bi bi-activity me-1"></i><?= !empty($m['last_seen']) ? time_ago($m['last_seen']) : 'No Heartbeat' ?></span>
+                                                <span><?= !empty($m['last_seen']) ? time_ago($m['last_seen']) : 'No Heartbeat' ?></span>
                                             </div>
                                             <a href="<?= BASE_URL ?>/admin/machines/index.php" class="preview-link-arrow">
                                                 View Unit <i class="bi bi-arrow-right ms-0.5"></i>
@@ -661,17 +641,14 @@ function mask_product_key(string $key): string {
                 <!-- Right Column: Administrator Activity (col-12 col-lg-5) -->
                 <div class="col-12 col-lg-5">
                     <div class="admin-card">
-                        <div class="admin-card-header mb-1" data-section="Recent Platform Activity">
+                        <div class="admin-card-header mb-3" data-section="Recent Platform Activity">
                             <h5 class="card-title text-white fw-bold mb-0 d-flex align-items-center gap-2 fs-6">
-                                <i class="bi bi-shield-check text-sky-400"></i>Administrator Activity
+                                <i class="bi bi-clock-history text-info"></i>Recent Activity
                             </h5>
-                            <span class="preview-badge-count font-monospace">
-                                Admin Stream &bull; <?= count($recentActivity) ?> Events
+                            <span class="text-secondary small font-monospace">
+                                <?= count($recentActivity) ?> <?= count($recentActivity) === 1 ? 'event' : 'events' ?>
                             </span>
                         </div>
-                        <p class="text-slate-400 mb-3" style="font-size: 0.78rem;">
-                            Audited stream of administrative actions, firmware dispatches, and system changes.
-                        </p>
 
                         <?php if (empty($recentActivity)): ?>
                             <div class="text-center py-5 text-slate-400 my-auto">

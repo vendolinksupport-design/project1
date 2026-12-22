@@ -410,11 +410,13 @@ $currentDir  = 'machines';
         <main class="content-wrapper p-3 p-md-4">
             
             <!-- Page Header -->
-            <div class="mb-4">
-                <h3 class="fw-bold mb-1 text-light">
-                    <i class="bi bi-cpu text-info me-2"></i><?= term('machines') ?>
-                </h3>
-                <p class="text-secondary mb-0">Overview of all vending controllers, live status, and activation keys.</p>
+            <div class="admin-page-header">
+                <div>
+                    <h1 class="admin-page-title">
+                        <i class="bi bi-cpu-fill text-info"></i><?= term('machines') ?>
+                    </h1>
+                    <p class="admin-page-subtitle">Overview of all vending controllers, live status, and activation keys.</p>
+                </div>
             </div>
 
             <!-- Flash Messages -->
@@ -493,7 +495,7 @@ $currentDir  = 'machines';
                     </div>
 
                     <!-- Machine List Section -->
-                    <div class="mb-3 d-flex align-items-center justify-content-between">
+                    <div class="mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <h5 class="fw-bold text-light mb-0">
                             <i class="bi bi-list-task text-primary me-2"></i>Registered Machine Units
                         </h5>
@@ -742,7 +744,7 @@ $currentDir  = 'machines';
                                 <p class="text-secondary small mb-0">Every physical ESP32 controller and its paired 16-character Product Key.</p>
                             </div>
                             <div class="d-flex align-items-center gap-2">
-                                <div class="input-group input-group-sm" style="max-width: 250px;">
+                                <div class="input-group input-group-sm admin-search-group" style="max-width: 260px;">
                                     <span class="input-group-text bg-dark border-secondary border-opacity-25 text-secondary"><i class="bi bi-search"></i></span>
                                     <input type="text" id="machineSearchInput" class="form-control bg-dark text-light border-secondary border-opacity-25" placeholder="Filter MAC or Code..." onkeyup="filterMachinesTable(this.value);">
                                 </div>
