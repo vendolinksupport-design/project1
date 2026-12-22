@@ -91,7 +91,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="auth-mobile-brand-wrap">
                 <div class="auth-mobile-brand-head">
                     <div class="auth-mobile-brand-icon">
-                        <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="44" height="44">
+                        <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="54" height="54">
                     </div>
                     <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
                 </div>
