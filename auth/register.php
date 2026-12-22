@@ -51,7 +51,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="auth-brand-panel">
         <div class="auth-brand-content">
             <div class="brand-logo-large">
-                <i class="bi bi-cpu-fill"></i>
+                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="80" height="80">
             </div>
             <h1 class="brand-name">Vendo<span>Link</span></h1>
             <p class="brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
@@ -88,7 +88,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="auth-form-container">
 
             <div class="auth-mobile-logo d-lg-none mb-4">
-                <i class="bi bi-cpu-fill me-2"></i>
+                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="28" height="28" class="me-2">
                 <span>Vendo<strong>Link</strong></span>
             </div>
 

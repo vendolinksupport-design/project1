@@ -1,7 +1,7 @@
 <?php
 /**
  * ============================================================
- * VendoLink — Email OTP Verification Page
+ * VendoLink ï¿½ Email OTP Verification Page
  * ============================================================
  *
  * Verifies the 6-digit OTP sent to the user's registered email
@@ -73,7 +73,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="auth-brand-panel">
         <div class="auth-brand-content">
             <div class="brand-logo-large">
-                <i class="bi bi-cpu-fill"></i>
+                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="80" height="80">
             </div>
             <h1 class="brand-name">Vendo<span>Link</span></h1>
             <p class="brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
@@ -106,14 +106,14 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="auth-form-container">
 
             <div class="auth-mobile-logo d-lg-none mb-4">
-                <i class="bi bi-cpu-fill me-2"></i>
+                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="28" height="28" class="me-2">
                 <span>Vendo<strong>Link</strong></span>
             </div>
 
             <?php if ($isCompleted): ?>
 
                 <!-- ====================================================
-                     SUCCESS STATE — Account Created Successfully
+                     SUCCESS STATE ï¿½ Account Created Successfully
                      ==================================================== -->
                 <div class="text-center py-4">
                     <div class="success-badge-large mb-3">
@@ -132,7 +132,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php else: ?>
 
                 <!-- ====================================================
-                     OTP VERIFICATION STATE — 6-Digit Code Input
+                     OTP VERIFICATION STATE ï¿½ 6-Digit Code Input
                      ==================================================== -->
                 <h2 class="auth-form-title">Verify your email</h2>
                 <p class="auth-form-subtitle text-slate-300 mb-4">

@@ -153,7 +153,7 @@ a:hover { color: var(--vl-primary-dark); }
 .brand-logo-large {
     width: 80px;
     height: 80px;
-    background: linear-gradient(135deg, var(--vl-primary), var(--vl-accent));
+    background: transparent;
     border-radius: 20px;
     display: flex;
     align-items: center;
@@ -171,7 +171,7 @@ a:hover { color: var(--vl-primary-dark); }
     margin-bottom: .5rem;
 }
 
-.brand-name span { color: var(--vl-orange); }
+.brand-name span { color: #0AB8FF; }
 
 .brand-tagline {
     color: var(--vl-text-secondary);
@@ -286,10 +286,10 @@ a:hover { color: var(--vl-primary-dark); }
     }
 
     .auth-mobile-brand-icon {
-        width: 48px;
-        height: 48px;
-        background: linear-gradient(135deg, var(--vl-primary), var(--vl-accent));
-        border-radius: 14px;
+        width: 44px;
+        height: 44px;
+        background: transparent;
+        border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -308,7 +308,7 @@ a:hover { color: var(--vl-primary-dark); }
     }
 
     .auth-mobile-brand-title span {
-        color: var(--vl-orange);
+        color: #0AB8FF;
     }
 
     .auth-mobile-brand-tagline {
@@ -385,7 +385,7 @@ a:hover { color: var(--vl-primary-dark); }
     font-weight: 700;
     color: var(--vl-text-primary);
 }
-.auth-mobile-logo strong { color: var(--vl-orange); }
+.auth-mobile-logo strong { color: #0AB8FF; }
 
 /* Auth Form Typography */
 .auth-form-title {
@@ -672,7 +672,7 @@ a:hover { color: var(--vl-primary-dark); }
     font-weight: 700;
     color: var(--vl-text-primary);
 }
-.sidebar-logo-brand strong { color: var(--vl-orange); }
+.sidebar-logo-brand strong { color: #0AB8FF; }
 
 .sidebar-logo-version {
     display: block;
