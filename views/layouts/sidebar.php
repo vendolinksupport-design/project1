@@ -91,11 +91,10 @@ $authUser = current_user();
     <div class="sidebar-header">
         <a href="<?= BASE_URL ?>/dashboard/index.php" class="sidebar-logo">
             <div class="sidebar-logo-icon">
-                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="34" height="34">
+                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="38" height="38">
             </div>
             <div class="sidebar-logo-text">
                 <span class="sidebar-logo-brand">Vendo<strong>Link</strong></span>
-                <span class="sidebar-logo-version">v<?= APP_VERSION ?></span>
             </div>
         </a>
         <!-- Mobile close button -->

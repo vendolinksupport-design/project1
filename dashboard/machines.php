@@ -680,7 +680,7 @@ function runtime_clock_label(int $seconds): string {
 
             <?php endif; ?>
         </main>
-        <footer class="app-footer"><span><?= APP_NAME ?> v<?= APP_VERSION ?> &copy; <?= date('Y') ?></span><span>Powered by VendoCore IoT Controller</span></footer>
+        <footer class="app-footer"><span><?= APP_NAME ?> &copy; <?= date('Y') ?></span><span>Powered by VendoCore IoT Controller</span></footer>
     </div>
 </div>
 

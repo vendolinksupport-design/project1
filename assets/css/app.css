@@ -671,7 +671,7 @@ a:hover { color: var(--vl-primary-dark); }
 .sidebar-logo-icon {
     width: 40px;
     height: 40px;
-    background: linear-gradient(135deg, var(--vl-primary), var(--vl-accent));
+    background: transparent;
     border-radius: 10px;
     display: flex;
     align-items: center;
