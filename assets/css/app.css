@@ -275,7 +275,9 @@ a:hover { color: var(--vl-primary-dark); }
         align-items: center;
         text-align: center;
         gap: 0.35rem;
-        margin-bottom: 1.25rem;
+        padding-bottom: 1rem;
+        margin-bottom: 1.15rem;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
     }
 
     .auth-mobile-brand-head {
@@ -286,8 +288,8 @@ a:hover { color: var(--vl-primary-dark); }
     }
 
     .auth-mobile-brand-icon {
-        width: 54px;
-        height: 54px;
+        width: 44px;
+        height: 44px;
         background: transparent;
         border-radius: 12px;
         display: flex;
@@ -300,7 +302,7 @@ a:hover { color: var(--vl-primary-dark); }
     }
 
     .auth-mobile-brand-title {
-        font-size: 1.85rem;
+        font-size: 1.6rem;
         font-weight: 800;
         line-height: 1.15;
         color: var(--vl-text-primary);

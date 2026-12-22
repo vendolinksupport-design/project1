@@ -87,18 +87,18 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="auth-form-panel">
         <div class="auth-form-container">
 
-            <!-- Mobile & tablet branding header (Option B: ultra-minimal centered header) -->
-            <div class="auth-mobile-brand-wrap">
-                <div class="auth-mobile-brand-head">
-                    <div class="auth-mobile-brand-icon">
-                        <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="54" height="54">
-                    </div>
-                    <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
-                </div>
-                <p class="auth-mobile-brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
-            </div>
-
             <div class="auth-form-card">
+                <!-- Mobile & tablet branding header (inside top of login card) -->
+                <div class="auth-mobile-brand-wrap">
+                    <div class="auth-mobile-brand-head">
+                        <div class="auth-mobile-brand-icon">
+                            <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="44" height="44">
+                        </div>
+                        <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
+                    </div>
+                    <p class="auth-mobile-brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
+                </div>
+
                 <h2 class="auth-form-title">Welcome back</h2>
                 <p class="auth-form-subtitle">Sign in to your VendoLink account</p>
 
