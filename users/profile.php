@@ -27,11 +27,62 @@ if (!$profileUser) {
     redirect('dashboard/index.php');
 }
 
-// ---- Handle POST actions (Change Password & Email Verification / Change) ----
+// ---- Handle POST actions ----
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 
     $action = $_POST['action'] ?? 'change_password';
+
+    // 0a. Edit Profile (Full Name & Username)
+    if ($action === 'edit_profile') {
+        $newFullName = trim($_POST['full_name'] ?? '');
+        $newUsername = trim($_POST['username'] ?? '');
+
+        if ($newFullName === '' || mb_strlen($newFullName) > 100) {
+            $_SESSION['open_edit_profile_modal'] = true;
+            flash('danger', 'Please enter a valid full name (1-100 characters).');
+            redirect('users/profile.php');
+        }
+        if (!preg_match('/^[a-zA-Z0-9_.-]{3,30}$/', $newUsername)) {
+            $_SESSION['open_edit_profile_modal'] = true;
+            flash('danger', 'Username must be 3-30 characters using letters, numbers, dots, underscores, or hyphens.');
+            redirect('users/profile.php');
+        }
+
+        $existingByUser = $userModel->findByUsername($newUsername);
+        if ($existingByUser && (int)$existingByUser['id'] !== (int)$profileUser['id']) {
+            $_SESSION['open_edit_profile_modal'] = true;
+            flash('danger', 'That username is already taken.');
+            redirect('users/profile.php');
+        }
+
+        $userModel->update((int)$profileUser['id'], [
+            'full_name' => $newFullName,
+            'email'     => $profileUser['email'],
+            'username'  => $newUsername,
+            'role'      => $profileUser['role'],
+            'status'    => $profileUser['status'],
+            'phone'     => $profileUser['phone'] ?? null,
+        ]);
+
+        $_SESSION['full_name'] = $newFullName;
+        $_SESSION['username']  = $newUsername;
+
+        log_activity('PROFILE_UPDATED', "Updated profile details ({$newFullName} / @{$newUsername}).", (int)$profileUser['id']);
+        flash('success', 'Profile details updated successfully.');
+        redirect('users/profile.php');
+    }
+
+    // 0b. Sign out other persistent sessions
+    if ($action === 'sign_out_other_sessions') {
+        $userModel->clearRememberMeToken((int)$profileUser['id']);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+        log_activity('OTHER_SESSIONS_REVOKED', 'Signed out persistent remember-me sessions on other devices.', (int)$profileUser['id']);
+        flash('success', 'Other remembered sessions have been signed out.');
+        redirect('users/profile.php');
+    }
 
     // 1. Resend verification link for current unverified email
     if ($action === 'resend_verification') {
@@ -288,6 +339,34 @@ $pendingNewEmail       = $hasPendingEmailChange ? $_SESSION['pending_email_chang
 // Only auto-open modal if explicitly requested by a fresh form redirect, NEVER merely because a pending change exists!
 $openEmailModal        = !empty($_SESSION['open_email_modal']);
 unset($_SESSION['open_email_modal']);
+$openEditProfileModal  = !empty($_SESSION['open_edit_profile_modal']);
+unset($_SESSION['open_edit_profile_modal']);
+
+// ---- Query real Recent Activity from audit logs ----
+$recentActivities = [];
+try {
+    $db = Database::getInstance();
+    $recentActivities = $db->fetchAll(
+        'SELECT action, description, created_at
+         FROM activity_logs
+         WHERE user_id = :uid
+           AND action IN (\'LOGIN_SUCCESS\', \'PASSWORD_CHANGED\', \'EMAIL_CHANGED\', \'PROFILE_UPDATED\', \'OTHER_SESSIONS_REVOKED\', \'REGISTER_COMPLETED\')
+         ORDER BY created_at DESC
+         LIMIT 6',
+        [':uid' => (int)$profileUser['id']]
+    );
+} catch (Throwable $e) {
+    $recentActivities = [];
+}
+
+$activityLabels = [
+    'LOGIN_SUCCESS'          => 'Signed in',
+    'PASSWORD_CHANGED'       => 'Password changed',
+    'EMAIL_CHANGED'          => 'Email updated',
+    'PROFILE_UPDATED'        => 'Profile updated',
+    'OTHER_SESSIONS_REVOKED' => 'Other sessions signed out',
+    'REGISTER_COMPLETED'     => 'Account created',
+];
 
 $pageTitle   = 'My Profile';
 $currentPage = 'profile';
@@ -330,204 +409,167 @@ $currentPage = 'profile';
                 </div>
             </div>
 
-            <div class="profile-container">
-                <!-- ===== IDENTITY STRIP — full width ===== -->
-                <div class="panel vl-profile-panel identity-strip mb-4">
-                    <div class="identity-left">
-                        <div class="avatar-wrap">
-                            <div class="avatar-lg profile-avatar-large" aria-label="Profile initial">
-                                <?= $avatarInitial ?>
-                            </div>
-                            <span class="status-ring" title="<?= $statusInfo['label'] ?>"></span>
+            <div class="profile-container profile-v2">
+                <!-- 1. PROFILE HEADER -->
+                <section class="panel vl-profile-panel profile-v2-header">
+                    <div class="avatar-wrap">
+                        <div class="avatar-lg profile-avatar-large" aria-label="Profile initial">
+                            <?= $avatarInitial ?>
                         </div>
-                        <div class="identity-info min-w-0 flex-grow-1">
-                            <div class="identity-name profile-full-name"><?= e($profileUser['full_name']) ?></div>
-                            <div class="identity-handle profile-username">@<?= e($profileUser['username']) ?></div>
-                            <div class="identity-badges profile-badges">
-                                <span class="badge owner profile-role-badge">
-                                    <i class="bi bi-shield-check me-1"></i><?= ucfirst(e($profileUser['role'])) ?>
-                                </span>
-                                <span class="badge active <?= $statusInfo['cls'] ?>">
-                                    <i class="bi bi-circle-fill me-1" style="font-size:.45rem;vertical-align:middle;"></i><?= $statusInfo['label'] ?>
-                                </span>
-                                <?php if ($emailVerified): ?>
-                                    <span class="badge verified"><i class="bi bi-patch-check-fill me-1"></i>Email verified</span>
-                                <?php else: ?>
-                                    <span class="badge warn"><i class="bi bi-exclamation-triangle-fill me-1"></i>Email unverified</span>
-                                <?php endif; ?>
-                            </div>
+                        <span class="status-ring" title="<?= $statusInfo['label'] ?>"></span>
+                    </div>
+                    <div class="profile-v2-who">
+                        <h2 class="profile-v2-name"><?= e($profileUser['full_name']) ?></h2>
+                        <div class="profile-v2-sub">@<?= e($profileUser['username']) ?> &bull; Member since <?= e($createdAtShort) ?></div>
+                        <div class="identity-badges profile-badges">
+                            <span class="badge owner profile-role-badge">
+                                <i class="bi bi-shield-check me-1"></i><?= ucfirst(e($profileUser['role'])) ?>
+                            </span>
+                            <span class="badge active <?= $statusInfo['cls'] ?>">
+                                <i class="bi bi-circle-fill me-1" style="font-size:.45rem;vertical-align:middle;"></i><?= $statusInfo['label'] ?>
+                            </span>
+                            <?php if ($emailVerified): ?>
+                                <span class="badge verified"><i class="bi bi-patch-check-fill me-1"></i>Email verified</span>
+                            <?php else: ?>
+                                <span class="badge warn"><i class="bi bi-exclamation-triangle-fill me-1"></i>Email unverified</span>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <div class="identity-meta">
-                        <div class="meta-chip">
-                            <div class="m-label">Member since</div>
-                            <div class="m-val"><?= e($createdAtShort) ?></div>
-                        </div>
-                        <div class="meta-chip">
-                            <div class="m-label">Last login</div>
-                            <div class="m-val"><?= e($lastLoginShort) ?></div>
-                        </div>
-                    </div>
-                </div>
+                    <button type="button" class="btn btn-action profile-v2-edit-btn" data-bs-toggle="modal" data-bs-target="#editProfileModal">
+                        <i class="bi bi-pencil-square me-1"></i>Edit profile
+                    </button>
+                </section>
 
-                <!-- ===== MAIN GRID: two equal wide columns ===== -->
-                <div class="layout profile-page-grid">
-                    <!-- LEFT: Account information -->
-                    <div class="panel vl-profile-panel">
+                <!-- 2. TWO CARDS SIDE BY SIDE: ACCOUNT & SECURITY -->
+                <div class="profile-v2-cols">
+                    <!-- Account Card -->
+                    <section class="panel vl-profile-panel profile-v2-card">
                         <div class="panel-head vl-profile-panel-heading">
-                            <h2><i class="bi bi-person-lines-fill me-2"></i>Account information</h2>
+                            <h2><i class="bi bi-person-lines-fill me-2"></i>Account</h2>
                         </div>
-                        <div class="field-grid profile-detail-grid">
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-person me-2"></i>Full name</div>
-                                <div class="field-value profile-detail-value"><?= e($profileUser['full_name']) ?></div>
+                        <div class="profile-v2-rows">
+                            <div class="profile-v2-row">
+                                <div class="profile-v2-row-label">Full name</div>
+                                <div class="profile-v2-row-val"><?= e($profileUser['full_name']) ?></div>
                             </div>
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-at me-2"></i>Username</div>
-                                <div class="field-value mono profile-detail-value profile-mono">@<?= e($profileUser['username']) ?></div>
+                            <div class="profile-v2-row">
+                                <div class="profile-v2-row-label">Username</div>
+                                <div class="profile-v2-row-val">@<?= e($profileUser['username']) ?></div>
                             </div>
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-envelope me-2"></i>Email</div>
-                                <div class="field-value mono profile-detail-value profile-mono" style="word-break:break-all;"><?= e($profileUser['email']) ?></div>
-                            </div>
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-shield me-2"></i>Role</div>
-                                <div class="field-value accent profile-detail-value profile-role-text"><?= ucfirst(e($profileUser['role'])) ?></div>
-                            </div>
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-toggle-on me-2"></i>Status</div>
-                                <div class="field-value profile-detail-value">
-                                    <span class="badge active <?= $statusInfo['cls'] ?>">
-                                        <i class="bi bi-circle-fill me-1" style="font-size:.45rem;vertical-align:middle;"></i><?= $statusInfo['label'] ?>
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-patch-check me-2"></i>Email verified</div>
-                                <div class="field-value profile-detail-value d-flex flex-wrap align-items-center gap-2">
-                                    <?php if ($emailVerified): ?>
-                                        <span class="badge verified"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
-                                    <?php else: ?>
-                                        <span class="badge warn"><i class="bi bi-exclamation-triangle-fill me-1"></i>Not Verified</span>
-                                        <form method="POST" action="profile.php" class="d-inline-block">
+                            <div class="profile-v2-row profile-v2-row--split">
+                                <div class="min-w-0 flex-grow-1">
+                                    <div class="profile-v2-row-label">
+                                        Email &bull;
+                                        <?php if ($emailVerified): ?>
+                                            <span class="text-success fw-semibold">Verified</span>
+                                        <?php else: ?>
+                                            <span class="text-warning fw-semibold">Not verified</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="profile-v2-row-val font-monospace" style="overflow-wrap:anywhere;">
+                                        <?= e($profileUser['email']) ?>
+                                    </div>
+                                    <?php if (!$emailVerified): ?>
+                                        <form method="POST" action="profile.php" class="mt-2">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="action" value="resend_verification">
-                                            <button type="submit" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size:.72rem;">
-                                                <i class="bi bi-send me-1"></i>Verify Now
+                                            <button type="submit" class="btn btn-sm btn-outline-warning" style="min-height:36px;">
+                                                <i class="bi bi-send me-1"></i>Verify now
                                             </button>
                                         </form>
                                     <?php endif; ?>
+                                    <?php if ($hasPendingEmailChange): ?>
+                                        <div class="mt-1 small text-info">
+                                            <i class="bi bi-clock-history me-1"></i>Pending verification: <span class="font-monospace"><?= e($pendingNewEmail) ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
+                                <button type="button" class="btn btn-action profile-v2-inline-btn" data-bs-toggle="modal" data-bs-target="#changeEmailModal">
+                                    <i class="bi bi-pencil-square me-1"></i>Change
+                                </button>
                             </div>
-                            <div class="field-cell profile-detail-row">
-                                <div class="field-label profile-detail-label"><i class="bi bi-calendar-plus me-2"></i>Member since</div>
-                                <div class="field-value profile-detail-value"><?= e($createdAt) ?></div>
-                            </div>
-                            <div class="field-cell profile-detail-row profile-detail-row--last">
-                                <div class="field-label profile-detail-label"><i class="bi bi-clock-history me-2"></i>Last login</div>
-                                <div class="field-value profile-detail-value"><?= e($lastLogin) ?></div>
+                            <div class="profile-v2-row">
+                                <div class="profile-v2-row-label">Last login</div>
+                                <div class="profile-v2-row-val"><?= e($lastLogin) ?></div>
                             </div>
                         </div>
-                    </div>
+                    </section>
 
-                    <!-- RIGHT: Account security -->
-                    <div class="panel vl-profile-panel" id="security">
+                    <!-- Security Card -->
+                    <section class="panel vl-profile-panel profile-v2-card" id="security">
                         <div class="panel-head vl-profile-panel-heading d-flex align-items-center justify-content-between">
-                            <h2><i class="bi bi-shield-lock-fill me-2"></i>Account security</h2>
+                            <h2><i class="bi bi-shield-lock-fill me-2"></i>Security</h2>
                             <span class="badge protected"><i class="bi bi-shield-check me-1"></i>Protected</span>
                         </div>
-                        <div class="sec-body">
-                            <div class="security-cards-stack">
-                                <!-- 1. Password Security Card -->
-                                <div class="sec-item security-card">
-                                    <div class="sec-top security-card-main">
-                                        <div class="security-card-icon security-card-icon--key">
-                                            <i class="bi bi-key-fill"></i>
-                                        </div>
-                                        <div class="security-card-info">
-                                            <div class="sec-title-row security-card-title">
-                                                <span>Password</span>
-                                                <span class="badge set security-badge security-badge--ok"><i class="bi bi-check-circle-fill me-1"></i>Set</span>
-                                            </div>
-                                            <div class="sec-detail security-card-meta">
-                                                <span>Last changed: <?= e($lastUpdated) ?></span>
-                                            </div>
-                                        </div>
+                        <div class="profile-v2-rows">
+                            <div class="profile-v2-row profile-v2-row--split">
+                                <div class="min-w-0">
+                                    <div class="profile-v2-row-title">Password</div>
+                                    <div class="profile-v2-row-sub">Changed <?= e($lastUpdated) ?></div>
+                                </div>
+                                <button type="button" class="btn btn-action profile-v2-inline-btn" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
+                                    <i class="bi bi-pencil-square me-1"></i>Change
+                                </button>
+                            </div>
+
+                            <div class="profile-v2-row profile-v2-row--split">
+                                <div class="min-w-0 flex-grow-1">
+                                    <div class="profile-v2-row-title d-flex align-items-center flex-wrap gap-2">
+                                        <span>Two-step verification</span>
+                                        <span class="vl-new-pill">NEW</span>
                                     </div>
-                                    <div class="security-card-action">
-                                        <button type="button" class="btn btn-action" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
-                                             <i class="bi bi-pencil-square me-1"></i>Change password
-                                        </button>
+                                    <div class="profile-v2-row-sub" id="twoFaStatusText">
+                                        Requires <code>users.two_factor_enabled</code> &amp; login OTP challenge endpoint.
                                     </div>
                                 </div>
-
-                                <!-- 2. Email Security Card -->
-                                <div class="sec-item security-card">
-                                    <div class="sec-top security-card-main">
-                                        <div class="security-card-icon security-card-icon--mail">
-                                            <i class="bi bi-envelope-fill"></i>
-                                        </div>
-                                        <div class="security-card-info">
-                                            <div class="sec-title-row security-card-title">
-                                                <span>Email</span>
-                                                <?php if ($emailVerified): ?>
-                                                    <span class="badge verified security-badge security-badge--ok"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
-                                                <?php else: ?>
-                                                    <span class="badge warn security-badge security-badge--warn"><i class="bi bi-exclamation-triangle-fill me-1"></i>Not Verified</span>
-                                                <?php endif; ?>
-                                            </div>
-                                            <div class="sec-detail mono security-card-meta">
-                                                <span class="font-monospace" style="overflow-wrap:anywhere;"><?= e($profileUser['email']) ?></span>
-                                                <?php if (!$emailVerified): ?>
-                                                    <form method="POST" action="profile.php" class="d-inline-block ms-1">
-                                                        <?= csrf_field() ?>
-                                                        <input type="hidden" name="action" value="resend_verification">
-                                                        <button type="submit" class="btn btn-sm btn-outline-warning py-0 px-2" style="font-size:.7rem;">
-                                                            <i class="bi bi-send me-1"></i>Verify Now
-                                                        </button>
-                                                    </form>
-                                                <?php endif; ?>
-                                                <?php if ($hasPendingEmailChange): ?>
-                                                    <div class="mt-1 small" style="color:var(--vl-info, #38bdf8); font-size:0.75rem;">
-                                                        <i class="bi bi-clock-history me-1"></i>Verification pending for <span class="font-monospace text-info"><?= e($pendingNewEmail) ?></span>
-                                                    </div>
-                                                <?php endif; ?>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="security-card-action">
-                                        <button type="button" class="btn btn-action" data-bs-toggle="modal" data-bs-target="#changeEmailModal">
-                                            <i class="bi bi-pencil-square me-1"></i>Change email
-                                        </button>
-                                    </div>
+                                <div class="form-check form-switch m-0 profile-v2-switch-wrap">
+                                    <input class="form-check-input profile-v2-switch" type="checkbox" role="switch" id="twoFactorSwitch" aria-label="Two-step verification" disabled>
                                 </div>
                             </div>
+
+                            <div class="profile-v2-row">
+                                <div class="profile-v2-row-title d-flex align-items-center flex-wrap gap-2">
+                                    <span>Other sessions</span>
+                                    <span class="vl-new-pill">NEW</span>
+                                </div>
+                                <div class="profile-v2-row-sub mb-3">
+                                    Sign out persistent remembered sessions on other devices.
+                                </div>
+                                <button type="button" class="btn btn-outline-danger profile-v2-wide-btn" data-bs-toggle="modal" data-bs-target="#signOutSessionsModal">
+                                    <i class="bi bi-box-arrow-right me-1"></i>Sign out other sessions
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    </section>
                 </div>
 
-                <!-- ===== RECOMMENDATIONS — full width beneath both ===== -->
-                <div class="panel reco vl-profile-panel mt-4">
-                    <div class="security-overview-box">
-                        <div class="reco-head security-overview-title">
-                            <i class="bi bi-shield-check me-2"></i>Security recommendations
-                        </div>
-                        <div class="reco-grid security-overview-list">
-                            <div class="reco-item security-overview-item">
-                                <i class="bi bi-check2-circle"></i>
-                                <p>Use a strong, unique password of at least 8 characters with letters, numbers, and symbols.</p>
-                            </div>
-                            <div class="reco-item security-overview-item">
-                                <i class="bi bi-shield-lock"></i>
-                                <p>Changing your email requires your current password and a 6-digit one-time confirmation code.</p>
-                            </div>
-                            <div class="reco-item security-overview-item">
-                                <i class="bi bi-activity"></i>
-                                <p>All password and email changes are recorded in the system audit logs for maximum security.</p>
-                            </div>
-                        </div>
+                <!-- 3. RECENT ACTIVITY CARD (FULL WIDTH) -->
+                <section class="panel vl-profile-panel profile-v2-card mt-3">
+                    <div class="panel-head vl-profile-panel-heading d-flex align-items-center justify-content-between">
+                        <h2 class="d-flex align-items-center gap-2">
+                            <i class="bi bi-activity"></i>
+                            <span>Recent activity</span>
+                            <span class="vl-new-pill">NEW</span>
+                        </h2>
                     </div>
-                </div>
+                    <div class="profile-v2-rows">
+                        <?php if (empty($recentActivities)): ?>
+                            <div class="profile-v2-row text-secondary small">No recent security or sign-in activity recorded yet.</div>
+                        <?php else: ?>
+                            <?php foreach ($recentActivities as $act): ?>
+                                <?php
+                                    $actCode  = strtoupper((string)($act['action'] ?? ''));
+                                    $actLabel = $activityLabels[$actCode] ?? ucwords(strtolower(str_replace('_', ' ', $actCode)));
+                                    $actTime  = !empty($act['created_at']) ? date('M j, Y \a\t g:i A', strtotime($act['created_at'])) : 'N/A';
+                                ?>
+                                <div class="profile-v2-row profile-v2-activity-row">
+                                    <span class="fw-medium text-white"><?= e($actLabel) ?></span>
+                                    <span class="text-secondary small"><?= e($actTime) ?></span>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </section>
             </div><!-- /.profile-container -->
 
         </main>
@@ -537,6 +579,74 @@ $currentPage = 'profile';
             <span><?= APP_NAME ?> &copy; <?= date('Y') ?></span>
             <span>Powered by VendoCore IoT Controller</span>
         </footer>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL 0a: EDIT PROFILE
+     ============================================================ -->
+<div class="modal fade modal-security-dialog" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header modal-security-header">
+                <h5 class="modal-title fs-6 fw-bold text-white d-flex align-items-center" id="editProfileModalLabel">
+                    <i class="bi bi-person-lines-fill me-2" style="color:var(--vl-primary);"></i>Edit Profile
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="profile.php" novalidate data-loading="true">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="edit_profile">
+                <div class="modal-body modal-security-body">
+                    <div class="mb-3">
+                        <label for="edit_full_name" class="form-label modal-security-label">Full name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control modal-security-input" id="edit_full_name" name="full_name" value="<?= e($profileUser['full_name']) ?>" maxlength="100" required>
+                    </div>
+                    <div class="mb-1">
+                        <label for="edit_username" class="form-label modal-security-label">Username <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control modal-security-input" id="edit_username" name="username" value="<?= e($profileUser['username']) ?>" pattern="[a-zA-Z0-9_.-]{3,30}" maxlength="30" required>
+                        <div class="form-text text-secondary small">3-30 characters: letters, numbers, dots, underscores, or hyphens.</div>
+                    </div>
+                </div>
+                <div class="modal-footer modal-security-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" style="min-height:44px;" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold" style="min-height:44px;">
+                        <i class="bi bi-check2 me-1"></i>Save changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL 0b: SIGN OUT OTHER SESSIONS CONFIRMATION
+     ============================================================ -->
+<div class="modal fade modal-security-dialog" id="signOutSessionsModal" tabindex="-1" aria-labelledby="signOutSessionsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header modal-security-header">
+                <h5 class="modal-title fs-6 fw-bold text-white d-flex align-items-center" id="signOutSessionsModalLabel">
+                    <i class="bi bi-box-arrow-right me-2 text-danger"></i>Sign Out Other Sessions
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="profile.php" data-loading="true">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="sign_out_other_sessions">
+                <div class="modal-body modal-security-body">
+                    <p class="mb-0 text-slate-300 small">
+                        This will clear all saved &ldquo;Remember me&rdquo; tokens on other browsers and devices and rotate your current session ID. Your current session will stay signed in.
+                    </p>
+                </div>
+                <div class="modal-footer modal-security-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" style="min-height:44px;" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm px-3 fw-semibold" style="min-height:44px;">
+                        <i class="bi bi-box-arrow-right me-1"></i>Sign out other sessions
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -1314,6 +1424,13 @@ $currentPage = 'profile';
             currentPw.classList.add('is-invalid');
             currentPw.focus();
         }
+    }
+    <?php endif; ?>
+
+    <?php if ($openEditProfileModal): ?>
+    var epModalEl = document.getElementById('editProfileModal');
+    if (epModalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(epModalEl).show();
     }
     <?php endif; ?>
 

@@ -7156,3 +7156,201 @@ main.page-content {
     min-width: 0;
     overflow-wrap: anywhere;
 }
+
+
+/* ============================================================
+   My Profile V2 — Reference Layout + VendoLink Design System
+   ============================================================ */
+.profile-container.profile-v2 {
+    max-width: 960px;
+    margin: 0 auto;
+    width: 100%;
+    padding-bottom: 3rem;
+}
+
+.profile-v2-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px;
+    padding: 24px;
+    margin-bottom: 20px;
+}
+
+.profile-v2-who {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+.profile-v2-name {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.profile-v2-sub {
+    color: var(--vl-text-secondary, #94a3b8);
+    font-size: 0.875rem;
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+}
+
+.profile-v2 .btn.profile-v2-edit-btn,
+.profile-v2 .btn.profile-v2-inline-btn,
+.profile-v2 .btn.profile-v2-wide-btn {
+    min-height: 44px !important;
+    width: auto;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.modal-security-dialog .modal-content {
+    background-color: #0f172a;
+    border: 1px solid #1e293b;
+    color: #f8fafc;
+}
+
+.profile-v2-cols {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: stretch;
+}
+
+.profile-v2-card {
+    flex: 1 1 340px;
+    min-width: 0;
+    padding: 20px 24px;
+}
+
+.profile-v2-card .panel-head {
+    padding: 0 0 12px;
+    border-bottom: 1px solid #1e293b;
+}
+
+.profile-v2-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.profile-v2-row {
+    padding: 14px 0;
+    border-bottom: 1px solid #1e293b;
+    min-width: 0;
+}
+
+.profile-v2-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 4px;
+}
+
+.profile-v2-row--split {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.profile-v2-row-label {
+    font-size: 0.78rem;
+    color: var(--vl-text-secondary, #94a3b8);
+}
+
+.profile-v2-row-val {
+    margin-top: 4px;
+    font-weight: 500;
+    color: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.profile-v2-row-title {
+    font-weight: 600;
+    color: #ffffff;
+}
+
+.profile-v2-row-sub {
+    font-size: 0.8rem;
+    color: var(--vl-text-secondary, #94a3b8);
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+
+.profile-v2-activity-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.vl-new-pill {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(14, 165, 233, 0.2);
+    color: #38bdf8;
+    border: 1px solid rgba(14, 165, 233, 0.35);
+    letter-spacing: 0.03em;
+}
+
+.profile-v2-switch-wrap {
+    min-width: 52px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+}
+
+.profile-v2-switch {
+    width: 48px !important;
+    height: 26px !important;
+    cursor: not-allowed;
+}
+
+.profile-v2 .btn.profile-v2-wide-btn {
+    width: 100%;
+}
+
+@media (max-width: 600px) {
+    .profile-v2-header {
+        flex-direction: column;
+        text-align: center;
+        padding: 18px 16px;
+        gap: 14px;
+    }
+
+    .profile-v2-who {
+        flex: none;
+        width: 100%;
+    }
+
+    .profile-v2-header .profile-badges {
+        justify-content: center;
+    }
+
+    .profile-v2 .btn.profile-v2-edit-btn {
+        width: 100%;
+    }
+
+    .profile-v2-cols {
+        gap: 14px;
+    }
+
+    .profile-v2-card {
+        flex-basis: 100%;
+        padding: 16px;
+    }
+
+    .profile-v2-row--split {
+        flex-wrap: wrap;
+    }
+}
