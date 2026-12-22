@@ -87,14 +87,40 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="auth-form-panel">
         <div class="auth-form-container">
 
-            <!-- Mobile logo -->
-            <div class="auth-mobile-logo d-lg-none mb-4">
-                <i class="bi bi-cpu-fill me-2"></i>
-                <span>Vendo<strong>Link</strong></span>
+            <!-- Mobile & tablet branding header (matches desktop split panel, seamless 1024px handoff) -->
+            <div class="auth-mobile-brand-wrap">
+                <div class="auth-mobile-brand-head">
+                    <div class="auth-mobile-brand-icon">
+                        <i class="bi bi-cpu-fill"></i>
+                    </div>
+                    <div>
+                        <div class="auth-mobile-brand-title">Vendo<span>Link</span></div>
+                        <p class="auth-mobile-brand-tagline">IoT Monitoring &amp; Sales Audit System</p>
+                    </div>
+                </div>
+                <div class="auth-mobile-features">
+                    <div class="auth-mobile-feature-pill">
+                        <i class="bi bi-activity"></i>
+                        <span>Real-time Monitoring</span>
+                    </div>
+                    <div class="auth-mobile-feature-pill">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Sales Analytics</span>
+                    </div>
+                    <div class="auth-mobile-feature-pill">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Role-Based Access</span>
+                    </div>
+                    <div class="auth-mobile-feature-pill">
+                        <i class="bi bi-bell"></i>
+                        <span>Instant Alerts</span>
+                    </div>
+                </div>
             </div>
 
-            <h2 class="auth-form-title">Welcome back</h2>
-            <p class="auth-form-subtitle">Sign in to your VendoLink account</p>
+            <div class="auth-form-card">
+                <h2 class="auth-form-title">Welcome back</h2>
+                <p class="auth-form-subtitle">Sign in to your VendoLink account</p>
 
             <!-- Flash Messages -->
             <?php if (isset($_GET['logged_out'])): ?>
@@ -203,6 +229,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <i class="bi bi-shield-lock me-1"></i>
                     Secured with bcrypt encryption &amp; CSRF protection
                 </div>
+            </div>
             </div>
 
         </div>
