@@ -515,21 +515,6 @@ $currentPage = 'profile';
                                 </button>
                             </div>
 
-                            <div class="profile-v2-row profile-v2-row--split">
-                                <div class="min-w-0 flex-grow-1">
-                                    <div class="profile-v2-row-title d-flex align-items-center flex-wrap gap-2">
-                                        <span>Two-step verification</span>
-                                        <span class="vl-new-pill">NEW</span>
-                                    </div>
-                                    <div class="profile-v2-row-sub" id="twoFaStatusText">
-                                        Requires <code>users.two_factor_enabled</code> &amp; login OTP challenge endpoint.
-                                    </div>
-                                </div>
-                                <div class="form-check form-switch m-0 profile-v2-switch-wrap">
-                                    <input class="form-check-input profile-v2-switch" type="checkbox" role="switch" id="twoFactorSwitch" aria-label="Two-step verification" disabled>
-                                </div>
-                            </div>
-
                             <div class="profile-v2-row">
                                 <div class="profile-v2-row-title d-flex align-items-center flex-wrap gap-2">
                                     <span>Other sessions</span>
