@@ -89,6 +89,7 @@ $currentPage = 'change_password';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- VendoLink CSS -->
     <link rel="stylesheet" href="<?= ASSETS_URL ?>/css/app.css?v=<?= e((string) filemtime(ROOT_PATH . '/assets/css/app.css')) ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= ASSETS_URL ?>/images/favicon.svg?v=<?= e((string) filemtime(ROOT_PATH . '/assets/images/favicon.svg')) ?>">
 </head>
 <body class="dashboard-body">
 
@@ -197,7 +198,7 @@ $currentPage = 'change_password';
         
         <!-- Page Footer -->
         <footer class="app-footer">
-            <span><?= APP_NAME ?> v<?= APP_VERSION ?> &copy; <?= date('Y') ?></span>
+            <span><?= APP_NAME ?> &copy; <?= date('Y') ?></span>
             <span>Powered by VendoCore IoT Controller</span>
         </footer>
     </div>

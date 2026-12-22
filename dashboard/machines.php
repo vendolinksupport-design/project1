@@ -224,6 +224,7 @@ function runtime_clock_label(int $seconds): string {
             }
         }
     </style>
+    <link rel="icon" type="image/svg+xml" href="<?= ASSETS_URL ?>/images/favicon.svg?v=<?= e((string) filemtime(ROOT_PATH . '/assets/images/favicon.svg')) ?>">
 </head>
 <body class="dashboard-body">
 <div class="app-shell">

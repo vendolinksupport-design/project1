@@ -4489,7 +4489,7 @@ main.content-wrapper {
 .profile-page-grid,
 .layout.profile-page-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
     gap: 24px;
     align-items: stretch;
     margin-bottom: 24px;
@@ -4656,7 +4656,7 @@ main.content-wrapper {
 
 .security-cards-stack {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 16px;
     width: 100%;
     max-width: 100%;
@@ -4733,7 +4733,8 @@ main.content-wrapper {
     color: var(--vl-text-primary);
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
     margin-bottom: 4px;
 }
 
@@ -4752,7 +4753,8 @@ main.content-wrapper {
 .sec-detail.mono,
 .security-card-meta .font-monospace {
     font-family: var(--vl-font-mono, monospace);
-    word-break: break-all;
+    overflow-wrap: anywhere;
+    word-break: normal;
     color: var(--vl-text-muted);
 }
 

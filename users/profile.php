@@ -306,6 +306,7 @@ $currentPage = 'profile';
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= ASSETS_URL ?>/css/app.css?v=<?= e((string) filemtime(ROOT_PATH . '/assets/css/app.css')) ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= ASSETS_URL ?>/images/favicon.svg?v=<?= e((string) filemtime(ROOT_PATH . '/assets/images/favicon.svg')) ?>">
 </head>
 <body class="dashboard-body">
 <div class="app-shell">
@@ -326,11 +327,6 @@ $currentPage = 'profile';
                 <div>
                     <h1 class="page-title"><i class="bi bi-person-circle me-2"></i>My Profile</h1>
                     <p class="page-subtitle">Account details and security settings.</p>
-                </div>
-                <div class="page-header-actions">
-                    <a href="<?= BASE_URL ?>/dashboard/index.php" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-speedometer2 me-1"></i>Dashboard
-                    </a>
                 </div>
             </div>
 
@@ -538,7 +534,7 @@ $currentPage = 'profile';
         
         <!-- Page Footer -->
         <footer class="app-footer">
-            <span><?= APP_NAME ?> v<?= APP_VERSION ?> &copy; <?= date('Y') ?></span>
+            <span><?= APP_NAME ?> &copy; <?= date('Y') ?></span>
             <span>Powered by VendoCore IoT Controller</span>
         </footer>
     </div>
