@@ -78,8 +78,6 @@ require_once __DIR__ . '/../includes/header.php';
                     <span>Full Customer Dashboard Access</span>
                 </div>
             </div>
-
-            <div class="brand-version">v<?= APP_VERSION ?></div>
         </div>
     </div>
 

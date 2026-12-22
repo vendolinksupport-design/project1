@@ -480,7 +480,7 @@ $currentPage = 'settings';
 
         <!-- Page Footer -->
         <footer class="app-footer">
-            <span><?= APP_NAME ?> v<?= APP_VERSION ?> &copy; <?= date('Y') ?></span>
+            <span><?= APP_NAME ?> &copy; <?= date('Y') ?></span>
             <span>Powered by VendoCore IoT Controller</span>
         </footer>
     </div>
