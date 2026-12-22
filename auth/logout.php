@@ -29,12 +29,17 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // 2. Invalidate remember-me token in DB for the active user
-$userId = $_SESSION['user_id'] ?? null;
+$userId     = $_SESSION['user_id'] ?? null;
+$allDevices = !empty($_GET['all_devices']) || !empty($_POST['all_devices']);
 if (!empty($userId)) {
     try {
         $userModel = new User();
         $userModel->clearRememberMeToken((int)$userId);
-        log_activity('LOGOUT', 'User logged out.', (int)$userId);
+        if ($allDevices) {
+            log_activity('LOGOUT_ALL_DEVICES', 'User signed out across all remembered devices.', (int)$userId);
+        } else {
+            log_activity('LOGOUT', 'User logged out.', (int)$userId);
+        }
     } catch (Exception $e) {
         // Non-fatal
     }

@@ -390,10 +390,13 @@ $currentPage = 'profile';
 <body class="dashboard-body">
 <div class="app-shell">
 
-    <?php require_once __DIR__ . '/../views/layouts/sidebar.php'; ?>
+    <?php
+        $isInternalRole = has_role([ROLE_ADMIN, ROLE_SUPPORT]);
+        require_once __DIR__ . '/../views/layouts/' . ($isInternalRole ? 'admin_sidebar.php' : 'sidebar.php');
+    ?>
 
     <div class="main-content" id="mainContent">
-        <?php require_once __DIR__ . '/../views/layouts/topnav.php'; ?>
+        <?php require_once __DIR__ . '/../views/layouts/' . ($isInternalRole ? 'admin_topnav.php' : 'topnav.php'); ?>
 
         <main class="page-content" id="pageContent">
 
@@ -510,6 +513,21 @@ $currentPage = 'profile';
                                 <button type="button" class="btn btn-action profile-v2-inline-btn" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
                                     <i class="bi bi-pencil-square me-1"></i>Change
                                 </button>
+                            </div>
+
+                            <div class="profile-v2-row profile-v2-row--split">
+                                <div class="min-w-0 flex-grow-1">
+                                    <div class="profile-v2-row-title d-flex align-items-center flex-wrap gap-2">
+                                        <span>Two-step verification</span>
+                                        <span class="vl-new-pill">NEW</span>
+                                    </div>
+                                    <div class="profile-v2-row-sub" id="twoFaStatusText">
+                                        Requires <code>users.two_factor_enabled</code> &amp; login OTP challenge endpoint.
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch m-0 profile-v2-switch-wrap">
+                                    <input class="form-check-input profile-v2-switch" type="checkbox" role="switch" id="twoFactorSwitch" aria-label="Two-step verification" disabled>
+                                </div>
                             </div>
 
                             <div class="profile-v2-row">

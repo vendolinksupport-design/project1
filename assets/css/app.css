@@ -7354,3 +7354,138 @@ main.page-content {
         flex-wrap: wrap;
     }
 }
+
+
+/* ============================================================
+   Shared Sign-Out Overlay (Owner & Admin)
+   ============================================================ */
+.vl-logout-dialog {
+    max-width: 360px;
+    width: calc(100% - 24px);
+    margin: 1.5rem auto;
+}
+
+.vl-logout-sheet {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 16px;
+    padding: 24px;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+}
+
+.vl-logout-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.vl-logout-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+
+.vl-logout-title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #ffffff;
+}
+
+.vl-logout-desc {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+    color: var(--vl-text-secondary, #94a3b8);
+}
+
+.vl-logout-check-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 14px;
+    background: #1e293b;
+    border-radius: 10px;
+    cursor: pointer;
+    margin: 0;
+}
+
+.vl-logout-checkbox {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #0ea5e9;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.vl-logout-check-text {
+    flex: 1;
+    font-size: 0.8125rem;
+    color: #f1f5f9;
+}
+
+.vl-logout-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.vl-logout-cancel,
+.vl-logout-submit {
+    flex: 1;
+    min-height: 46px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.vl-logout-cancel {
+    border: 1px solid #475569;
+    background: transparent;
+    color: #e2e8f0;
+    font-weight: 500;
+}
+
+.vl-logout-cancel:hover {
+    background: rgba(148, 163, 184, 0.1);
+    color: #ffffff;
+}
+
+.vl-logout-submit {
+    font-weight: 600;
+}
+
+@media (max-width: 480px) {
+    #logoutConfirmModal.vl-logout-modal {
+        padding: 0 !important;
+    }
+
+    #logoutConfirmModal .modal-dialog.vl-logout-dialog {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        min-height: 100% !important;
+        display: flex !important;
+        align-items: flex-end !important;
+    }
+
+    .vl-logout-sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        border-radius: 20px 20px 0 0 !important;
+        border-bottom: 0 !important;
+    }
+}
