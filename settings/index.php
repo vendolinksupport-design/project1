@@ -455,6 +455,14 @@ $currentPage = 'settings';
                                     <i class="bi bi-headset me-1"></i><?= term('customer_support') ?>
                                 </button>
                             </div>
+                            <div class="border-top border-secondary border-opacity-25 pt-3 d-flex flex-wrap align-items-center gap-3 small">
+                                <a href="<?= BASE_URL ?>/terms.php" class="text-info text-decoration-none">
+                                    <i class="bi bi-journal-check me-1"></i>Terms &amp; Conditions
+                                </a>
+                                <a href="<?= BASE_URL ?>/privacy.php" class="text-info text-decoration-none">
+                                    <i class="bi bi-shield-lock me-1"></i>Privacy Policy (RA 10173)
+                                </a>
+                            </div>
                         </section>
                     </div>
 

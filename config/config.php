@@ -177,7 +177,7 @@ date_default_timezone_set('Asia/Manila');
 define('HEARTBEAT_TIMEOUT_SECONDS', 60);
 
 // ============================================================
-// Error Reporting
+// Error Reporting & HTTP Security Headers
 // ============================================================
 if (APP_ENV === 'development') {
     error_reporting(E_ALL);
@@ -187,6 +187,13 @@ if (APP_ENV === 'development') {
     ini_set('display_errors', '0');
     ini_set('log_errors', '1');
     ini_set('error_log', ROOT_PATH . '/logs/php_errors.log');
+}
+
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 }
 
 // Canonical Terminology Dictionary

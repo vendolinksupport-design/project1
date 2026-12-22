@@ -223,9 +223,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="mb-2 text-slate-300">
                     Don't have an account? <a href="<?= BASE_URL ?>/auth/register.php" class="auth-link fw-bold ms-1">Create Owner Account</a>
                 </div>
-                <div>
+                <div class="mb-2">
                     <i class="bi bi-shield-lock me-1"></i>
                     Secured with bcrypt encryption &amp; CSRF protection
+                </div>
+                <div class="small">
+                    <a href="<?= BASE_URL ?>/terms.php" class="auth-link">Terms &amp; Conditions</a>
+                    <span class="text-secondary mx-2">&bull;</span>
+                    <a href="<?= BASE_URL ?>/privacy.php" class="auth-link">Privacy Policy (RA 10173)</a>
                 </div>
             </div>
             </div>
