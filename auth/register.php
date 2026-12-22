@@ -86,13 +86,15 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Right form panel -->
     <div class="auth-form-panel">
         <div class="auth-form-container">
+            <div class="auth-form-card">
+                <div class="auth-mobile-brand-wrap">
+                    <div class="auth-mobile-brand-icon">
+                        <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="48" height="48">
+                    </div>
+                    <div class="auth-mobile-brand-title">Create your Vendo<span>Link</span> account</div>
+                </div>
 
-            <div class="auth-mobile-logo d-lg-none mb-4">
-                <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="28" height="28" class="me-2">
-                <span>Vendo<strong>Link</strong></span>
-            </div>
-
-            <h2 class="auth-form-title">Create Customer Account</h2>
+                <h2 class="auth-form-title">Create Customer Account</h2>
             <p class="auth-form-subtitle">Register to manage your VendoLink machines</p>
 
             <?= render_flash() ?>
@@ -235,6 +237,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <i class="bi bi-shield-lock me-1"></i>
                     Self-registration is for VendoLink system owners only
                 </div>
+            </div>
             </div>
 
         </div>

@@ -269,8 +269,8 @@ a:hover { color: var(--vl-primary-dark); }
         max-width: 480px;
     }
 
-    .auth-form-title,
-    .auth-form-subtitle {
+    .auth-wrapper:not(.auth-wrapper-centered) .auth-form-title,
+    .auth-wrapper:not(.auth-wrapper-centered) .auth-form-subtitle {
         display: none;
     }
 

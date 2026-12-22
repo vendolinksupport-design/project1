@@ -38,20 +38,18 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="auth-wrapper auth-wrapper-centered">
     <div class="auth-form-panel auth-panel-full">
         <div class="auth-form-container auth-compact">
+            <div class="auth-form-card">
+                <!-- Back link -->
+                <a href="<?= BASE_URL ?>/auth/login.php" class="auth-back-link mb-4 d-inline-flex">
+                    <i class="bi bi-arrow-left me-2"></i>Back to Sign In
+                </a>
 
-            <!-- Back link -->
-            <a href="<?= BASE_URL ?>/auth/login.php" class="auth-back-link mb-4 d-inline-flex">
-                <i class="bi bi-arrow-left me-2"></i>Back to Sign In
-            </a>
-
-            <!-- Icon header -->
-            <div class="auth-icon-header">
-                <div class="auth-icon-circle">
-                    <i class="bi bi-envelope-at"></i>
+                <!-- VL Icon header -->
+                <div class="text-center">
+                    <img src="<?= ASSETS_URL ?>/images/logo-icon.svg" alt="VendoLink" width="48" height="48">
                 </div>
-            </div>
 
-            <h2 class="auth-form-title text-center mt-3">Forgot Password?</h2>
+                <h2 class="auth-form-title text-center mt-3">Forgot Password?</h2>
             <p class="auth-form-subtitle text-center">
                 Enter your registered email address and we'll send you a password reset link.
             </p>
@@ -93,6 +91,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="auth-footer-text mt-4 text-center">
                 <i class="bi bi-info-circle me-1"></i>
                 Reset links expire after <strong>1 hour</strong> for security.
+            </div>
             </div>
 
         </div>
