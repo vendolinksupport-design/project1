@@ -367,14 +367,6 @@ $currentPage = 'settings';
                                 </div>
                             <?php endforeach; ?>
 
-                            <div class="d-flex flex-wrap align-items-center gap-2 pt-2">
-                                <button type="button" id="testNotifButton" class="btn btn-outline-info btn-sm" data-endpoint="<?= BASE_URL ?>/api/notifications.php" data-csrf="<?= e(csrf_token()) ?>">
-                                    <i class="bi bi-bell me-1"></i><span>Send test notification</span>
-                                </button>
-                                <button type="reset" class="btn btn-outline-secondary btn-sm">
-                                    Undo my changes
-                                </button>
-                            </div>
                         </section>
                     </div>
 
@@ -619,30 +611,7 @@ $currentPage = 'settings';
         });
     }
 
-    // 4. Test Notification Button
-    document.getElementById('testNotifButton')?.addEventListener('click', async function(e) {
-        var b = e.currentTarget, s = b.querySelector('span');
-        b.disabled = true;
-        s.textContent = 'Sending...';
-        try {
-            var r = await fetch(b.dataset.endpoint, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' },
-                body: new URLSearchParams({ action: 'test_notification', csrf_token: b.dataset.csrf })
-            });
-            var d = await r.json();
-            if (!r.ok || !d.success) throw new Error(d.error || 'Could not create test notification');
-            window.VendoLink?.toast('Test notification sent!', 'info', 5000);
-            if (window.VendoLink?.LiveSync?.playAlertChime) window.VendoLink.LiveSync.playAlertChime(false);
-            s.textContent = 'Send test notification';
-        } catch (err) {
-            window.VendoLink?.toast(err.message || 'Could not create test notification.', 'danger', 5000);
-            s.textContent = 'Try again';
-        } finally {
-            b.disabled = false;
-        }
-    });
+
 
     // 5. Support Copy Actions
     function copyToClipboard(text, btnEl, textEl, defaultLabel) {
