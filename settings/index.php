@@ -209,11 +209,6 @@ $currentPage = 'settings';
                         Your business, alerts and data in one place.
                     </p>
                 </div>
-                <div class="page-header-actions">
-                    <a href="<?= BASE_URL ?>/dashboard/index.php" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-speedometer2 me-1"></i>Dashboard
-                    </a>
-                </div>
             </div>
 
             <!-- 4-Section Settings Layout -->
