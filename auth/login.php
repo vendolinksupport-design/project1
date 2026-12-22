@@ -101,19 +101,19 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="auth-mobile-features">
                     <div class="auth-mobile-feature-pill">
                         <i class="bi bi-activity"></i>
-                        <span>Real-time Monitoring</span>
+                        <span>Real-time Machine Monitoring</span>
                     </div>
                     <div class="auth-mobile-feature-pill">
                         <i class="bi bi-graph-up-arrow"></i>
-                        <span>Sales Analytics</span>
+                        <span>Sales Analytics &amp; Reporting</span>
                     </div>
                     <div class="auth-mobile-feature-pill">
                         <i class="bi bi-shield-check"></i>
-                        <span>Role-Based Access</span>
+                        <span>Secure Role-Based Access</span>
                     </div>
                     <div class="auth-mobile-feature-pill">
                         <i class="bi bi-bell"></i>
-                        <span>Instant Alerts</span>
+                        <span>Instant Alerts &amp; Notifications</span>
                     </div>
                 </div>
             </div>
