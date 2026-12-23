@@ -547,40 +547,33 @@ function runtime_clock_label(int $seconds): string {
                                                     </button>
 
                                                     <!-- Floating Overlay: Select New Icon Popover -->
-                                                    <div id="out<?= $outletNum ?>Overlay" onclick="if(window.event)window.event.stopPropagation();" class="icon-overlay-popover hidden-popover position-absolute p-2.5 rounded-3 border border-cyan-500 border-opacity-50 shadow-lg" style="top: 50px; left: 0; width: min(240px, calc(100vw - 2.5rem)) !important; min-width: 0 !important; max-width: calc(100vw - 2.5rem) !important; z-index: 1050; background: #0b1324 !important;">
-                                                        <div class="d-flex align-items-center justify-content-between pb-1.5 mb-2 border-bottom border-secondary border-opacity-25" style="font-size: 0.72rem;">
-                                                            <span class="fw-bold text-info d-flex align-items-center gap-1 font-monospace">
-                                                                <i class="bi bi-palette"></i> Select New Icon
+                                                    <div id="out<?= $outletNum ?>Overlay" onclick="if(window.event)window.event.stopPropagation();" class="icon-overlay-popover hidden-popover position-absolute" style="top: 52px; left: 0; z-index: 1050;">
+                                                        <div class="icon-overlay-header">
+                                                            <span class="icon-overlay-title">
+                                                                <i class="bi bi-palette"></i>
+                                                                <span>Select New Icon</span>
                                                             </span>
-                                                            <button type="button" onclick="closeIconOverlay(<?= $outletNum ?>)" class="btn btn-sm btn-link text-muted p-0 text-decoration-none">
-                                                                <i class="bi bi-x-lg" style="font-size: 0.7rem;"></i>
+                                                            <button type="button" onclick="closeIconOverlay(<?= $outletNum ?>)" class="icon-overlay-close" aria-label="Close icon selector">
+                                                                <i class="bi bi-x-lg"></i>
                                                             </button>
                                                         </div>
-                                                        <div class="row g-1" style="margin: 0;">
-                                                            <div class="col-6 p-1">
-                                                                <button type="button" data-icon-key="water" onclick="selectOutletIcon(<?= $outletNum ?>, 'water')" class="btn btn-sm w-100 d-flex align-items-center gap-1.5 p-1.5 rounded-2 text-start icon-tab-opt <?= $serviceIcon === 'water' ? 'btn-info text-dark fw-bold' : 'btn-dark text-slate-300 border border-secondary border-opacity-25' ?>" style="font-size: 0.75rem;">
-                                                                    <i class="bi bi-droplet-fill fs-6"></i>
-                                                                    <span>Water</span>
-                                                                </button>
-                                                            </div>
-                                                            <div class="col-6 p-1">
-                                                                <button type="button" data-icon-key="soap" onclick="selectOutletIcon(<?= $outletNum ?>, 'soap')" class="btn btn-sm w-100 d-flex align-items-center gap-1.5 p-1.5 rounded-2 text-start icon-tab-opt <?= $serviceIcon === 'soap' ? 'btn-warning text-dark fw-bold' : 'btn-dark text-slate-300 border border-secondary border-opacity-25' ?>" style="font-size: 0.75rem;">
-                                                                    <i class="bi bi-stars fs-6"></i>
-                                                                    <span>Soap</span>
-                                                                </button>
-                                                            </div>
-                                                            <div class="col-6 p-1">
-                                                                <button type="button" data-icon-key="tire_air" onclick="selectOutletIcon(<?= $outletNum ?>, 'tire_air')" class="btn btn-sm w-100 d-flex align-items-center gap-1.5 p-1.5 rounded-2 text-start icon-tab-opt <?= $serviceIcon === 'tire_air' ? 'btn-info text-dark fw-bold' : 'btn-dark text-slate-300 border border-secondary border-opacity-25' ?>" style="font-size: 0.75rem;">
-                                                                    <i class="bi bi-speedometer2 fs-6"></i>
-                                                                    <span>Tire Air</span>
-                                                                </button>
-                                                            </div>
-                                                            <div class="col-6 p-1">
-                                                                <button type="button" data-icon-key="blower" onclick="selectOutletIcon(<?= $outletNum ?>, 'blower')" class="btn btn-sm w-100 d-flex align-items-center gap-1.5 p-1.5 rounded-2 text-start icon-tab-opt <?= $serviceIcon === 'blower' ? 'btn-warning text-dark fw-bold' : 'btn-dark text-slate-300 border border-secondary border-opacity-25' ?>" style="font-size: 0.75rem;">
-                                                                    <i class="bi bi-wind fs-6"></i>
-                                                                    <span>Blower</span>
-                                                                </button>
-                                                            </div>
+                                                        <div class="icon-overlay-grid">
+                                                            <button type="button" data-icon-key="water" onclick="selectOutletIcon(<?= $outletNum ?>, 'water')" class="btn btn-sm icon-tab-opt <?= $serviceIcon === 'water' ? 'btn-info fw-semibold' : 'btn-dark text-slate-300' ?>">
+                                                                <i class="bi bi-droplet-fill"></i>
+                                                                <span>Water</span>
+                                                            </button>
+                                                            <button type="button" data-icon-key="soap" onclick="selectOutletIcon(<?= $outletNum ?>, 'soap')" class="btn btn-sm icon-tab-opt <?= $serviceIcon === 'soap' ? 'btn-warning fw-semibold' : 'btn-dark text-slate-300' ?>">
+                                                                <i class="bi bi-stars"></i>
+                                                                <span>Soap</span>
+                                                            </button>
+                                                            <button type="button" data-icon-key="tire_air" onclick="selectOutletIcon(<?= $outletNum ?>, 'tire_air')" class="btn btn-sm icon-tab-opt <?= $serviceIcon === 'tire_air' ? 'btn-info fw-semibold' : 'btn-dark text-slate-300' ?>">
+                                                                <i class="bi bi-speedometer2"></i>
+                                                                <span>Tire Air</span>
+                                                            </button>
+                                                            <button type="button" data-icon-key="blower" onclick="selectOutletIcon(<?= $outletNum ?>, 'blower')" class="btn btn-sm icon-tab-opt <?= $serviceIcon === 'blower' ? 'btn-warning fw-semibold' : 'btn-dark text-slate-300' ?>">
+                                                                <i class="bi bi-wind"></i>
+                                                                <span>Blower</span>
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -879,9 +872,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 const btnKey = btn.dataset.iconKey;
                 const btnTmpl = iconTemplates[btnKey];
                 if (btnKey === iconKey) {
-                    btn.className = 'btn btn-sm w-100 d-flex align-items-center gap-1.5 p-1.5 rounded-2 text-start icon-tab-opt ' + (btnTmpl ? btnTmpl.activeClass : 'btn-info text-dark fw-bold');
+                    btn.className = 'btn btn-sm icon-tab-opt ' + (btnTmpl ? btnTmpl.activeClass : 'btn-info fw-semibold');
                 } else {
-                    btn.className = 'btn btn-sm w-100 d-flex align-items-center gap-1.5 p-1.5 rounded-2 text-start icon-tab-opt btn-dark text-slate-300 border border-secondary border-opacity-25';
+                    btn.className = 'btn btn-sm icon-tab-opt btn-dark text-slate-300';
                 }
             });
         }

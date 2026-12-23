@@ -7489,3 +7489,101 @@ main.page-content {
         border-bottom: 0 !important;
     }
 }
+
+
+/* ============================================================
+   Outlet Icon Picker Popover (Machines Page)
+   ============================================================ */
+.icon-overlay-popover {
+    width: min(260px, calc(100vw - 2.5rem));
+    background: #0f172a;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.72);
+}
+
+.icon-overlay-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #1e293b;
+}
+
+.icon-overlay-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #38bdf8;
+}
+
+.icon-overlay-close {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    cursor: pointer;
+}
+
+.icon-overlay-close:hover {
+    background: #1e293b;
+    color: #ffffff;
+}
+
+.icon-overlay-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.icon-overlay-popover .icon-tab-opt {
+    width: 100%;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    text-align: left;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.icon-overlay-popover .icon-tab-opt i {
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+
+.icon-overlay-popover .icon-tab-opt.btn-dark {
+    background: #162033;
+    border: 1px solid #23314d;
+    color: #cbd5e1;
+}
+
+.icon-overlay-popover .icon-tab-opt.btn-dark:hover {
+    border-color: #475569;
+    background: #1b2840;
+    color: #ffffff;
+}
+
+.icon-overlay-popover .icon-tab-opt.btn-info {
+    background: rgba(14, 165, 233, 0.16) !important;
+    border: 1px solid rgba(56, 189, 248, 0.55) !important;
+    color: #38bdf8 !important;
+}
+
+.icon-overlay-popover .icon-tab-opt.btn-warning {
+    background: rgba(245, 158, 11, 0.14) !important;
+    border: 1px solid rgba(251, 191, 36, 0.5) !important;
+    color: #fbbf24 !important;
+}
