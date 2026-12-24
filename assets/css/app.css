@@ -68,6 +68,12 @@
     /* Transitions */
     --transition: 0.22s ease;
     --transition-fast: 0.15s ease;
+
+    /* Surface-derived Skeleton Shimmer Tokens */
+    --vl-skel-tone: #21262D;
+    --vl-skel-hi:   rgba(140, 165, 200, 0.22);
+    --vl-skel-tone: color-mix(in oklab, var(--vl-surface-1) 88%, var(--vl-text-primary) 12%);
+    --vl-skel-hi:   color-mix(in oklab, var(--vl-surface-1) 70%, var(--vl-text-primary) 30%);
 }
 
 [data-theme="light"] {
@@ -111,6 +117,12 @@
     --bs-border-color:    var(--vl-border);
     --bs-secondary-color: var(--vl-text-secondary);
     --bs-tertiary-bg:     var(--vl-surface-2);
+
+    /* Surface-derived Skeleton Shimmer Tokens */
+    --vl-skel-tone: #E2E5EB;
+    --vl-skel-hi:   rgba(255, 255, 255, 0.78);
+    --vl-skel-tone: color-mix(in oklab, var(--vl-surface-1) 86%, var(--vl-text-primary) 14%);
+    --vl-skel-hi:   color-mix(in oklab, #FFFFFF 82%, var(--vl-surface-1) 18%);
 }
 
 /* ----------------------------------------------------------------
@@ -8085,4 +8097,769 @@ select.form-select::picker-icon,
 [data-theme="light"] .border-slate-800,
 [data-theme="light"] .border-slate-700 {
     border-color: var(--vl-border) !important;
+}
+
+/* ============================================================
+   Fast Site Entry Loading Animation (Logo -> VL -> VendoLink)
+   ============================================================ */
+html[data-vl-loading="1"] body {
+    overflow: hidden !important;
+    background: var(--vl-bg) !important;
+}
+
+html[data-vl-loading="1"] body > *:not(#vlEntryLoader) {
+    opacity: 0 !important;
+}
+
+.vl-entry-loader {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 99999;
+    display: grid;
+    place-items: center;
+    padding: 0 1rem;
+    background: var(--vl-bg);
+    overscroll-behavior: none;
+    transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vl-entry-loader.is-hidden {
+    opacity: 0;
+    transform: scale(1.015);
+    pointer-events: none;
+}
+
+.vl-morph-center {
+    display: grid;
+    place-items: center;
+    max-width: 100%;
+}
+
+.vl-entry-logo {
+    grid-area: 1 / 1;
+    width: clamp(56px, 12vw, 72px);
+    height: clamp(56px, 12vw, 72px);
+    border-radius: clamp(14px, 3vw, 18px);
+    overflow: hidden;
+    opacity: 0;
+    transform: scale(0.92);
+    transition:
+        opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vl-entry-logo svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.vl-entry-loader.is-logo-in .vl-entry-logo {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.vl-entry-loader.is-text-vl .vl-entry-logo {
+    opacity: 0;
+    transform: scale(0.86);
+    pointer-events: none;
+}
+
+.vl-morph-wordmark {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    max-width: 100%;
+    font-family: var(--vl-font-sans);
+    font-size: clamp(1.75rem, 6.5vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -0.028em;
+    line-height: 1.08;
+    opacity: 0;
+    transform: scale(0.96);
+    pointer-events: none;
+    user-select: none;
+    transition:
+        opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vl-entry-loader.is-text-vl .vl-morph-wordmark {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.vl-morph-lead-v {
+    color: var(--vl-text-primary);
+}
+
+.vl-morph-lead-l {
+    color: var(--vl-info);
+}
+
+.vl-morph-expand {
+    display: inline-grid;
+    grid-template-columns: 0fr;
+    overflow: hidden;
+    vertical-align: baseline;
+    transition: grid-template-columns 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vl-morph-expand > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.36s ease 0.08s;
+}
+
+.vl-entry-loader.is-text-full .vl-morph-expand {
+    grid-template-columns: 1fr;
+}
+
+.vl-entry-loader.is-text-full .vl-morph-expand > span {
+    opacity: 1;
+}
+
+@keyframes vlPageReveal {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes vlAuthCardRise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-vl-loading="1"]):not([data-vl-autorefresh="1"]) main.page-content,
+    html:not([data-vl-loading="1"]):not([data-vl-autorefresh="1"]) main.content-wrapper {
+        animation: vlPageReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html:not([data-vl-loading="1"]):not([data-vl-autorefresh="1"]) .auth-form-card {
+        animation: vlAuthCardRise 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vl-entry-loader,
+    .vl-entry-logo,
+    .vl-morph-wordmark,
+    .vl-morph-expand,
+    .vl-morph-expand > span {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+    }
+}
+
+/* ============================================================
+   Cross-Document Smooth Transitions & Mobile Overscroll Guard
+   ============================================================ */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+}
+
+html:has(body.dashboard-body),
+body.dashboard-body {
+    overscroll-behavior-y: contain;
+}
+
+/* ============================================================
+   Minimal Surface-Tension Liquid Pull-to-Refresh
+   ============================================================ */
+.vl-pull-refresh {
+    position: sticky;
+    top: var(--topnav-height);
+    height: 0;
+    width: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 890;
+}
+
+.vl-pull-svg-wrap {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 74px;
+    overflow: visible;
+    display: block;
+}
+
+.vl-pull-ripple {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 22px;
+    height: 22px;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.vl-pull-refresh.is-refreshing .vl-pull-ripple {
+    display: flex;
+}
+
+.vl-pull-ripple-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--vl-info);
+}
+
+.vl-pull-ripple-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.25px solid var(--vl-info);
+    opacity: 0;
+}
+
+@keyframes vlPullDropPulse {
+    0%, 100% {
+        transform: scale(0.88);
+        opacity: 0.72;
+    }
+    50% {
+        transform: scale(1.08);
+        opacity: 1;
+    }
+}
+
+@keyframes vlPullHalo {
+    0% {
+        transform: scale(0.45);
+        opacity: 0.62;
+    }
+    100% {
+        transform: scale(1.9);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .vl-pull-refresh.is-refreshing .vl-pull-ripple-dot {
+        animation: vlPullDropPulse 0.65s ease-in-out infinite;
+    }
+    .vl-pull-refresh.is-refreshing .vl-pull-ripple-ring {
+        animation: vlPullHalo 0.78s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+}
+
+.vl-pull-rebound {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vl-pull-rebound {
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ============================================================
+   YouTube-Style In-Place Panel Skeletons (aria-busy="true")
+   ============================================================ */
+@keyframes vlSkeletonShimmer {
+    0% {
+        background-position: 180% 0;
+    }
+    100% {
+        background-position: -180% 0;
+    }
+}
+
+main.page-content canvas,
+main.content-wrapper canvas {
+    transition: opacity 0.24s ease;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(
+    h1, h2, h3, h4, h5, h6,
+    p,
+    .page-subtitle,
+    .admin-page-subtitle,
+    .admin-stat-label,
+    .admin-stat-value,
+    .admin-stat-secondary,
+    .vendoai-metric-label,
+    .vendoai-metric-value,
+    .vendoai-metric-subtext,
+    #dashMaintSubtext,
+    #vendoaiTipCounter,
+    .soap-full-tank-estimate,
+    .offpeak-loading,
+    .vendoai-priority-card .fw-bold,
+    .preview-machine-card .fw-bold,
+    .preview-activity-title,
+    .preview-activity-subtitle,
+    .preview-activity-time,
+    .preview-activity-footer span,
+    .preview-banner-success span,
+    .preview-banner-warning span,
+    .small:not(:has(div, .badge, .btn, table)),
+    .notification-row-message,
+    .notification-machine-name,
+    .notification-day-label,
+    .settings-card-title,
+    .settings-card-sub,
+    .vl-profile-label,
+    .vl-profile-value,
+    .vl-profile-name,
+    .vl-profile-handle,
+    .preview-header-link,
+    .preview-link-arrow,
+    th,
+    td > span:not(.badge):not(.status-dot),
+    td > strong,
+    td > div:not(:has(div)),
+    td > a:not(.btn)
+) {
+    color: transparent !important;
+    text-decoration: none !important;
+    user-select: none;
+    background-color: var(--vl-skel-tone) !important;
+    border-color: transparent !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) td:not(:has(*)) {
+    color: transparent !important;
+    user-select: none;
+    background-color: var(--vl-skel-tone) !important;
+    background-clip: content-box !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(
+    h1, h2, h3, h4, h5, h6,
+    p,
+    .page-subtitle,
+    .admin-page-subtitle,
+    .admin-stat-label,
+    .admin-stat-value,
+    .admin-stat-secondary,
+    .vendoai-metric-label,
+    .vendoai-metric-value,
+    .vendoai-metric-subtext,
+    .notification-row-message,
+    .notification-machine-name,
+    .settings-card-title,
+    .settings-card-sub,
+    .vl-profile-label,
+    .vl-profile-value,
+    .vl-profile-name,
+    .vl-profile-handle
+) * {
+    color: transparent !important;
+    text-decoration: none !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(
+    #dashMaintSubtext,
+    #vendoaiTipCounter,
+    .soap-full-tank-estimate,
+    .offpeak-loading,
+    .preview-machine-card .small,
+    .preview-activity-title,
+    .preview-activity-subtitle,
+    .preview-activity-time,
+    .preview-activity-footer span,
+    .preview-banner-success span,
+    .preview-banner-warning span,
+    .small:not(:has(div, .badge, .btn, table))
+) * {
+    color: transparent !important;
+    text-decoration: none !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(
+    button,
+    .btn,
+    .badge,
+    .preview-badge-count,
+    .preview-status-pill,
+    .offpeak-state,
+    .offpeak-icon,
+    .preview-activity-icon,
+    .admin-stat-icon,
+    .stat-card-icon,
+    .vendoai-robot-badge,
+    .notif-icon,
+    .avatar-circle,
+    .status-dot,
+    .preview-status-dot,
+    .progress,
+    input,
+    select,
+    textarea,
+    .chart-canvas-wrapper,
+    div:has(> canvas)
+) {
+    color: transparent !important;
+    caret-color: transparent !important;
+    border-color: transparent !important;
+    background-color: var(--vl-skel-tone) !important;
+    box-shadow: none !important;
+    user-select: none;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(
+    input::placeholder,
+    textarea::placeholder
+) {
+    color: transparent !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(
+    i.bi,
+    svg,
+    .spinner-border,
+    button > *,
+    .btn > *,
+    .badge > *,
+    .preview-badge-count > *,
+    .preview-status-pill > *,
+    .offpeak-icon > *,
+    .preview-activity-icon > *,
+    .admin-stat-icon > *,
+    .stat-card-icon > *,
+    .vendoai-robot-badge > *,
+    .notif-icon > *,
+    .avatar-circle > *,
+    .progress > *
+) {
+    visibility: hidden !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) canvas {
+    opacity: 0 !important;
+}
+
+:is(
+    html[data-vl-skeleton="1"] main.page-content,
+    html[data-vl-skeleton="1"] main.content-wrapper,
+    main.page-content[aria-busy="true"],
+    main.content-wrapper[aria-busy="true"]
+) :is(img, video) {
+    background-color: var(--vl-skel-tone) !important;
+    object-position: -9999px 0 !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :is(
+        html[data-vl-skeleton="1"] main.page-content,
+        html[data-vl-skeleton="1"] main.content-wrapper,
+        main.page-content[aria-busy="true"],
+        main.content-wrapper[aria-busy="true"]
+    ) :is(
+        h1, h2, h3, h4, h5, h6,
+        p,
+        .page-subtitle,
+        .admin-page-subtitle,
+        .admin-stat-label,
+        .admin-stat-value,
+        .admin-stat-secondary,
+        .vendoai-metric-label,
+        .vendoai-metric-value,
+        .vendoai-metric-subtext,
+        #dashMaintSubtext,
+        #vendoaiTipCounter,
+        .soap-full-tank-estimate,
+        .offpeak-loading,
+        .vendoai-priority-card .fw-bold,
+        .preview-machine-card .fw-bold,
+        .preview-activity-title,
+        .preview-activity-subtitle,
+        .preview-activity-time,
+        .preview-activity-footer span,
+        .preview-banner-success span,
+        .preview-banner-warning span,
+        .small:not(:has(div, .badge, .btn, table)),
+        .notification-row-message,
+        .notification-machine-name,
+        .notification-day-label,
+        .settings-card-title,
+        .settings-card-sub,
+        .vl-profile-label,
+        .vl-profile-value,
+        .vl-profile-name,
+        .vl-profile-handle,
+        .preview-header-link,
+        .preview-link-arrow,
+        th,
+        td > span:not(.badge):not(.status-dot),
+        td > strong,
+        td > div:not(:has(div)),
+        td > a:not(.btn),
+        button,
+        .btn,
+        .badge,
+        .preview-badge-count,
+        .preview-status-pill,
+        .offpeak-state,
+        .offpeak-icon,
+        .preview-activity-icon,
+        .admin-stat-icon,
+        .stat-card-icon,
+        .vendoai-robot-badge,
+        .notif-icon,
+        .avatar-circle,
+        .progress,
+        input,
+        select,
+        textarea,
+        .chart-canvas-wrapper,
+        div:has(> canvas),
+        img
+    ) {
+        background-image: linear-gradient(
+            110deg,
+            transparent 22%,
+            var(--vl-skel-hi) 50%,
+            transparent 78%
+        ) !important;
+        background-attachment: fixed !important;
+        background-size: 220% 100% !important;
+        animation: vlSkeletonShimmer 1.6s linear infinite !important;
+    }
+}
+
+@media (forced-colors: active) {
+    :is(
+        html[data-vl-skeleton="1"] main,
+        main[aria-busy="true"]
+    ) {
+        --vl-skel-tone: GrayText;
+        --vl-skel-hi: GrayText;
+    }
+    :is(
+        html[data-vl-skeleton="1"] main,
+        main[aria-busy="true"]
+    ) :is(h1, h2, h3, h4, h5, h6, p, th, td, button, .btn, .badge, input, select, textarea, img) {
+        forced-color-adjust: none;
+    }
+}
+
+/* ============================================================
+   Slow Wi-Fi Login & Navigation Shell Preview (#vlNavSkeleton)
+   ============================================================ */
+.vl-nav-skeleton {
+    position: fixed;
+    inset: 0;
+    z-index: 99980;
+    display: flex;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--vl-bg);
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.vl-nav-skeleton.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.vl-nav-skeleton[data-mode="content"] {
+    left: var(--sidebar-width);
+    top: var(--topnav-height);
+    width: calc(100% - var(--sidebar-width));
+    height: calc(100vh - var(--topnav-height));
+    height: calc(100dvh - var(--topnav-height));
+    z-index: 880;
+}
+
+@media (max-width: 991.98px) {
+    .vl-nav-skeleton[data-mode="content"] {
+        left: 0;
+        width: 100%;
+    }
+}
+
+.vl-nav-skel-sidebar {
+    width: var(--sidebar-width);
+    flex-shrink: 0;
+    background: var(--vl-surface-1);
+    border-right: 1px solid var(--vl-border);
+    padding: 1.25rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.vl-nav-skeleton[data-mode="content"] .vl-nav-skel-sidebar,
+.vl-nav-skeleton[data-mode="content"] .vl-nav-skel-topbar {
+    display: none;
+}
+
+@media (max-width: 991.98px) {
+    .vl-nav-skel-sidebar {
+        display: none;
+    }
+}
+
+.vl-nav-skel-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.vl-nav-skel-topbar {
+    height: var(--topnav-height);
+    flex-shrink: 0;
+    background: var(--vl-surface-1);
+    border-bottom: 1px solid var(--vl-border);
+    padding: 0 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.vl-nav-skel-body {
+    flex: 1 1 auto;
+    padding: 1.5rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    overflow: hidden;
+}
+
+@media (max-width: 767.98px) {
+    .vl-nav-skel-body {
+        padding: 1rem;
+        gap: 1rem;
+    }
+}
+
+.vl-nav-skel-bar {
+    background-color: var(--vl-skel-tone);
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .vl-nav-skel-bar {
+        background-image: linear-gradient(
+            110deg,
+            transparent 22%,
+            var(--vl-skel-hi) 50%,
+            transparent 78%
+        );
+        background-attachment: fixed;
+        background-size: 220% 100%;
+        animation: vlSkeletonShimmer 1.6s linear infinite;
+    }
+}
+
+.vl-nav-skel-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+}
+
+@media (max-width: 1199.98px) {
+    .vl-nav-skel-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.vl-nav-skel-card {
+    background: var(--vl-surface-1);
+    border: 1px solid var(--vl-border);
+    border-radius: 12px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.vl-nav-skel-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1rem;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+@media (max-width: 991.98px) {
+    .vl-nav-skel-panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.vl-visually-hidden-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }

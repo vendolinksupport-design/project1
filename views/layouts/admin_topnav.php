@@ -50,12 +50,14 @@ $pageLabel = $pageLabels[$pageKey] ?? ucfirst(str_replace('_', ' ', $currentPage
             <i class="bi bi-sun" id="vlThemeToggleIcon" aria-hidden="true"></i>
         </button>
 
-        <div class="topnav-icon-btn topnav-live-btn d-none d-sm-flex" role="status" aria-live="polite"
-             title="Admin pages refresh automatically every 5 seconds while idle; refresh pauses during edits">
+        <button class="topnav-icon-btn topnav-live-btn" id="adminLiveRefreshBtn" type="button"
+                aria-label="Refresh page"
+                onclick="if (window.VendoLink && typeof window.VendoLink.triggerRefresh === 'function') { window.VendoLink.triggerRefresh(); } else { try { sessionStorage.setItem('vl_skip_entry_loader', '1'); sessionStorage.setItem('vl_pull_refreshing', '1'); sessionStorage.setItem('vl_skeleton_pending', '1'); } catch (e) {} location.reload(); }"
+                title="Refresh panel data (Admin pages also auto-refresh every 5 seconds while idle)">
             <span class="live-dot" style="background: #22c55e;"></span>
             <span class="topnav-live-label d-none d-md-inline">Live</span>
             <i class="bi bi-arrow-clockwise live-sync-icon" aria-hidden="true"></i>
-        </div>
+        </button>
 
         <!-- Profile Dropdown -->
         <div class="dropdown topnav-dropdown">

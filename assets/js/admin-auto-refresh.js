@@ -93,6 +93,9 @@
         if (Date.now() - lastActivity < idleMs || isEditing()) return;
 
         try {
+            sessionStorage.setItem('vl_skip_entry_loader', '1');
+            sessionStorage.removeItem('vl_pull_refreshing');
+            sessionStorage.removeItem('vl_skeleton_pending');
             sessionStorage.setItem(scrollKey, String(window.scrollY));
             const openCollapses = Array.prototype.slice
                 .call(document.querySelectorAll('main .collapse.show[id]'))

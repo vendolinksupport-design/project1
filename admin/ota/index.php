@@ -1006,6 +1006,11 @@ function checkActiveOtaStatus() {
                 // If the number of active deployments changed (e.g. completed or cancelled), reload page cleanly via GET
                 if (data.active_count !== initialActiveCount) {
                     if (otaPollInterval) clearInterval(otaPollInterval);
+                    try {
+                        sessionStorage.setItem('vl_skip_entry_loader', '1');
+                        sessionStorage.removeItem('vl_pull_refreshing');
+                        sessionStorage.removeItem('vl_skeleton_pending');
+                    } catch (e) {}
                     window.location.replace(window.location.pathname + window.location.search);
                     return;
                 }
@@ -1025,6 +1030,11 @@ function checkActiveOtaStatus() {
                             // Automatically reload to display updated badge & history cleanly via GET
                             if (otaPollInterval) clearInterval(otaPollInterval);
                             setTimeout(() => { 
+                                try {
+                                    sessionStorage.setItem('vl_skip_entry_loader', '1');
+                                    sessionStorage.removeItem('vl_pull_refreshing');
+                                    sessionStorage.removeItem('vl_skeleton_pending');
+                                } catch (e) {}
                                 window.location.replace(window.location.pathname + window.location.search); 
                             }, 1200);
                         }

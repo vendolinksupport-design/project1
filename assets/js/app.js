@@ -18,6 +18,9 @@
 // ============================================================
 function bootVendoLink() {
     initThemeToggle();
+    initEntryLoader();
+    initSkeletonLoader();
+    initPullToRefresh();
     initSidebar();
     initClock();
     initTooltips();
@@ -1400,4 +1403,726 @@ function initUrlTabSync() {
             }
         } catch (e) {}
     });
+}
+
+// ============================================================
+// Fast Site Entry Loader (Current Logo -> VL -> VendoLink)
+// ============================================================
+function initEntryLoader() {
+    const root = document.documentElement;
+
+    // Arm post-login dashboard entrance when signing in cleanly
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+        loginForm.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            try { sessionStorage.setItem('vl_entry_pending', '1'); } catch (err) {}
+        });
+    }
+    document.querySelectorAll('a[href*="auth/dev_login.php"]').forEach(function (link) {
+        link.addEventListener('click', function () {
+            try { sessionStorage.setItem('vl_entry_pending', '1'); } catch (err) {}
+        });
+    });
+
+    if (root.getAttribute('data-vl-loading') !== '1') {
+        try {
+            if (!/(?:^|\/)auth\//.test(window.location.pathname || '')) {
+                sessionStorage.removeItem('vl_entry_pending');
+            }
+            sessionStorage.setItem('vl_site_entered', '1');
+        } catch (e) {}
+        return;
+    }
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clearLoading = function () {
+        root.removeAttribute('data-vl-loading');
+        try {
+            sessionStorage.setItem('vl_site_entered', '1');
+            sessionStorage.removeItem('vl_entry_pending');
+        } catch (e) {}
+    };
+
+    if (reduceMotion) {
+        clearLoading();
+        return;
+    }
+
+    let loader = document.getElementById('vlEntryLoader');
+    if (!loader && document.body) {
+        loader = document.createElement('div');
+        loader.id = 'vlEntryLoader';
+        loader.className = 'vl-entry-loader';
+        loader.setAttribute('role', 'status');
+        loader.setAttribute('aria-live', 'polite');
+        loader.setAttribute('aria-label', 'Loading VendoLink');
+        loader.innerHTML = ''
+            + '<div class="vl-morph-center">'
+            + '  <div class="vl-entry-logo" aria-hidden="true">'
+            + '    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+            + '      <rect width="512" height="512" rx="116" fill="#050e28"/>'
+            + '      <path d="M74 148 C70 139 75 134 85 134 L132 134 C140 134 145 138 148 145 L188 238 L244 145 C248 138 254 134 262 134 L306 134 C315 134 319 140 314 149 L222 296 C217 304 210 308 200 308 L166 308 C156 308 150 304 145 295 Z" fill="#FFFFFF"/>'
+            + '      <path d="M336 144 C339 137 345 134 353 134 L398 134 C406 134 411 140 407 148 L360 250 L438 250 C447 250 452 256 448 265 L433 297 C429 304 423 308 414 308 L264 308 C254 308 250 301 255 292 Z" fill="#0AB8FF"/>'
+            + '      <path d="M48 380 C102 322 184 314 266 346 C334 373 398 368 460 330 C414 388 334 402 256 372 C178 342 106 346 48 380 Z" fill="#0AB8FF"/>'
+            + '      <path d="M72 396 C122 362 174 364 226 386 C246 395 266 402 282 406 C246 416 212 408 176 394 C138 379 102 380 72 396 Z" fill="#FFFFFF"/>'
+            + '    </svg>'
+            + '  </div>'
+            + '  <div class="vl-morph-wordmark" aria-hidden="true">'
+            + '    <span class="vl-morph-lead-v">V</span><span class="vl-morph-expand vl-morph-lead-v"><span>endo</span></span><span class="vl-morph-lead-l">L</span><span class="vl-morph-expand vl-morph-lead-l"><span>ink</span></span>'
+            + '  </div>'
+            + '</div>';
+        document.body.appendChild(loader);
+    }
+
+    if (!loader) {
+        clearLoading();
+        return;
+    }
+
+    try {
+        sessionStorage.setItem('vl_site_entered', '1');
+        sessionStorage.removeItem('vl_entry_pending');
+    } catch (e) {}
+
+    const startedAt = typeof window.__vlLoaderStart === 'number' ? window.__vlLoaderStart : Date.now();
+    const elapsed = Math.max(0, Date.now() - startedAt);
+    const vlDelay   = Math.max(120, 450 - elapsed);
+    const fullDelay = Math.max(240, 680 - elapsed);
+    const exitDelay = Math.max(480, 1350 - elapsed);
+
+    let finished = false;
+    const finishLoader = function () {
+        if (finished) return;
+        finished = true;
+        root.removeAttribute('data-vl-loading');
+        loader.classList.add('is-hidden');
+        let cleaned = false;
+        const cleanup = function () {
+            if (cleaned) return;
+            cleaned = true;
+            if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+            document.dispatchEvent(new CustomEvent('vl:entryready'));
+        };
+        loader.addEventListener('transitionend', cleanup, { once: true });
+        window.setTimeout(cleanup, 460);
+    };
+
+    window.requestAnimationFrame(function () {
+        loader.classList.add('is-logo-in');
+    });
+    window.setTimeout(function () {
+        loader.classList.add('is-text-vl');
+    }, vlDelay);
+    window.setTimeout(function () {
+        loader.classList.add('is-text-full');
+    }, fullDelay);
+
+    let minDone = false;
+    let loadDone = (document.readyState === 'complete');
+    const tryFinish = function () {
+        if (minDone && loadDone) finishLoader();
+    };
+
+    window.setTimeout(function () {
+        minDone = true;
+        tryFinish();
+    }, exitDelay);
+
+    if (!loadDone) {
+        window.addEventListener('load', function () {
+            loadDone = true;
+            tryFinish();
+        }, { once: true });
+    }
+
+    // Hard failsafe cap so slow third-party resources never trap entry
+    window.setTimeout(finishLoader, Math.max(900, 2200 - elapsed));
+}
+
+// ============================================================
+// YouTube-Style Panel Skeleton & Slow Wi-Fi Entry / Nav Shell
+// ============================================================
+function initSkeletonLoader() {
+    const root = document.documentElement;
+    const isAuthRoute = /(?:^|\/)auth\//.test(window.location.pathname || '');
+
+    // If redirected back to login/auth with an error alert, clear any pending entry/skeleton flags
+    if (isAuthRoute && document.querySelector('.alert-danger')) {
+        try {
+            sessionStorage.removeItem('vl_entry_pending');
+            sessionStorage.removeItem('vl_skeleton_pending');
+            sessionStorage.removeItem('vl_pull_refreshing');
+        } catch (e) {}
+    }
+
+    let statusEl = document.getElementById('vlSkeletonStatus');
+    if (!statusEl && document.body) {
+        statusEl = document.createElement('p');
+        statusEl.id = 'vlSkeletonStatus';
+        statusEl.className = 'vl-visually-hidden-status';
+        statusEl.setAttribute('role', 'status');
+        document.body.appendChild(statusEl);
+    }
+
+    let lastStatusMessage = '';
+    let statusTimer = null;
+    function announceStatus(message) {
+        if (!statusEl) return;
+        window.clearTimeout(statusTimer);
+        if (!message) {
+            statusEl.textContent = '';
+            return;
+        }
+        statusTimer = window.setTimeout(function () {
+            let text = message;
+            if (text === lastStatusMessage) {
+                text += '\u00A0';
+            }
+            lastStatusMessage = text;
+            statusEl.textContent = text;
+        }, 90);
+    }
+
+    function getMainHost() {
+        return document.querySelector('main.page-content, main.content-wrapper');
+    }
+
+    function setPageSkeleton(busy, message) {
+        const host = getMainHost();
+        if (!host) return;
+        if (busy) {
+            host.setAttribute('aria-busy', 'true');
+            host.inert = true;
+            root.setAttribute('data-vl-skeleton', '1');
+            announceStatus(message || 'Loading dashboard panels');
+        } else {
+            host.removeAttribute('aria-busy');
+            host.inert = false;
+            root.removeAttribute('data-vl-skeleton');
+            root.removeAttribute('data-vl-skeleton-min');
+            announceStatus('');
+        }
+    }
+
+    window.VendoLink = window.VendoLink || {};
+    window.VendoLink.showSkeleton = function (message) {
+        setPageSkeleton(true, message || 'Refreshing panels');
+    };
+    window.VendoLink.hideSkeleton = function () {
+        setPageSkeleton(false);
+    };
+
+    // Initial / Slow Load / Account Entry / Pull-Refresh Skeleton Lifecycle
+    if (root.getAttribute('data-vl-skeleton') === '1') {
+        try {
+            sessionStorage.removeItem('vl_skeleton_pending');
+            sessionStorage.removeItem('vl_pull_refreshing');
+        } catch (e) {}
+
+        const minBeat = Number(root.getAttribute('data-vl-skeleton-min') || 0) || 0;
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const effectiveMinBeat = reduceMotion ? 0 : minBeat;
+
+        setPageSkeleton(true, 'Loading content');
+
+        let revealClockStart = (root.getAttribute('data-vl-loading') === '1')
+            ? null
+            : (typeof window.__vlSkeletonStart === 'number' ? window.__vlSkeletonStart : Date.now());
+        let loadDone = (document.readyState === 'complete');
+        let fontsDone = !(document.fonts && document.fonts.ready);
+        let settled = false;
+
+        if (!fontsDone) {
+            Promise.race([
+                document.fonts.ready,
+                new Promise(function (resolve) { window.setTimeout(resolve, 1400); })
+            ]).then(function () {
+                fontsDone = true;
+                maybeFinishSkeleton();
+            });
+        }
+
+        function maybeFinishSkeleton() {
+            if (settled || !loadDone || !fontsDone) return;
+            if (root.getAttribute('data-vl-loading') === '1' && revealClockStart === null) return;
+            const clockBase = revealClockStart !== null ? revealClockStart : Date.now();
+            const remaining = Math.max(0, effectiveMinBeat - (Date.now() - clockBase));
+            if (remaining > 0) {
+                window.setTimeout(completeSkeleton, remaining);
+            } else {
+                completeSkeleton();
+            }
+        }
+
+        function completeSkeleton() {
+            if (settled) return;
+            settled = true;
+            setPageSkeleton(false);
+        }
+
+        if (!loadDone) {
+            window.addEventListener('load', function () {
+                loadDone = true;
+                maybeFinishSkeleton();
+            }, { once: true });
+        }
+
+        if (revealClockStart === null) {
+            document.addEventListener('vl:entryready', function () {
+                revealClockStart = Date.now();
+                maybeFinishSkeleton();
+            }, { once: true });
+        }
+
+        maybeFinishSkeleton();
+
+        // Failsafe: never allow skeleton lock beyond 3.3 seconds
+        window.setTimeout(completeSkeleton, 3300);
+    }
+
+    // Slow Wi-Fi Account Login & Internal Navigation Shell Preview
+    let slowNavTimer = null;
+    function hideNavShell() {
+        window.clearTimeout(slowNavTimer);
+        slowNavTimer = null;
+        const existing = document.getElementById('vlNavSkeleton');
+        if (existing && existing.parentNode) {
+            existing.parentNode.removeChild(existing);
+        }
+    }
+
+    function showNavShell(mode) {
+        if (!document.body) return;
+        let overlay = document.getElementById('vlNavSkeleton');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'vlNavSkeleton';
+            overlay.className = 'vl-nav-skeleton';
+            overlay.setAttribute('data-mode', mode === 'auth' ? 'auth' : 'content');
+            overlay.setAttribute('aria-hidden', 'true');
+            overlay.innerHTML = ''
+                + '<div class="vl-nav-skel-sidebar">'
+                + '  <div class="vl-nav-skel-bar" style="height:36px;width:72%;border-radius:8px;margin-bottom:8px;"></div>'
+                + '  <div class="vl-nav-skel-bar" style="height:14px;width:45%;opacity:0.65;"></div>'
+                + '  <div class="vl-nav-skel-bar" style="height:34px;width:100%;border-radius:8px;"></div>'
+                + '  <div class="vl-nav-skel-bar" style="height:34px;width:88%;border-radius:8px;"></div>'
+                + '  <div class="vl-nav-skel-bar" style="height:34px;width:92%;border-radius:8px;"></div>'
+                + '  <div class="vl-nav-skel-bar" style="height:34px;width:80%;border-radius:8px;"></div>'
+                + '</div>'
+                + '<div class="vl-nav-skel-main">'
+                + '  <div class="vl-nav-skel-topbar">'
+                + '    <div class="vl-nav-skel-bar" style="height:28px;width:140px;border-radius:8px;"></div>'
+                + '    <div style="display:flex;gap:8px;align-items:center;">'
+                + '      <div class="vl-nav-skel-bar" style="height:32px;width:32px;border-radius:8px;"></div>'
+                + '      <div class="vl-nav-skel-bar" style="height:32px;width:96px;border-radius:8px;"></div>'
+                + '    </div>'
+                + '  </div>'
+                + '  <div class="vl-nav-skel-body">'
+                + '    <div style="display:flex;flex-direction:column;gap:8px;">'
+                + '      <div class="vl-nav-skel-bar" style="height:24px;width:210px;max-width:65%;"></div>'
+                + '      <div class="vl-nav-skel-bar" style="height:14px;width:310px;max-width:85%;"></div>'
+                + '    </div>'
+                + '    <div class="vl-nav-skel-kpis">'
+                + '      <div class="vl-nav-skel-card"><div class="vl-nav-skel-bar" style="height:12px;width:62%;"></div><div class="vl-nav-skel-bar" style="height:24px;width:78%;"></div><div class="vl-nav-skel-bar" style="height:11px;width:48%;"></div></div>'
+                + '      <div class="vl-nav-skel-card"><div class="vl-nav-skel-bar" style="height:12px;width:58%;"></div><div class="vl-nav-skel-bar" style="height:24px;width:52%;"></div><div class="vl-nav-skel-bar" style="height:11px;width:70%;"></div></div>'
+                + '      <div class="vl-nav-skel-card"><div class="vl-nav-skel-bar" style="height:12px;width:52%;"></div><div class="vl-nav-skel-bar" style="height:24px;width:68%;"></div><div class="vl-nav-skel-bar" style="height:11px;width:45%;"></div></div>'
+                + '      <div class="vl-nav-skel-card"><div class="vl-nav-skel-bar" style="height:12px;width:56%;"></div><div class="vl-nav-skel-bar" style="height:24px;width:60%;"></div><div class="vl-nav-skel-bar" style="height:11px;width:54%;"></div></div>'
+                + '    </div>'
+                + '    <div class="vl-nav-skel-panels">'
+                + '      <div class="vl-nav-skel-card"><div class="vl-nav-skel-bar" style="height:16px;width:180px;max-width:60%;"></div><div class="vl-nav-skel-bar" style="height:180px;width:100%;border-radius:10px;"></div></div>'
+                + '      <div class="vl-nav-skel-card"><div class="vl-nav-skel-bar" style="height:16px;width:130px;max-width:60%;"></div><div class="vl-nav-skel-bar" style="height:36px;width:100%;border-radius:8px;"></div><div class="vl-nav-skel-bar" style="height:36px;width:100%;border-radius:8px;"></div><div class="vl-nav-skel-bar" style="height:36px;width:100%;border-radius:8px;"></div></div>'
+                + '    </div>'
+                + '  </div>'
+                + '</div>';
+            document.body.appendChild(overlay);
+        }
+        window.requestAnimationFrame(function () {
+            overlay.classList.add('is-visible');
+        });
+    }
+
+    function scheduleNavShell(mode, delayMs) {
+        window.clearTimeout(slowNavTimer);
+        slowNavTimer = window.setTimeout(function () {
+            showNavShell(mode);
+            announceStatus('Loading account panels');
+        }, typeof delayMs === 'number' ? delayMs : 140);
+    }
+
+    // Account login form slow-network handoff
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+        loginForm.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            const idEl = document.getElementById('identifier');
+            const pwEl = document.getElementById('password');
+            if (idEl && pwEl && (!idEl.value.trim() || !pwEl.value)) {
+                return;
+            }
+            try {
+                sessionStorage.setItem('vl_entry_pending', '1');
+                sessionStorage.setItem('vl_skeleton_pending', '1');
+            } catch (err) {}
+            scheduleNavShell('auth', 140);
+        });
+    }
+
+    // 1-Click Local Dev login handoff
+    document.querySelectorAll('a[href*="auth/dev_login.php"]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            try {
+                sessionStorage.setItem('vl_entry_pending', '1');
+                sessionStorage.setItem('vl_skeleton_pending', '1');
+            } catch (err) {}
+            scheduleNavShell('auth', 140);
+        });
+    });
+
+    // Internal dashboard/admin navigation links slow-Wi-Fi panel skeleton
+    if (document.body && document.body.classList.contains('dashboard-body')) {
+        document.addEventListener('click', function (e) {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!link) return;
+            const href = link.getAttribute('href') || '';
+            if (!href || href.startsWith('#') || link.hasAttribute('download')) return;
+            if (link.target && link.target !== '_self') return;
+            if (link.hasAttribute('data-bs-toggle') || link.classList.contains('vl-no-nav-skeleton')) return;
+            if (href.indexOf('auth/logout.php') !== -1 || href.indexOf('javascript:') === 0) return;
+
+            let targetUrl;
+            try {
+                targetUrl = new URL(link.href, window.location.href);
+            } catch (err) {
+                return;
+            }
+            if (targetUrl.origin !== window.location.origin) return;
+            if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search && targetUrl.hash) {
+                return;
+            }
+
+            try { sessionStorage.setItem('vl_skeleton_pending', '1'); } catch (err) {}
+            scheduleNavShell('content', 140);
+        });
+    }
+
+    // Ensure overlays clear cleanly on bfcache back/forward or unload abort
+    window.addEventListener('pageshow', hideNavShell);
+    window.addEventListener('pagehide', function () {
+        window.clearTimeout(slowNavTimer);
+    });
+}
+
+// ============================================================
+// Minimal Surface-Tension Water-Drop Pull-to-Refresh
+// ============================================================
+function initPullToRefresh() {
+    if (!document.body || !document.body.classList.contains('dashboard-body')) return;
+
+    const mainContent = document.getElementById('mainContent');
+    const mainEl = document.querySelector('main.page-content, main.content-wrapper');
+    if (!mainContent || !mainEl) return;
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const maxPull = 62;
+    const threshold = 42;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'vlPullRefresh';
+    wrap.className = 'vl-pull-refresh';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML = ''
+        + '<svg class="vl-pull-svg-wrap" viewBox="0 0 120 74" preserveAspectRatio="xMidYMid meet">'
+        + '  <defs>'
+        + '    <linearGradient id="vlLiveWaterGrad" x1="0" y1="0" x2="0" y2="1">'
+        + '      <stop id="vlPullStop1" offset="0%" stop-color="#2F81F7"/>'
+        + '      <stop id="vlPullStop2" offset="60%" stop-color="#58A6FF"/>'
+        + '      <stop id="vlPullStop3" offset="100%" stop-color="#79C0FF"/>'
+        + '    </linearGradient>'
+        + '  </defs>'
+        + '  <path id="vlWaterMenuBody" d="" fill="url(#vlLiveWaterGrad)" opacity="0.92"></path>'
+        + '  <path id="vlWaterGlint" d="" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.15" stroke-linecap="round" opacity="0"></path>'
+        + '  <path id="vlFreeDropPath" d="" fill="url(#vlLiveWaterGrad)" opacity="0"></path>'
+        + '</svg>'
+        + '<div class="vl-pull-ripple">'
+        + '  <span class="vl-pull-ripple-ring"></span>'
+        + '  <span class="vl-pull-ripple-dot"></span>'
+        + '</div>';
+    mainContent.insertBefore(wrap, mainEl);
+
+    const stop1 = document.getElementById('vlPullStop1');
+    const stop2 = document.getElementById('vlPullStop2');
+    const stop3 = document.getElementById('vlPullStop3');
+    const waterBody = document.getElementById('vlWaterMenuBody');
+    const waterGlint = document.getElementById('vlWaterGlint');
+    const freeDrop = document.getElementById('vlFreeDropPath');
+
+    function syncWaterColors() {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        if (stop1 && stop2 && stop3) {
+            stop1.setAttribute('stop-color', isLight ? '#334155' : '#2F81F7');
+            stop2.setAttribute('stop-color', isLight ? '#0969DA' : '#58A6FF');
+            stop3.setAttribute('stop-color', isLight ? '#38BDF8' : '#79C0FF');
+        }
+    }
+    syncWaterColors();
+    document.addEventListener('vl:themechange', syncWaterColors);
+
+    function buildHangingDropPath(pullPx) {
+        const cx = 60;
+        const u = Math.max(0, Math.min(pullPx / threshold, 1.35));
+        const spread = 34 - 11 * Math.min(1, u);
+        const dropY = 5 + pullPx * 0.72;
+        const neckY = dropY * 0.45;
+        const neckHalf = Math.max(1.05, 11.5 * Math.pow(1 - Math.min(u, 0.99) * 0.90, 2.2));
+        const bellyRx = 5.0 + 1.8 * Math.min(1, u) - 0.6 * Math.max(0, u - 0.9);
+        const bellyRyDown = 4.6 + 2.6 * Math.min(1, u);
+
+        const d = [
+            'M ' + (cx - spread).toFixed(1) + ' 0',
+            'C ' + (cx - spread * 0.46).toFixed(1) + ' 0, ' + (cx - neckHalf * 1.45).toFixed(1) + ' ' + (neckY * 0.36).toFixed(1) + ', ' + (cx - neckHalf).toFixed(1) + ' ' + neckY.toFixed(1),
+            'C ' + (cx - neckHalf * 0.7).toFixed(1) + ' ' + (neckY + (dropY - neckY) * 0.46).toFixed(1) + ', ' + (cx - bellyRx).toFixed(1) + ' ' + (dropY - bellyRyDown * 0.3).toFixed(1) + ', ' + (cx - bellyRx).toFixed(1) + ' ' + dropY.toFixed(1),
+            'C ' + (cx - bellyRx).toFixed(1) + ' ' + (dropY + bellyRyDown * 0.65).toFixed(1) + ', ' + (cx - bellyRx * 0.52).toFixed(1) + ' ' + (dropY + bellyRyDown).toFixed(1) + ', ' + cx + ' ' + (dropY + bellyRyDown).toFixed(1),
+            'C ' + (cx + bellyRx * 0.52).toFixed(1) + ' ' + (dropY + bellyRyDown).toFixed(1) + ', ' + (cx + bellyRx).toFixed(1) + ' ' + (dropY + bellyRyDown * 0.65).toFixed(1) + ', ' + (cx + bellyRx).toFixed(1) + ' ' + dropY.toFixed(1),
+            'C ' + (cx + bellyRx).toFixed(1) + ' ' + (dropY - bellyRyDown * 0.3).toFixed(1) + ', ' + (cx + neckHalf * 0.7).toFixed(1) + ' ' + (neckY + (dropY - neckY) * 0.46).toFixed(1) + ', ' + (cx + neckHalf).toFixed(1) + ' ' + neckY.toFixed(1),
+            'C ' + (cx + neckHalf * 1.45).toFixed(1) + ' ' + (neckY * 0.36).toFixed(1) + ', ' + (cx + spread * 0.46).toFixed(1) + ' 0, ' + (cx + spread).toFixed(1) + ' 0',
+            'Z'
+        ].join(' ');
+
+        const glint = 'M ' + (cx - bellyRx * 0.58).toFixed(1) + ' ' + (dropY - bellyRyDown * 0.05).toFixed(1)
+            + ' Q ' + (cx - bellyRx * 0.65).toFixed(1) + ' ' + (dropY + bellyRyDown * 0.44).toFixed(1)
+            + ', ' + (cx - bellyRx * 0.22).toFixed(1) + ' ' + (dropY + bellyRyDown * 0.6).toFixed(1);
+
+        return { d: d, glint: glint, dropY: dropY, u: u };
+    }
+
+    function buildRecoilPath(depth, spread) {
+        const cx = 60;
+        return 'M ' + (cx - spread).toFixed(1) + ' 0 C ' + (cx - spread * 0.44).toFixed(1) + ' 0, ' + (cx - 7.5).toFixed(1) + ' ' + depth.toFixed(1) + ', ' + cx + ' ' + depth.toFixed(1) + ' C ' + (cx + 7.5).toFixed(1) + ' ' + depth.toFixed(1) + ', ' + (cx + spread * 0.44).toFixed(1) + ' 0, ' + (cx + spread).toFixed(1) + ' 0 Z';
+    }
+
+    function buildFreeTeardrop(y, stretch) {
+        const cx = 60;
+        const rx = 4.5 - stretch * 0.8;
+        const ryTop = 4.8 + stretch * 2.8;
+        const ryBot = 4.6;
+        return [
+            'M ' + cx + ' ' + (y - ryTop).toFixed(1),
+            'C ' + (cx + rx * 0.65).toFixed(1) + ' ' + (y - ryTop * 0.42).toFixed(1) + ', ' + (cx + rx).toFixed(1) + ' ' + (y - 0.6).toFixed(1) + ', ' + (cx + rx).toFixed(1) + ' ' + (y + 0.6).toFixed(1),
+            'C ' + (cx + rx).toFixed(1) + ' ' + (y + ryBot * 0.68).toFixed(1) + ', ' + (cx + rx * 0.55).toFixed(1) + ' ' + (y + ryBot).toFixed(1) + ', ' + cx + ' ' + (y + ryBot).toFixed(1),
+            'C ' + (cx - rx * 0.55).toFixed(1) + ' ' + (y + ryBot).toFixed(1) + ', ' + (cx - rx).toFixed(1) + ' ' + (y + ryBot * 0.68).toFixed(1) + ', ' + (cx - rx).toFixed(1) + ' ' + (y + 0.6).toFixed(1),
+            'C ' + (cx - rx).toFixed(1) + ' ' + (y - 0.6).toFixed(1) + ', ' + (cx - rx * 0.65).toFixed(1) + ' ' + (y - ryTop * 0.42).toFixed(1) + ', ' + cx + ' ' + (y - ryTop).toFixed(1),
+            'Z'
+        ].join(' ');
+    }
+
+    function renderDrop(pullPx) {
+        const p = Math.max(0, Math.min(pullPx, maxPull));
+        freeDrop.setAttribute('opacity', '0');
+        if (p <= 1.2) {
+            waterBody.setAttribute('d', '');
+            waterGlint.setAttribute('opacity', '0');
+            return;
+        }
+        const shape = buildHangingDropPath(p);
+        waterBody.setAttribute('d', shape.d);
+        waterGlint.setAttribute('d', shape.glint);
+        waterGlint.setAttribute('opacity', Math.min(0.75, shape.u * 0.75).toFixed(2));
+        mainEl.classList.remove('vl-pull-rebound');
+        mainEl.style.transform = 'translate3d(0, ' + Math.round(p * 0.45) + 'px, 0)';
+    }
+
+    function resetRest() {
+        mainEl.classList.add('vl-pull-rebound');
+        mainEl.style.transform = '';
+        waterBody.setAttribute('d', '');
+        waterGlint.setAttribute('opacity', '0');
+        freeDrop.setAttribute('opacity', '0');
+        window.setTimeout(function () {
+            if (!isPulling && !isRefreshing) {
+                mainEl.classList.remove('vl-pull-rebound');
+            }
+        }, 300);
+    }
+
+    let isRefreshing = false;
+    function triggerWaterDropRefresh(releasePull) {
+        if (isRefreshing) return;
+        isRefreshing = true;
+
+        const finishRefreshReload = function () {
+            try {
+                sessionStorage.setItem('vl_skip_entry_loader', '1');
+                sessionStorage.setItem('vl_pull_refreshing', '1');
+                sessionStorage.setItem('vl_skeleton_pending', '1');
+            } catch (err) {}
+            window.location.reload();
+        };
+
+        if (reduceMotion) {
+            wrap.classList.add('is-refreshing');
+            if (window.VendoLink && typeof window.VendoLink.showSkeleton === 'function') {
+                window.VendoLink.showSkeleton('Refreshing panels');
+            }
+            window.setTimeout(finishRefreshReload, 160);
+            return;
+        }
+
+        const startPull = releasePull || 48;
+        const startShape = buildHangingDropPath(startPull);
+        const fallStartY = startShape.dropY;
+        const fallTargetY = 21;
+
+        mainEl.classList.add('vl-pull-rebound');
+        mainEl.style.transform = 'translate3d(0, 26px, 0)';
+        waterGlint.setAttribute('opacity', '0');
+
+        const t0 = performance.now();
+        const pinDuration = 180;
+
+        function animatePinchOff(now) {
+            const t = Math.min(1, (now - t0) / pinDuration);
+            const recoilAmp = 9.5 * Math.exp(-4.6 * t) * Math.cos(12 * t);
+            if (Math.abs(recoilAmp) > 0.25 && t < 0.94) {
+                waterBody.setAttribute('d', buildRecoilPath(Math.max(0, recoilAmp), 26));
+            } else {
+                waterBody.setAttribute('d', '');
+            }
+
+            const grav = t * t;
+            const curY = fallStartY + (fallTargetY - fallStartY) * grav;
+            const stretch = Math.max(0, 1 - t * 0.85);
+            freeDrop.setAttribute('d', buildFreeTeardrop(curY, stretch));
+            freeDrop.setAttribute('opacity', (1 - Math.max(0, t - 0.85) * 6).toFixed(2));
+
+            if (t < 1) {
+                window.requestAnimationFrame(animatePinchOff);
+            } else {
+                freeDrop.setAttribute('opacity', '0');
+                waterBody.setAttribute('d', '');
+                wrap.classList.add('is-refreshing');
+                if (window.VendoLink && typeof window.VendoLink.showSkeleton === 'function') {
+                    window.VendoLink.showSkeleton('Refreshing panels');
+                }
+                window.setTimeout(finishRefreshReload, 280);
+            }
+        }
+
+        window.requestAnimationFrame(animatePinchOff);
+    }
+
+    window.VendoLink = window.VendoLink || {};
+    window.VendoLink.triggerRefresh = triggerWaterDropRefresh;
+
+    // Clear pull transforms on browser back/forward bfcache restore
+    window.addEventListener('pageshow', function () {
+        isRefreshing = false;
+        isPulling = false;
+        wrap.classList.remove('is-refreshing');
+        mainEl.style.transform = '';
+    });
+
+    function hasScrolledAncestor(target) {
+        let el = target && target.nodeType === 1 ? target : null;
+        while (el && el !== mainEl && el !== document.body) {
+            const st = window.getComputedStyle(el);
+            if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollTop > 1) {
+                return true;
+            }
+            if ((st.overflowX === 'auto' || st.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 4) {
+                return true;
+            }
+            el = el.parentElement;
+        }
+        return false;
+    }
+
+    let tracking = false;
+    let isPulling = false;
+    let activePointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let currentPull = 0;
+    let activeType = 'touch';
+
+    mainContent.addEventListener('pointerdown', function (e) {
+        if (isRefreshing || tracking) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) return;
+        if (document.querySelector('.modal.show, .offcanvas.show, .dropdown-menu.show, .sidebar.sidebar-open')) return;
+        const target = e.target;
+        if (!target || !target.closest) return;
+        if (target.closest('#topnav, #sidebar, .modal, .offcanvas, .dropdown-menu, input, textarea, select, option, label, button, a, canvas, code, pre, [contenteditable="true"], [data-no-pull]')) {
+            return;
+        }
+        if (hasScrolledAncestor(target)) return;
+
+        tracking = true;
+        isPulling = false;
+        activePointerId = e.pointerId;
+        activeType = e.pointerType || 'touch';
+        startX = e.clientX;
+        startY = e.clientY;
+        currentPull = 0;
+    }, { passive: true });
+
+    window.addEventListener('pointermove', function (e) {
+        if (!tracking || e.pointerId !== activePointerId) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (!isPulling) {
+            const slop = activeType === 'mouse' ? 16 : 10;
+            const ratioReq = activeType === 'mouse' ? 1.8 : 1.35;
+            if (dy < -6 || Math.abs(dx) > Math.max(10, dy / ratioReq)) {
+                tracking = false;
+                activePointerId = null;
+                return;
+            }
+            if (dy < slop) return;
+            if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) {
+                tracking = false;
+                activePointerId = null;
+                return;
+            }
+            isPulling = true;
+            if (activeType === 'mouse' && window.getSelection) {
+                try { window.getSelection().removeAllRanges(); } catch (err) {}
+            }
+        }
+
+        if (isPulling) {
+            const slop = activeType === 'mouse' ? 16 : 10;
+            currentPull = Math.min(maxPull, Math.max(0, (dy - slop) * 0.42));
+            renderDrop(currentPull);
+        }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', function (e) {
+        if (isPulling && e.cancelable) {
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    function handlePointerEnd(e) {
+        if (!tracking || (e && e.pointerId !== activePointerId)) return;
+        const wasPulling = isPulling;
+        const finalPull = currentPull;
+        tracking = false;
+        isPulling = false;
+        activePointerId = null;
+        currentPull = 0;
+
+        if (!wasPulling) return;
+        if (finalPull >= threshold) {
+            triggerWaterDropRefresh(finalPull);
+        } else {
+            resetRest();
+        }
+    }
+
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
 }
