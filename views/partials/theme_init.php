@@ -24,7 +24,6 @@
         var skip=sessionStorage.getItem('vl_skip_entry_loader')==='1';
         var isPullRefresh=sessionStorage.getItem('vl_pull_refreshing')==='1';
         var skelPending=(!isAuthRoute&&sessionStorage.getItem('vl_skeleton_pending')==='1');
-        var pendingEntry=(!isAuthRoute&&sessionStorage.getItem('vl_entry_pending')==='1');
         var firstVisit=!sessionStorage.getItem('vl_site_entered');
 
         if(skip&&!forceSplash){
@@ -37,19 +36,19 @@
             }
         }
 
-        if(!reduceMotion&&(forceSplash||pendingEntry||(firstVisit&&!skip))){
+        sessionStorage.removeItem('vl_entry_pending');
+        if(!reduceMotion&&(forceSplash||(isAuthRoute&&firstVisit&&!skip))){
             window.__vlLoaderStart=Date.now();
             root.setAttribute('data-vl-loading','1');
             setTimeout(function(){root.removeAttribute('data-vl-loading');},3200);
         }else if(reduceMotion){
             sessionStorage.setItem('vl_site_entered','1');
-            sessionStorage.removeItem('vl_entry_pending');
         }
 
-        if(!isAuthRoute&&(forceSkeleton||skelPending||isPullRefresh||(!reduceMotion&&pendingEntry))){
+        if(!isAuthRoute&&(forceSkeleton||skelPending||isPullRefresh||(firstVisit&&!skip))){
             window.__vlSkeletonStart=Date.now();
             root.setAttribute('data-vl-skeleton','1');
-            if(pendingEntry||isPullRefresh||forceSkeleton){
+            if(skelPending||isPullRefresh||forceSkeleton||firstVisit){
                 root.setAttribute('data-vl-skeleton-min',(isPullRefresh||forceSkeleton)?'520':'550');
             }
             setTimeout(function(){root.removeAttribute('data-vl-skeleton');},3400);

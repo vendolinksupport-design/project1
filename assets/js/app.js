@@ -1430,20 +1430,6 @@ function initUrlTabSync() {
 function initEntryLoader() {
     const root = document.documentElement;
 
-    // Arm post-login dashboard entrance when signing in cleanly
-    const loginForm = document.getElementById('loginForm');
-    if (loginForm) {
-        loginForm.addEventListener('submit', function (e) {
-            if (e.defaultPrevented) return;
-            try { sessionStorage.setItem('vl_entry_pending', '1'); } catch (err) {}
-        });
-    }
-    document.querySelectorAll('a[href*="auth/dev_login.php"]').forEach(function (link) {
-        link.addEventListener('click', function () {
-            try { sessionStorage.setItem('vl_entry_pending', '1'); } catch (err) {}
-        });
-    });
-
     if (root.getAttribute('data-vl-loading') !== '1') {
         try {
             if (!/(?:^|\/)auth\//.test(window.location.pathname || '')) {
@@ -1780,7 +1766,6 @@ function initSkeletonLoader() {
                 return;
             }
             try {
-                sessionStorage.setItem('vl_entry_pending', '1');
                 sessionStorage.setItem('vl_skeleton_pending', '1');
             } catch (err) {}
             scheduleNavShell('auth', 140);
@@ -1792,7 +1777,6 @@ function initSkeletonLoader() {
         link.addEventListener('click', function (e) {
             if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             try {
-                sessionStorage.setItem('vl_entry_pending', '1');
                 sessionStorage.setItem('vl_skeleton_pending', '1');
             } catch (err) {}
             scheduleNavShell('auth', 140);
