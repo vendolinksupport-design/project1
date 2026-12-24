@@ -32,7 +32,7 @@ if (is_logged_in()) {
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<div class="auth-wrapper auth-wrapper-centered py-4 px-3" style="min-height: 100vh; align-items: flex-start;">
+<div class="auth-wrapper auth-wrapper-centered py-4 px-3" style="min-height: 100vh; align-items: flex-start; padding-right: 4rem !important;">
     <div class="container" style="max-width: 880px;">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <a href="<?= e($backHref) ?>" class="btn btn-outline-secondary btn-sm">
@@ -45,7 +45,7 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </div>
 
-        <div class="card border-secondary border-opacity-25 shadow-lg" style="background-color: #0f172a; color: #f8fafc; border-radius: 14px;">
+        <div class="card border-secondary border-opacity-25 shadow-lg" style="background-color: var(--vl-surface-1); color: var(--vl-text-primary); border-radius: 14px;">
             <div class="card-header border-secondary border-opacity-25 p-3 p-sm-4">
                 <div class="d-flex align-items-center gap-3 mb-3">
                     <div class="p-2 rounded-3 bg-info bg-opacity-10 text-info">
@@ -77,7 +77,7 @@ require_once __DIR__ . '/includes/header.php';
                 </ul>
             </div>
 
-            <div class="card-body p-3 p-sm-4" style="font-size: 0.92rem; line-height: 1.65; color: #cbd5e1;">
+            <div class="card-body p-3 p-sm-4" style="font-size: 0.92rem; line-height: 1.65; color: var(--vl-text-secondary);">
                 <div class="tab-content" id="publicLegalTabContent">
                     <?php require __DIR__ . '/views/partials/legal_content_sections.php'; ?>
                 </div>
@@ -88,14 +88,14 @@ require_once __DIR__ . '/includes/header.php';
 
 <style>
 #publicLegalTabs .nav-link {
-    color: #94a3b8;
-    background: rgba(30, 41, 59, 0.7);
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: var(--vl-text-secondary);
+    background: var(--vl-surface-2);
+    border: 1px solid var(--vl-border);
 }
 #publicLegalTabs .nav-link.active {
-    color: #020617;
-    background: #38bdf8;
-    border-color: #38bdf8;
+    color: #ffffff;
+    background: var(--vl-primary);
+    border-color: var(--vl-primary);
     font-weight: 600;
 }
 </style>

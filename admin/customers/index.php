@@ -82,6 +82,7 @@ $currentDir  = 'customers';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> &mdash; VendoAdmin</title>
@@ -98,7 +99,7 @@ $currentDir  = 'customers';
 
     <style>
         .admin-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 14px;
             padding: 1.25rem;
@@ -106,7 +107,7 @@ $currentDir  = 'customers';
         }
 
         .admin-stat-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 14px;
             padding: 1.25rem;
@@ -142,7 +143,7 @@ $currentDir  = 'customers';
             font-weight: 800;
             line-height: 1.2;
             margin-bottom: 0.2rem;
-            color: #f8fafc;
+            color: var(--vl-text-primary);
         }
 
         .admin-stat-label {
@@ -156,11 +157,11 @@ $currentDir  = 'customers';
 
         .table.admin-table {
             --bs-table-bg: transparent;
-            --bs-table-color: #f8fafc;
-            --bs-table-border-color: rgba(148, 163, 184, 0.12);
-            --bs-table-hover-bg: rgba(30, 41, 59, 0.6);
-            --bs-table-hover-color: #f8fafc;
-            color: #f8fafc !important;
+            --bs-table-color: var(--vl-text-primary);
+            --bs-table-border-color: var(--vl-border);
+            --bs-table-hover-bg: var(--vl-surface-2);
+            --bs-table-hover-color: var(--vl-text-primary);
+            color: var(--vl-text-primary) !important;
             width: 100%;
             margin-bottom: 0;
             background-color: transparent !important;
@@ -168,27 +169,27 @@ $currentDir  = 'customers';
 
         .table.admin-table > :not(caption) > * > * {
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
             box-shadow: none !important;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.1) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
 
         .table.admin-table th {
-            background: #1e293b !important;
-            color: #94a3b8 !important;
+            background: var(--vl-surface-2) !important;
+            color: var(--vl-text-secondary) !important;
             font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
             padding: 0.85rem 1rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
 
         .table.admin-table td {
             padding: 0.85rem 1rem;
             vertical-align: middle;
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
         }
 
         .table.admin-table tbody tr.customer-row {
@@ -197,11 +198,11 @@ $currentDir  = 'customers';
         }
 
         .table.admin-table tbody tr.customer-row:hover > * {
-            background-color: rgba(30, 41, 59, 0.8) !important;
+            background-color: var(--vl-surface-2) !important;
         }
 
         .table.admin-table tbody tr.customer-row[aria-expanded="true"] > * {
-            background-color: rgba(30, 41, 59, 0.95) !important;
+            background-color: var(--vl-surface-3) !important;
             border-bottom-color: transparent !important;
         }
 
@@ -239,7 +240,7 @@ $currentDir  = 'customers';
         }
 
         .table.admin-table tbody tr.customer-row:hover .machine-drawer-btn {
-            color: #f8fafc;
+            color: var(--vl-text-primary);
         }
 
         .table.admin-table tbody tr.customer-drawer-row:hover > * {
@@ -253,22 +254,22 @@ $currentDir  = 'customers';
         }
 
         .customer-drawer-content {
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 15, 29, 0.98) 100%);
-            border-bottom: 2px solid rgba(56, 189, 248, 0.25);
-            box-shadow: inset 0 6px 12px -4px rgba(0, 0, 0, 0.4);
+            background: var(--vl-surface-2);
+            border-bottom: 2px solid rgba(var(--vl-primary-rgb), 0.3);
+            box-shadow: inset 0 4px 10px -4px rgba(0, 0, 0, 0.2);
         }
 
         .machine-mini-card {
-            background: rgba(30, 41, 59, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.15);
+            background: var(--vl-surface-1);
+            border: 1px solid var(--vl-border);
             border-radius: 8px;
             padding: 0.85rem 1rem;
             transition: border-color 0.15s, background-color 0.15s, transform 0.15s;
         }
 
         .machine-mini-card:hover {
-            background: rgba(30, 41, 59, 0.85);
-            border-color: rgba(56, 189, 248, 0.4);
+            background: var(--vl-surface-3);
+            border-color: var(--vl-primary);
             transform: translateY(-1px);
         }
 
@@ -402,7 +403,7 @@ $currentDir  = 'customers';
                                                             <span class="fw-bold text-light text-uppercase small tracking-wide">Owner Profile</span>
                                                         </div>
 
-                                                        <div class="mb-3 p-3 rounded-3" style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(148, 163, 184, 0.1);">
+                                                        <div class="mb-3 p-3 rounded-3" style="background: var(--vl-surface-1); border: 1px solid var(--vl-border);">
                                                             <div class="mb-2">
                                                                 <span class="text-secondary small d-block mb-1">Email Verification</span>
                                                                 <?php if (!empty($c['email_verified'])): ?>
@@ -470,7 +471,7 @@ $currentDir  = 'customers';
                                                         </div>
 
                                                         <?php if (empty($c['machines'])): ?>
-                                                            <div class="text-center py-4 px-3 rounded-3" style="background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(148, 163, 184, 0.2);">
+                                                            <div class="text-center py-4 px-3 rounded-3" style="background: var(--vl-surface-1); border: 1px dashed var(--vl-border);">
                                                                 <i class="bi bi-hdd-network text-secondary fs-3 d-block mb-2"></i>
                                                                 <div class="text-secondary small fw-medium">No vending machines connected to this owner yet.</div>
                                                                 <div class="text-muted extra-small mt-1">When machines activate with product keys linked to this account, they will automatically appear here.</div>
@@ -575,7 +576,7 @@ $currentDir  = 'customers';
                 <?php foreach ($customers as $c): ?>
                     <div class="modal fade" id="editOwnerModal<?= (int)$c['id'] ?>" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content bg-dark text-light border-secondary border-opacity-25" style="background:#0f172a; border-color:#1e293b;">
+                            <div class="modal-content bg-dark text-light border-secondary border-opacity-25">
                                 <div class="modal-header border-secondary border-opacity-25">
                                     <h5 class="modal-title fw-bold">
                                         <i class="bi bi-pencil-square me-2 text-primary"></i><?= term('btn_edit_customer') ?>

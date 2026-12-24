@@ -16,7 +16,7 @@
 <!-- Add Another Machine Modal -->
 <div class="modal fade" id="addMachineModal" tabindex="-1" aria-labelledby="addMachineModalLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-secondary border-opacity-25 shadow-lg" style="background: #0b1329; color: #f8fafc; border-radius: 14px;">
+        <div class="modal-content border-secondary border-opacity-25 shadow-lg" style="background: var(--vl-surface-1); color: var(--vl-text-primary); border-radius: 14px;">
             <div class="modal-header border-secondary border-opacity-25 pb-3">
                 <div class="d-flex align-items-center gap-2">
                     <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: rgba(245, 158, 11, 0.15); color: #f59e0b;">
@@ -214,7 +214,7 @@
 /* Scoped Styling for Add Machine QR Scanner */
 .modal-scanner-viewport {
     position: relative;
-    background: #020617;
+    background: var(--vl-bg);
     border: 2px solid #334155;
     border-radius: 8px;
     min-height: 240px;

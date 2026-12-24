@@ -100,6 +100,7 @@ function mask_product_key(string $key): string {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="<?= APP_NAME ?> Internal Admin Platform Dashboard">
@@ -126,14 +127,21 @@ function mask_product_key(string $key): string {
         }
 
         .admin-card {
-            background: #0f172a;
-            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: var(--vl-surface-1);
+            border: 1px solid var(--vl-border);
             border-radius: 12px;
             padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
             box-sizing: border-box;
             height: 100%;
             display: flex;
             flex-direction: column;
+        }
+
+        @media (max-width: 575.98px) {
+            .admin-card {
+                padding: 0.95rem;
+            }
         }
 
         .admin-card-header {
@@ -146,7 +154,7 @@ function mask_product_key(string $key): string {
         }
 
         .preview-header-link {
-            color: #38bdf8;
+            color: var(--vl-info);
             font-size: 0.8rem;
             font-weight: 600;
             text-decoration: none;
@@ -157,15 +165,16 @@ function mask_product_key(string $key): string {
         }
 
         .preview-header-link:hover {
-            color: #7dd3fc;
+            color: var(--vl-primary);
             text-decoration: none;
         }
 
         .admin-stat-card {
-            background: #0f172a;
-            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: var(--vl-surface-1);
+            border: 1px solid var(--vl-border);
             border-radius: 12px;
             padding: 1.15rem 1.25rem;
+            box-shadow: var(--shadow-sm);
             position: relative;
             overflow: hidden;
             height: 100%;
@@ -180,8 +189,8 @@ function mask_product_key(string $key): string {
 
         .admin-stat-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.35);
-            border-color: rgba(148, 163, 184, 0.3) !important;
+            box-shadow: var(--shadow-md);
+            border-color: rgba(var(--vl-primary-rgb), 0.45) !important;
             text-decoration: none !important;
         }
 
@@ -208,7 +217,7 @@ function mask_product_key(string $key): string {
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #94a3b8;
+            color: var(--vl-text-secondary);
             white-space: nowrap;
         }
 
@@ -220,16 +229,16 @@ function mask_product_key(string $key): string {
 
         /* Machine item cards (matching dashboard_preview.html) */
         .preview-machine-card {
-            background: rgba(15, 23, 42, 0.75);
-            border: 1px solid rgba(148, 163, 184, 0.14);
+            background: var(--vl-surface-2);
+            border: 1px solid var(--vl-border);
             border-radius: 10px;
             padding: 1rem;
             transition: border-color 0.15s ease, background 0.15s ease;
         }
 
         .preview-machine-card:hover {
-            border-color: rgba(56, 189, 248, 0.35);
-            background: rgba(15, 23, 42, 0.95);
+            border-color: rgba(var(--vl-primary-rgb), 0.45);
+            background: var(--vl-surface-3);
         }
 
         /* Status Pills: Explicit high-contrast colors matching preview */
@@ -248,20 +257,20 @@ function mask_product_key(string $key): string {
         }
 
         .preview-status-pill.status-online {
-            background: rgba(34, 197, 94, 0.15) !important;
-            color: #4ade80 !important;
-            border: 1px solid rgba(34, 197, 94, 0.3) !important;
+            background: rgba(34, 197, 94, 0.14) !important;
+            color: var(--vl-success) !important;
+            border: 1px solid rgba(34, 197, 94, 0.32) !important;
         }
 
         .preview-status-pill.status-stale {
-            background: rgba(245, 158, 11, 0.15) !important;
-            color: #fbbf24 !important;
-            border: 1px solid rgba(245, 158, 11, 0.3) !important;
+            background: rgba(245, 158, 11, 0.14) !important;
+            color: var(--vl-warning) !important;
+            border: 1px solid rgba(245, 158, 11, 0.32) !important;
         }
 
         .preview-status-pill.status-offline {
-            background: rgba(239, 68, 68, 0.15) !important;
-            color: #f87171 !important;
+            background: rgba(239, 68, 68, 0.13) !important;
+            color: var(--vl-danger) !important;
             border: 1px solid rgba(239, 68, 68, 0.3) !important;
         }
 
@@ -273,16 +282,15 @@ function mask_product_key(string $key): string {
         }
 
         .preview-status-pill.status-online .preview-status-dot {
-            background: #4ade80;
-            box-shadow: 0 0 6px rgba(74, 222, 128, 0.6);
+            background: var(--vl-success);
         }
 
         .preview-status-pill.status-stale .preview-status-dot {
-            background: #fbbf24;
+            background: var(--vl-warning);
         }
 
         .preview-status-pill.status-offline .preview-status-dot {
-            background: #f87171;
+            background: var(--vl-danger);
         }
 
         .preview-badge-code {
@@ -321,19 +329,19 @@ function mask_product_key(string $key): string {
         }
 
         .preview-badge-count {
-            background: #1e293b !important;
-            color: #cbd5e1 !important;
-            border: 1px solid #334155 !important;
+            background: var(--vl-surface-2) !important;
+            color: var(--vl-text-secondary) !important;
+            border: 1px solid var(--vl-border) !important;
             font-size: 0.72rem !important;
-            font-weight: 500 !important;
-            padding: 0.2rem 0.55rem !important;
+            font-weight: 600 !important;
+            padding: 0.2rem 0.6rem !important;
             border-radius: 9999px !important;
             line-height: 1.2;
             display: inline-block;
         }
 
         .preview-link-arrow {
-            color: #cbd5e1;
+            color: var(--vl-text-secondary);
             font-size: 0.75rem;
             font-weight: 500;
             text-decoration: none;
@@ -344,7 +352,7 @@ function mask_product_key(string $key): string {
         }
 
         .preview-link-arrow:hover {
-            color: #ffffff;
+            color: var(--vl-text-primary);
             text-decoration: underline;
         }
 
@@ -367,11 +375,11 @@ function mask_product_key(string $key): string {
 
         /* Recent Activity Scroll & Items */
         .preview-activity-scroll {
-            max-height: 320px;
+            max-height: 340px;
             overflow-y: auto;
             padding-right: 4px;
             scrollbar-width: thin;
-            scrollbar-color: rgba(148, 163, 184, 0.2) transparent;
+            scrollbar-color: var(--vl-border) transparent;
         }
 
         .preview-activity-scroll::-webkit-scrollbar {
@@ -379,36 +387,125 @@ function mask_product_key(string $key): string {
         }
 
         .preview-activity-scroll::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.2);
+            background: var(--vl-border);
             border-radius: 4px;
         }
 
         .preview-activity-item {
-            padding: 0.65rem 0.85rem;
-            background: rgba(15, 23, 42, 0.65);
-            border: 1px solid rgba(148, 163, 184, 0.1);
-            border-radius: 8px;
+            padding: 0.75rem 0.9rem;
+            background: var(--vl-surface-2);
+            border: 1px solid var(--vl-border);
+            border-radius: 10px;
             display: flex;
-            align-items: center;
-            justify-content: space-between;
+            align-items: flex-start;
             gap: 0.75rem;
             transition: background 0.15s ease, border-color 0.15s ease;
         }
 
         .preview-activity-item:hover {
-            background: rgba(30, 41, 59, 0.75);
-            border-color: rgba(148, 163, 184, 0.2);
+            background: var(--vl-surface-3);
+            border-color: var(--vl-primary);
         }
 
         .preview-activity-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.9rem;
+            font-size: 0.95rem;
             flex-shrink: 0;
+        }
+
+        .activity-tone-info {
+            background: rgba(var(--vl-primary-rgb), 0.12);
+            color: var(--vl-info);
+            border: 1px solid rgba(var(--vl-primary-rgb), 0.28);
+        }
+
+        .activity-tone-success {
+            background: rgba(34, 197, 94, 0.12);
+            color: var(--vl-success);
+            border: 1px solid rgba(34, 197, 94, 0.28);
+        }
+
+        .activity-tone-warning {
+            background: rgba(245, 158, 11, 0.12);
+            color: var(--vl-warning);
+            border: 1px solid rgba(245, 158, 11, 0.28);
+        }
+
+        .activity-tone-danger {
+            background: rgba(239, 68, 68, 0.12);
+            color: var(--vl-danger);
+            border: 1px solid rgba(239, 68, 68, 0.28);
+        }
+
+        .preview-activity-body {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .preview-activity-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.65rem;
+        }
+
+        .preview-activity-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            line-height: 1.35;
+            color: var(--vl-text-primary);
+            overflow-wrap: break-word;
+        }
+
+        .preview-activity-time {
+            font-size: 0.72rem;
+            color: var(--vl-text-muted);
+            white-space: nowrap;
+            flex-shrink: 0;
+            padding-top: 2px;
+        }
+
+        .preview-activity-subtitle {
+            font-size: 0.76rem;
+            line-height: 1.4;
+            color: var(--vl-text-secondary);
+            margin-top: 0.2rem;
+            overflow-wrap: break-word;
+        }
+
+        @media (max-width: 420px) {
+            .preview-activity-head {
+                flex-direction: column;
+                gap: 0.15rem;
+            }
+            .preview-activity-time {
+                padding-top: 0;
+            }
+        }
+
+        .preview-activity-footer {
+            margin-top: auto;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--vl-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.74rem;
+            color: var(--vl-text-secondary);
+        }
+
+        .preview-activity-empty {
+            background: var(--vl-surface-2);
+            border: 1px dashed var(--vl-border);
+            border-radius: 10px;
+            padding: 1.75rem 1rem;
+            text-align: center;
         }
     </style>
     <link rel="icon" type="image/svg+xml" href="<?= ASSETS_URL ?>/images/favicon.svg?v=<?= e((string) filemtime(ROOT_PATH . '/assets/images/favicon.svg')) ?>">
@@ -569,18 +666,18 @@ function mask_product_key(string $key): string {
                         ?>
                         <?php if ($allOperational): ?>
                             <div class="preview-banner-success">
-                                <div class="d-flex align-items-center gap-2 small fw-medium" style="color: #6ee7b7 !important;">
-                                    <i class="bi bi-check-circle-fill flex-shrink-0" style="color: #34d399;"></i>
+                                <div class="d-flex align-items-center gap-2 small fw-semibold" style="color: var(--vl-success) !important;">
+                                    <i class="bi bi-check-circle-fill flex-shrink-0"></i>
                                     <span>All machines are online and responding normally. No hardware faults detected.</span>
                                 </div>
                             </div>
                         <?php elseif (!empty($machinesOverview)): ?>
-                            <div class="preview-banner-warning d-flex align-items-center justify-content-between gap-2">
-                                <div class="d-flex align-items-center gap-2 small fw-medium" style="color: #fca5a5 !important;">
-                                    <i class="bi bi-exclamation-triangle-fill flex-shrink-0" style="color: #f87171;"></i>
+                            <div class="preview-banner-warning d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2 small fw-semibold" style="color: var(--vl-danger) !important;">
+                                    <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
                                     <span>Attention: <?= max(1, (int)$metrics['offline_machines']) ?> machine(s) currently offline.</span>
                                 </div>
-                                <a href="<?= BASE_URL ?>/admin/machines/index.php" class="btn btn-sm btn-danger py-0.5 px-2" style="font-size: 0.75rem;">Inspect</a>
+                                <a href="<?= BASE_URL ?>/admin/machines/index.php" class="btn btn-sm btn-danger py-0.5 px-2 flex-shrink-0" style="font-size: 0.75rem;">Inspect</a>
                             </div>
                         <?php endif; ?>
 
@@ -609,7 +706,7 @@ function mask_product_key(string $key): string {
                                                 <div class="text-slate-400 small mt-1 d-flex flex-wrap align-items-center gap-2">
                                                     <span><?= e($m['location'] ?: 'Main Station') ?></span>
                                                     <span>&bull;</span>
-                                                    <span>Owner: <strong class="text-slate-200"><?= e($m['owner_name'] ?: 'Unassigned') ?></strong></span>
+                                                    <span>Owner: <strong style="color: var(--vl-text-primary);"><?= e($m['owner_name'] ?: 'Unassigned') ?></strong></span>
                                                     <?php if (!empty($displayKey)): ?>
                                                         <span>&bull;</span>
                                                         <span class="font-monospace" title="Product Key: <?= e($displayKey) ?>"><?= e(mask_product_key($displayKey)) ?></span>
@@ -622,9 +719,9 @@ function mask_product_key(string $key): string {
                                             </span>
                                         </div>
 
-                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 text-slate-400 small pt-2 border-top border-slate-700 border-opacity-30">
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 text-slate-400 small pt-2" style="border-top: 1px solid var(--vl-border);">
                                             <div class="d-flex flex-wrap align-items-center gap-2">
-                                                <span class="font-monospace text-slate-300"><?= e($m['ip_address'] ?: '—') ?></span>
+                                                <span class="font-monospace" style="color: var(--vl-text-primary);"><?= e($m['ip_address'] ?: '—') ?></span>
                                                 <span>&bull;</span>
                                                 <span><?= !empty($m['last_seen']) ? time_ago($m['last_seen']) : 'No Heartbeat' ?></span>
                                             </div>
@@ -646,81 +743,69 @@ function mask_product_key(string $key): string {
                             <h5 class="card-title text-white fw-bold mb-0 d-flex align-items-center gap-2 fs-6">
                                 <i class="bi bi-clock-history text-info"></i>Recent Activity
                             </h5>
-                            <span class="text-secondary small font-monospace">
+                            <span class="preview-badge-count font-monospace">
                                 <?= count($recentActivity) ?> <?= count($recentActivity) === 1 ? 'event' : 'events' ?>
                             </span>
                         </div>
 
                         <?php if (empty($recentActivity)): ?>
-                            <div class="text-center py-5 text-slate-400 my-auto">
-                                <i class="bi bi-journal-x mb-2 d-block text-slate-500 fs-1"></i>
-                                <div class="fw-semibold text-slate-300">No recent activity logged.</div>
+                            <div class="preview-activity-empty my-auto">
+                                <i class="bi bi-journal-x mb-2 d-block fs-2" style="color: var(--vl-text-muted);"></i>
+                                <div class="fw-semibold small" style="color: var(--vl-text-primary);">No recent activity logged</div>
+                                <div class="small mt-1" style="color: var(--vl-text-secondary);">Admin sign-ins, license keys, and system events will appear here.</div>
                             </div>
                         <?php else: ?>
                             <!-- Fixed Header, Internally Scrollable Panel -->
                             <div class="preview-activity-scroll pe-1 d-flex flex-column gap-2">
                                 <?php foreach ($recentActivity as $act): ?>
                                     <?php
-                                        $actName = $act['action'] ?? '';
-                                        $actTitle = format_admin_activity_title($act);
+                                        $actName     = $act['action'] ?? '';
+                                        $actTitle    = format_admin_activity_title($act);
                                         $actSubtitle = format_admin_activity_subtitle($act);
-
-                                        $actIcon = 'bi-journal-text';
-                                        $iconBg = 'rgba(14, 165, 233, 0.12)';
-                                        $iconColor = '#38bdf8';
-                                        $iconBorder = 'rgba(56, 189, 248, 0.25)';
+                                        $actIcon     = 'bi-journal-text';
+                                        $toneClass   = 'activity-tone-info';
 
                                         if (strpos($actName, 'MACHINE') !== false || strpos($actName, 'HEARTBEAT') !== false) {
-                                            $actIcon = 'bi-broadcast';
-                                            $iconBg = 'rgba(34, 197, 94, 0.12)';
-                                            $iconColor = '#4ade80';
-                                            $iconBorder = 'rgba(34, 197, 94, 0.25)';
+                                            $actIcon   = 'bi-broadcast';
+                                            $toneClass = 'activity-tone-success';
                                         } elseif (strpos($actName, 'KEY') !== false || strpos($actName, 'LICENSE') !== false) {
-                                            $actIcon = 'bi-key-fill';
-                                            $iconBg = 'rgba(245, 158, 11, 0.12)';
-                                            $iconColor = '#fbbf24';
-                                            $iconBorder = 'rgba(245, 158, 11, 0.25)';
+                                            $actIcon   = 'bi-key-fill';
+                                            $toneClass = 'activity-tone-warning';
                                         } elseif (strpos($actName, 'VERIF') !== false || strpos($actName, 'AUTH') !== false || strpos($actName, 'OTP') !== false) {
-                                            $actIcon = 'bi-shield-check';
-                                            $iconBg = 'rgba(34, 197, 94, 0.12)';
-                                            $iconColor = '#4ade80';
-                                            $iconBorder = 'rgba(34, 197, 94, 0.25)';
+                                            $actIcon   = 'bi-shield-check';
+                                            $toneClass = 'activity-tone-success';
                                         } elseif (strpos($actName, 'FAIL') !== false || strpos($actName, 'RESET') !== false || strpos($actName, 'ERROR') !== false) {
-                                            $actIcon = 'bi-exclamation-triangle-fill';
-                                            $iconBg = 'rgba(239, 68, 68, 0.12)';
-                                            $iconColor = '#f87171';
-                                            $iconBorder = 'rgba(239, 68, 68, 0.25)';
+                                            $actIcon   = 'bi-exclamation-triangle-fill';
+                                            $toneClass = 'activity-tone-danger';
                                         } elseif (strpos($actName, 'SERVICE') !== false || strpos($actName, 'CONFIG') !== false) {
-                                            $actIcon = 'bi-gear-wide-connected';
-                                            $iconBg = 'rgba(245, 158, 11, 0.12)';
-                                            $iconColor = '#fbbf24';
-                                            $iconBorder = 'rgba(245, 158, 11, 0.25)';
+                                            $actIcon   = 'bi-gear-wide-connected';
+                                            $toneClass = 'activity-tone-warning';
                                         } elseif (strpos($actName, 'CUSTOMER') !== false || strpos($actName, 'USER') !== false) {
-                                            $actIcon = 'bi-person-fill';
-                                            $iconBg = 'rgba(14, 165, 233, 0.12)';
-                                            $iconColor = '#38bdf8';
-                                            $iconBorder = 'rgba(56, 189, 248, 0.25)';
+                                            $actIcon   = 'bi-person-fill';
+                                            $toneClass = 'activity-tone-info';
                                         }
+
+                                        $exactTime = !empty($act['created_at']) ? date('M j, Y g:i A', strtotime($act['created_at'])) : '';
                                     ?>
                                     <div class="preview-activity-item">
-                                        <div class="d-flex align-items-center gap-2.5 min-w-0">
-                                            <div class="preview-activity-icon" style="background: <?= $iconBg ?>; color: <?= $iconColor ?>; border: 1px solid <?= $iconBorder ?>;">
-                                                <i class="bi <?= $actIcon ?>"></i>
-                                            </div>
-                                            <div class="text-truncate">
-                                                <div class="text-slate-200 fw-medium text-truncate" style="font-size: 0.8125rem; line-height: 1.3;">
-                                                    <?= e($actTitle) ?>
-                                                </div>
-                                                <div class="text-slate-400 text-truncate" style="font-size: 0.72rem; line-height: 1.2;">
-                                                    <?= e($actSubtitle) ?>
-                                                </div>
-                                            </div>
+                                        <div class="preview-activity-icon <?= $toneClass ?>">
+                                            <i class="bi <?= $actIcon ?>"></i>
                                         </div>
-                                        <span class="text-slate-400 font-monospace flex-shrink-0 ms-auto ps-2 text-nowrap" style="font-size: 0.72rem;">
-                                            <?= time_ago($act['created_at']) ?>
-                                        </span>
+                                        <div class="preview-activity-body">
+                                            <div class="preview-activity-head">
+                                                <div class="preview-activity-title"><?= e($actTitle) ?></div>
+                                                <span class="preview-activity-time font-monospace" title="<?= e($exactTime) ?>">
+                                                    <?= time_ago($act['created_at']) ?>
+                                                </span>
+                                            </div>
+                                            <div class="preview-activity-subtitle"><?= e($actSubtitle) ?></div>
+                                        </div>
                                     </div>
                                 <?php endforeach; ?>
+                            </div>
+                            <div class="preview-activity-footer">
+                                <span>Audit log stream</span>
+                                <span class="font-monospace">Latest <?= count($recentActivity) ?> <?= count($recentActivity) === 1 ? 'entry' : 'entries' ?></span>
                             </div>
                         <?php endif; ?>
                     </div>

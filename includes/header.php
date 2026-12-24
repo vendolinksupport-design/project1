@@ -26,6 +26,7 @@ $pageTitle = $pageTitle ?? APP_NAME;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php require __DIR__ . '/../views/partials/theme_init.php'; ?>
     <meta name="description" content="<?= APP_NAME ?> — <?= APP_TAGLINE ?>">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($pageTitle) ?> — <?= APP_NAME ?></title>

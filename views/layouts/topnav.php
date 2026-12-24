@@ -176,8 +176,15 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
         </div>
     </div>
 
-    <!-- Right: Quick actions + Notifications + Profile -->
+    <!-- Right: Theme Toggle + Live Sync + Notifications + Profile -->
     <div class="topnav-right">
+
+        <!-- Theme Mode Toggle -->
+        <button class="topnav-icon-btn" id="vlThemeToggleBtn" type="button"
+                aria-label="Toggle Light or Dark mode"
+                title="Switch to Light Mode">
+            <i class="bi bi-sun" id="vlThemeToggleIcon" aria-hidden="true"></i>
+        </button>
 
         <!-- Live Sync Status & Manual Sync -->
         <button class="topnav-icon-btn topnav-live-btn" id="topnavLiveSyncBtn" type="button"

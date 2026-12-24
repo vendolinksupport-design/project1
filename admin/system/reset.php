@@ -99,6 +99,7 @@ $currentDir  = 'system';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> &mdash; VendoAdmin</title>
@@ -115,7 +116,7 @@ $currentDir  = 'system';
 
     <style>
         .admin-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 14px;
             padding: 1.25rem;
@@ -123,7 +124,7 @@ $currentDir  = 'system';
         }
 
         .admin-stat-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 14px;
             padding: 1.25rem;
@@ -167,7 +168,7 @@ $currentDir  = 'system';
             font-weight: 800;
             line-height: 1.2;
             margin-bottom: 0.2rem;
-            color: #f8fafc;
+            color: var(--vl-text-primary);
         }
 
         .admin-stat-label {

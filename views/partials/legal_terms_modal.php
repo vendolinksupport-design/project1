@@ -11,7 +11,7 @@
 <!-- Legal Agreement Modal (Terms & Conditions + Data Privacy Policy) -->
 <div class="modal fade" id="legalAgreementModal" tabindex="-1" aria-labelledby="legalAgreementModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content" style="background-color: #0f172a; border: 1px solid #1e293b; color: #f8fafc; border-radius: 14px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);">
+        <div class="modal-content" style="background-color: var(--vl-surface-1); border: 1px solid var(--vl-border); color: var(--vl-text-primary); border-radius: 14px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);">
             <div class="modal-header border-secondary border-opacity-25 pb-3">
                 <div class="d-flex align-items-center gap-2">
                     <div class="p-2 rounded-3 bg-info bg-opacity-10 text-info">
@@ -40,7 +40,7 @@
                 </ul>
             </div>
 
-            <div class="modal-body p-3 p-sm-4" style="font-size: 0.9rem; line-height: 1.6; color: #cbd5e1;">
+            <div class="modal-body p-3 p-sm-4" style="font-size: 0.9rem; line-height: 1.6; color: var(--vl-text-secondary);">
                 <div class="tab-content" id="legalAgreementTabContent">
                     <?php $activeLegalTab = 'terms'; require __DIR__ . '/legal_content_sections.php'; ?>
                 </div>
@@ -57,14 +57,14 @@
 </div>
 <style>
 #legalAgreementModal .nav-pills .nav-link {
-    color: #94a3b8;
-    background: rgba(30, 41, 59, 0.7);
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: var(--vl-text-secondary);
+    background: var(--vl-surface-2);
+    border: 1px solid var(--vl-border);
 }
 #legalAgreementModal .nav-pills .nav-link.active {
-    color: #020617;
-    background: #38bdf8;
-    border-color: #38bdf8;
+    color: #ffffff;
+    background: var(--vl-primary);
+    border-color: var(--vl-primary);
     font-weight: 600;
 }
 </style>

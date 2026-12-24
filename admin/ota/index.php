@@ -257,6 +257,7 @@ $currentDir  = 'ota';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> &mdash; VendoAdmin</title>
@@ -273,14 +274,14 @@ $currentDir  = 'ota';
 
     <style>
         .admin-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-radius: 12px;
             padding: 1.25rem;
             margin-bottom: 1.25rem;
         }
         .admin-stat-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 12px;
             padding: 1rem 1.25rem;
@@ -288,43 +289,43 @@ $currentDir  = 'ota';
         }
         .table.admin-table {
             --bs-table-bg: transparent;
-            --bs-table-color: #f8fafc;
-            --bs-table-border-color: rgba(148, 163, 184, 0.12);
-            --bs-table-hover-bg: rgba(30, 41, 59, 0.6);
-            --bs-table-hover-color: #f8fafc;
-            color: #f8fafc !important;
+            --bs-table-color: var(--vl-text-primary);
+            --bs-table-border-color: var(--vl-border);
+            --bs-table-hover-bg: var(--vl-surface-2);
+            --bs-table-hover-color: var(--vl-text-primary);
+            color: var(--vl-text-primary) !important;
             width: 100%;
             margin-bottom: 0;
             background-color: transparent !important;
         }
         .table.admin-table > :not(caption) > * > * {
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
             box-shadow: none !important;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.1) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
         .table.admin-table th {
-            background: #1e293b !important;
-            color: #94a3b8 !important;
+            background: var(--vl-surface-2) !important;
+            color: var(--vl-text-secondary) !important;
             font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             padding: 0.85rem 1rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
         .table.admin-table td {
             padding: 0.95rem 1rem;
             vertical-align: middle;
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
         }
         .table.admin-table tbody tr:hover > * {
-            background-color: rgba(30, 41, 59, 0.6) !important;
+            background-color: var(--vl-surface-2) !important;
         }
         .target-box-selected {
-            background: #131d36;
-            border: 1px solid #0284c7;
+            background: var(--vl-surface-2);
+            border: 1px solid rgba(var(--vl-primary-rgb), 0.45);
             border-radius: 10px;
             padding: 1rem;
         }

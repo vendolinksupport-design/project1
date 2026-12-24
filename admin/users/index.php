@@ -202,6 +202,7 @@ $activeAdminCount = $userModel->countActiveAdmins();
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> — VendoAdmin</title>
@@ -213,7 +214,7 @@ $activeAdminCount = $userModel->countActiveAdmins();
 
     <style>
         .admin-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 14px;
             padding: 1.25rem;
@@ -222,11 +223,11 @@ $activeAdminCount = $userModel->countActiveAdmins();
 
         .table.admin-table {
             --bs-table-bg: transparent;
-            --bs-table-color: #f8fafc;
-            --bs-table-border-color: rgba(148, 163, 184, 0.12);
-            --bs-table-hover-bg: rgba(30, 41, 59, 0.6);
-            --bs-table-hover-color: #f8fafc;
-            color: #f8fafc !important;
+            --bs-table-color: var(--vl-text-primary);
+            --bs-table-border-color: var(--vl-border);
+            --bs-table-hover-bg: var(--vl-surface-2);
+            --bs-table-hover-color: var(--vl-text-primary);
+            color: var(--vl-text-primary) !important;
             width: 100%;
             margin-bottom: 0;
             background-color: transparent !important;
@@ -234,27 +235,27 @@ $activeAdminCount = $userModel->countActiveAdmins();
 
         .table.admin-table > :not(caption) > * > * {
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
             box-shadow: none !important;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.1) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
 
         .table.admin-table th {
-            background: #1e293b !important;
-            color: #94a3b8 !important;
+            background: var(--vl-surface-2) !important;
+            color: var(--vl-text-secondary) !important;
             font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
             padding: 0.85rem 1rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
 
         .table.admin-table td {
             padding: 0.85rem 1rem;
             vertical-align: middle;
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
         }
 
         .avatar-circle {
@@ -377,7 +378,7 @@ $activeAdminCount = $userModel->countActiveAdmins();
                  ============================================================ -->
             <div class="modal fade" id="addAdminModal" tabindex="-1" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content bg-dark text-light border-secondary border-opacity-25" style="background:#0f172a; border-color:#1e293b;">
+                    <div class="modal-content bg-dark text-light border-secondary border-opacity-25">
                         <div class="modal-header border-secondary border-opacity-25">
                             <h5 class="modal-title fw-bold">
                                 <i class="bi bi-person-plus-fill me-2 text-primary"></i><?= term('add_admin_account') ?>
@@ -445,7 +446,7 @@ $activeAdminCount = $userModel->countActiveAdmins();
                 <?php foreach ($users as $u): ?>
                     <div class="modal fade" id="editAdminModal<?= (int)$u['id'] ?>" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content bg-dark text-light border-secondary border-opacity-25" style="background:#0f172a; border-color:#1e293b;">
+                            <div class="modal-content bg-dark text-light border-secondary border-opacity-25">
                                 <div class="modal-header border-secondary border-opacity-25">
                                     <h5 class="modal-title fw-bold">
                                         <i class="bi bi-pencil-square me-2 text-primary"></i>Edit Admin User

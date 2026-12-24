@@ -79,7 +79,7 @@
 <!-- Session Inactivity Warning Modal -->
 <div class="modal fade" id="inactivityWarningModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="inactivityModalLabel" aria-hidden="true" style="z-index: 10050;">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 380px; width: 90%; margin: 1.75rem auto;">
-        <div class="modal-content text-light text-center p-3" style="background: #0f172a; border: 1px solid rgba(245, 158, 11, 0.5) !important; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.8) !important;">
+        <div class="modal-content text-light text-center p-3" style="background: var(--vl-surface-1); border: 1px solid rgba(245, 158, 11, 0.5) !important; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.8) !important;">
             <div class="modal-body py-3">
                 <div class="p-3 bg-warning bg-opacity-10 text-warning rounded-circle d-inline-flex mb-3">
                     <i class="bi bi-shield-exclamation fs-1"></i>
@@ -108,7 +108,7 @@
 <!-- Save Changes Confirmation Modal -->
 <div class="modal fade" id="saveConfirmModal" tabindex="-1" aria-labelledby="saveModalLabel" aria-hidden="true" style="z-index: 10040;">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 380px; width: 90%; margin: 1.75rem auto;">
-        <div class="modal-content text-light text-center p-3" style="background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4) !important; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.8) !important;">
+        <div class="modal-content text-light text-center p-3" style="background: var(--vl-surface-1); border: 1px solid rgba(56, 189, 248, 0.4) !important; border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.8) !important;">
             <div class="modal-body py-3">
                 <div class="p-3 bg-info bg-opacity-10 text-info rounded-circle d-inline-flex mb-3">
                     <i class="bi bi-floppy-fill fs-1"></i>
@@ -192,7 +192,7 @@ body.chat-open {
     max-width: calc(100vw - 48px);
     height: 480px;
     max-height: calc(100vh - 110px);
-    background: #0f172a;
+    background: var(--vl-surface-1);
     border: 1px solid var(--vl-border);
     border-radius: 16px;
     z-index: 9999;

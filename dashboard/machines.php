@@ -68,6 +68,7 @@ function runtime_clock_label(int $seconds): string {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
@@ -82,7 +83,7 @@ function runtime_clock_label(int $seconds): string {
     <!-- Scoped LCD 2004A Simulator & Machine Profile Styles -->
     <style>
         .lcd-sim-card {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.12);
             border-radius: 14px;
             padding: 1.25rem;
@@ -247,7 +248,7 @@ function runtime_clock_label(int $seconds): string {
 
             <?php if (count($allMachines) > 1): ?>
             <!-- Machine Quick Switcher Bar -->
-            <div class="p-3 mb-4 rounded-3 border border-secondary border-opacity-25" style="background: rgba(15, 23, 42, 0.65);">
+            <div class="p-3 mb-4 rounded-3 border border-secondary border-opacity-25" style="background: var(--vl-surface-1);">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small text-muted text-uppercase fw-bold letter-spacing-1"><i class="bi bi-collection me-1 text-info"></i>Your Connected Machines (<?= count($allMachines) ?>)</span>
                     <span class="small text-muted d-none d-md-inline">Click a machine to manage its live configuration:</span>
@@ -277,7 +278,7 @@ function runtime_clock_label(int $seconds): string {
             <?php endif; ?>
 
             <?php if (!$machine): ?>
-                <div class="p-5 text-center rounded-3 border border-secondary border-opacity-25 my-4" style="background: rgba(15, 23, 42, 0.75);">
+                <div class="p-5 text-center rounded-3 border border-secondary border-opacity-25 my-4" style="background: var(--vl-surface-1);">
                     <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px; background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
                         <i class="bi bi-hdd-network fs-2"></i>
                     </div>
@@ -387,7 +388,7 @@ function runtime_clock_label(int $seconds): string {
                 </div>
 
                 <!-- UNIFIED MACHINE HARDWARE & SERVICE CONTROLLER PANEL -->
-                <div class="report-section-card mb-4 text-light p-3 p-md-4 rounded-3" style="border: 1px solid rgba(56, 189, 248, 0.25); background: rgba(15, 23, 42, 0.75);">
+                <div class="report-section-card mb-4 text-light p-3 p-md-4 rounded-3" style="border: 1px solid var(--vl-border); background: var(--vl-surface-1);">
                     <form id="unifiedHardwareForm" method="POST" action="">
                         <?= csrf_field() ?>
                         <input type="hidden" name="action" value="save_hardware_unified">
@@ -446,22 +447,22 @@ function runtime_clock_label(int $seconds): string {
                                 <div class="d-flex flex-column gap-2">
                                     <div class="position-relative d-flex align-items-center">
                                         <input type="text" maxlength="20" id="lcdLine1" name="lcd_line1" class="form-control form-control-sm lcd-direct-input text-uppercase px-3 py-2" value="<?= e($machine['lcd_line1'] ?? '== VendoLink v3.0 ==') ?>" autocomplete="off" spellcheck="false">
-                                        <span id="cntLine1" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.5);">20/20</span>
+                                        <span id="cntLine1" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.85);">20/20</span>
                                     </div>
 
                                     <div class="position-relative d-flex align-items-center">
                                         <input type="text" maxlength="20" id="lcdLine2" name="lcd_line2" class="form-control form-control-sm lcd-direct-input text-uppercase px-3 py-2" value="<?= e($machine['lcd_line2'] ?? 'WELCOME CUSTOMER!') ?>" autocomplete="off" spellcheck="false">
-                                        <span id="cntLine2" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.5);">20/20</span>
+                                        <span id="cntLine2" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.85);">20/20</span>
                                     </div>
 
                                     <div class="position-relative d-flex align-items-center">
                                         <input type="text" maxlength="20" id="lcdLine3" name="lcd_line3" class="form-control form-control-sm lcd-direct-input text-uppercase px-3 py-2" value="<?= e($machine['lcd_line3'] ?? 'INSERT COIN FIRST!') ?>" autocomplete="off" spellcheck="false">
-                                        <span id="cntLine3" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.5);">20/20</span>
+                                        <span id="cntLine3" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.85);">20/20</span>
                                     </div>
 
                                     <div class="position-relative d-flex align-items-center">
                                         <input type="text" maxlength="20" id="lcdLine4" name="lcd_line4" class="form-control form-control-sm lcd-direct-input text-uppercase px-3 py-2" value="<?= e($machine['lcd_line4'] ?? 'WATER:P5 | SOAP:P5') ?>" autocomplete="off" spellcheck="false">
-                                        <span id="cntLine4" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.5);">20/20</span>
+                                        <span id="cntLine4" class="position-absolute end-0 pe-3 font-monospace pointer-events-none" style="font-size: 0.7rem; color: rgba(103,232,249,0.85);">20/20</span>
                                     </div>
                                 </div>
                             </div>
@@ -513,7 +514,7 @@ function runtime_clock_label(int $seconds): string {
                                 $sensorStatus = Machine::getOutletSensorStatus($machine, $service, $outletNum);
                             ?>
                                 <div class="col-12 col-lg-6">
-                                    <div class="service-section-box p-3 p-md-4 rounded-3 h-100" style="background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.15); overflow: visible !important;" data-service-section="<?= $serviceKey ?>">
+                                    <div class="service-section-box p-3 p-md-4 rounded-3 h-100" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border); overflow: visible !important;" data-service-section="<?= $serviceKey ?>">
                                         <input type="hidden" name="services[<?= $serviceId ?>][id]" value="<?= $serviceId ?>">
                                         <input type="hidden" name="services[<?= $serviceId ?>][key]" value="<?= $serviceKey ?>">
                                         <input type="hidden" name="services[<?= $serviceId ?>][coin_value]" value="<?= number_format((float)($service['coin_value'] ?? 5.0), 2, '.', '') ?>">
@@ -1122,7 +1123,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <!-- Modal: Confirm Save Configuration -->
 <div class="modal fade" id="confirmSaveConfigModal" tabindex="-1" aria-labelledby="confirmSaveConfigModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content text-light border-secondary border-opacity-25 shadow-2xl" style="background:#0f172a; border-color:#1e293b; border-radius: 1rem;">
+        <div class="modal-content text-light border-secondary border-opacity-25 shadow-2xl" style="background: var(--vl-surface-1); border-color: var(--vl-border); border-radius: 1rem;">
             <div class="modal-header border-secondary border-opacity-25 pb-3">
                 <div class="d-flex align-items-center gap-2">
                     <div class="rounded-2 p-1.5 d-flex align-items-center justify-content-center text-info" style="background: rgba(14, 165, 233, 0.15); border: 1px solid rgba(14, 165, 233, 0.3);">
@@ -1156,7 +1157,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <!-- Modal: Confirm Cancel Configuration -->
 <div class="modal fade" id="confirmCancelConfigModal" tabindex="-1" aria-labelledby="confirmCancelConfigModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content text-light border-secondary border-opacity-25 shadow-2xl" style="background:#0f172a; border-color:#1e293b; border-radius: 1rem;">
+        <div class="modal-content text-light border-secondary border-opacity-25 shadow-2xl" style="background: var(--vl-surface-1); border-color: var(--vl-border); border-radius: 1rem;">
             <div class="modal-header border-secondary border-opacity-25 pb-3">
                 <div class="d-flex align-items-center gap-2">
                     <div class="rounded-2 p-1.5 d-flex align-items-center justify-content-center text-warning" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3);">

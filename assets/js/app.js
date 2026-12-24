@@ -17,6 +17,7 @@
 // DOMContentLoaded & Boot — Boot all features
 // ============================================================
 function bootVendoLink() {
+    initThemeToggle();
     initSidebar();
     initClock();
     initTooltips();
@@ -1284,8 +1285,55 @@ function initNotificationPoller() {
 }
 
 // ============================================================
-// Helpers
+// Helpers & Theme Switcher
 // ============================================================
+function initThemeToggle() {
+    function getTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    }
+
+    function applyTheme(next) {
+        const theme = (next === 'light') ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+        try { localStorage.setItem('vl_theme', theme); } catch (e) {}
+
+        document.querySelectorAll('#vlThemeToggleBtn, #vlAuthThemeToggleBtn').forEach(function (btn) {
+            const icon = btn.querySelector('i');
+            const label = (theme === 'light') ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+            btn.setAttribute('title', label);
+            btn.setAttribute('aria-label', label);
+            btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+            if (icon) {
+                icon.className = (theme === 'light') ? 'bi bi-moon-stars' : 'bi bi-sun';
+            }
+        });
+
+        document.dispatchEvent(new CustomEvent('vl:themechange', { detail: { theme: theme } }));
+    }
+
+    // Inject subtle floating theme button on auth / public legal pages (where topnav does not exist)
+    if (!document.getElementById('vlThemeToggleBtn') && !document.getElementById('vlAuthThemeToggleBtn')) {
+        const authHost = document.querySelector('.auth-body');
+        if (authHost) {
+            const btn = document.createElement('button');
+            btn.id = 'vlAuthThemeToggleBtn';
+            btn.type = 'button';
+            btn.className = 'vl-auth-theme-btn';
+            btn.innerHTML = '<i class="bi bi-sun" aria-hidden="true"></i>';
+            document.body.appendChild(btn);
+        }
+    }
+
+    document.querySelectorAll('#vlThemeToggleBtn, #vlAuthThemeToggleBtn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            applyTheme(getTheme() === 'light' ? 'dark' : 'light');
+        });
+    });
+
+    applyTheme(getTheme());
+}
+
 function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;

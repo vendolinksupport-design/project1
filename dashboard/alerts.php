@@ -83,6 +83,7 @@ $currentPage = 'alerts';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="<?= APP_NAME ?> — Notifications">

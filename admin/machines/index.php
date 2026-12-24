@@ -216,6 +216,7 @@ $currentDir  = 'machines';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> &mdash; VendoAdmin</title>
@@ -232,7 +233,7 @@ $currentDir  = 'machines';
 
     <style>
         .machine-card-compact {
-            background: #0f172a;
+            background: var(--vl-surface-1);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-radius: 12px;
             margin-bottom: 0.85rem;
@@ -266,13 +267,13 @@ $currentDir  = 'machines';
             background-color: #ef4444;
         }
         .machine-details-drawer {
-            background: #0b1120;
-            border-top: 1px solid rgba(148, 163, 184, 0.12);
+            background: var(--vl-bg);
+            border-top: 1px solid var(--vl-border);
             padding: 1.25rem 1.35rem;
         }
         .detail-box {
-            background: #131d36;
-            border: 1px solid rgba(148, 163, 184, 0.08);
+            background: var(--vl-surface-1);
+            border: 1px solid var(--vl-border);
             border-radius: 10px;
             padding: 1rem;
             height: 100%;
@@ -282,7 +283,7 @@ $currentDir  = 'machines';
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #94a3b8;
+            color: var(--vl-text-secondary);
             margin-bottom: 0.65rem;
             display: flex;
             align-items: center;
@@ -291,69 +292,69 @@ $currentDir  = 'machines';
         .detail-row {
             font-size: 0.84rem;
             margin-bottom: 0.45rem;
-            color: #cbd5e1;
+            color: var(--vl-text-secondary);
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
         .detail-label {
-            color: #64748b;
+            color: var(--vl-text-muted);
         }
         .detail-value {
             font-weight: 500;
-            font-family: monospace;
-            color: #f1f5f9;
+            font-family: var(--vl-font-mono);
+            color: var(--vl-text-primary);
         }
         .admin-card {
-            background: #0f172a;
-            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: var(--vl-surface-1);
+            border: 1px solid var(--vl-border);
             border-radius: 14px;
             padding: 1.25rem;
-            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+            box-shadow: var(--shadow-sm);
             margin-bottom: 1.25rem;
         }
         .admin-stat-card {
-            background: #0f172a;
-            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: var(--vl-surface-1);
+            border: 1px solid var(--vl-border);
             border-radius: 12px;
             padding: 1rem 1.25rem;
             height: 100%;
         }
         .table.admin-table {
             --bs-table-bg: transparent;
-            --bs-table-color: #f8fafc;
-            --bs-table-border-color: rgba(148, 163, 184, 0.12);
-            --bs-table-hover-bg: rgba(30, 41, 59, 0.6);
-            --bs-table-hover-color: #f8fafc;
-            color: #f8fafc !important;
+            --bs-table-color: var(--vl-text-primary);
+            --bs-table-border-color: var(--vl-border);
+            --bs-table-hover-bg: var(--vl-surface-2);
+            --bs-table-hover-color: var(--vl-text-primary);
+            color: var(--vl-text-primary) !important;
             width: 100%;
             margin-bottom: 0;
             background-color: transparent !important;
         }
         .table.admin-table > :not(caption) > * > * {
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
             box-shadow: none !important;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.1) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
         .table.admin-table th {
-            background: #1e293b !important;
-            color: #94a3b8 !important;
+            background: var(--vl-surface-2) !important;
+            color: var(--vl-text-secondary) !important;
             font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
             padding: 0.85rem 1rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;
+            border-bottom: 1px solid var(--vl-border) !important;
         }
         .table.admin-table td {
             padding: 0.85rem 1rem;
             vertical-align: middle;
             background-color: transparent !important;
-            color: #f8fafc !important;
+            color: var(--vl-text-primary) !important;
         }
         .table.admin-table tbody tr:hover > * {
-            background-color: rgba(30, 41, 59, 0.6) !important;
+            background-color: var(--vl-surface-2) !important;
         }
         .nav-tabs {
             border-bottom: 1px solid rgba(148, 163, 184, 0.2);
@@ -368,13 +369,13 @@ $currentDir  = 'machines';
             transition: all 0.15s ease;
         }
         .nav-tabs .nav-link:hover {
-            color: #f8fafc;
+            color: var(--vl-text-primary);
             border-color: rgba(148, 163, 184, 0.15);
         }
         .nav-tabs .nav-link.active {
             color: #38bdf8;
-            background: #0f172a;
-            border-color: rgba(148, 163, 184, 0.25) rgba(148, 163, 184, 0.25) #0f172a;
+            background: var(--vl-surface-1);
+            border-color: var(--vl-border) var(--vl-border) var(--vl-surface-1);
         }
         .sticker-box {
             background: #ffffff;
@@ -771,7 +772,7 @@ $currentDir  = 'machines';
                                     <?php if (empty($enrolledMachines)): ?>
                                     <tr>
                                         <td colspan="6" class="text-center py-5 text-secondary">
-                                            <div class="p-4 rounded-3 d-inline-block text-center" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.15); max-width: 520px;">
+                                            <div class="p-4 rounded-3 d-inline-block text-center" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border); max-width: 520px;">
                                                 <i class="bi bi-cpu text-info fs-1 d-block mb-3"></i>
                                                 <h5 class="text-light fw-bold mb-2">No Auto-Enrolled ESP32s Detected Yet</h5>
                                                 <p class="text-secondary small mb-3">When you power on your ESP32 controller and connect it to venue Wi-Fi, it will automatically register here.<br>Or you can create an activation key manually.</p>
@@ -926,7 +927,7 @@ $currentDir  = 'machines';
             </div>
             <?php if (empty($availableUnassignedMachines)): ?>
                 <div class="modal-body p-4 text-center py-5">
-                    <div class="p-4 rounded-3 d-inline-block text-center w-100" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(148, 163, 184, 0.15);">
+                    <div class="p-4 rounded-3 d-inline-block text-center w-100" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border);">
                         <i class="bi bi-cpu text-info fs-1 d-block mb-3"></i>
                         <h5 class="text-light fw-bold mb-2">No Unassigned ESP32 Available</h5>
                         <p class="text-secondary small mb-3">

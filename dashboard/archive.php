@@ -286,6 +286,7 @@ if (!function_exists('build_archive_url')) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="<?= APP_NAME ?> — <?= term('history', 'History') ?>">
@@ -1288,7 +1289,7 @@ if (!function_exists('build_archive_url')) {
         <!-- RECORD CASH COLLECTION MODAL -->
         <div class="modal fade" id="recordCashModal" tabindex="-1" aria-labelledby="recordCashModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content text-light border-secondary border-opacity-25 shadow-2xl" style="background:#0f172a; border-color:#1e293b; border-radius: 1rem;">
+                <div class="modal-content text-light border-secondary border-opacity-25 shadow-2xl" style="background: var(--vl-surface-1); border-color: var(--vl-border); border-radius: 1rem;">
                     <div class="modal-header border-secondary border-opacity-25 pb-3">
                         <div class="d-flex align-items-center gap-2">
                             <div class="rounded-2 p-1.5 d-flex align-items-center justify-content-center text-success" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3);">
@@ -1307,7 +1308,7 @@ if (!function_exists('build_archive_url')) {
                             <?= csrf_field() ?>
 
                             <!-- Real-Time Comparison Cards -->
-                            <div class="row g-2 p-2 mb-3 rounded-3" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.08);">
+                            <div class="row g-2 p-2 mb-3 rounded-3" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border);">
                                 <div class="col-4 text-center border-end border-secondary border-opacity-25 pe-2">
                                     <span class="text-secondary small text-uppercase fw-semibold d-block" style="font-size: .68rem; letter-spacing: .05em;">Money in Machine</span>
                                     <span id="modalStatExpected" class="font-monospace fw-bold fs-6 text-info">₱0.00</span>

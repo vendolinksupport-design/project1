@@ -136,7 +136,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <input type="text" id="product_key" name="product_key" class="form-control auth-input font-monospace text-uppercase"
                                value="<?= $productKey ?>" placeholder="e.g. VL-2026-XXXX-XXXX-XXXX" required autocomplete="off"
                                style="letter-spacing: 0.05em; text-transform: uppercase;">
-                        <button type="button" class="btn btn-outline-info d-flex align-items-center gap-1.5 px-3" id="btnOpenScanner" title="Scan QR code from Machine Packaging Sticker" style="border-color: #0ea5e9; color: #38bdf8; background: rgba(14, 165, 233, 0.1);">
+                        <button type="button" class="btn btn-outline-info d-flex align-items-center gap-2 px-3" id="btnOpenScanner" title="Scan QR code from Machine Packaging Sticker">
                             <i class="bi bi-qr-code-scan"></i>
                             <span class="d-none d-sm-inline">Scan QR Code</span>
                             <span class="d-inline d-sm-none">Scan</span>
@@ -144,14 +144,14 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <!-- Success Alert (Shown upon successful QR scan) -->
-                    <div id="qrScanSuccessAlert" class="alert alert-success py-2 px-3 mt-2 d-none align-items-center justify-content-between" role="alert" style="background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; color: #86efac; font-size: 0.85rem;">
+                    <div id="qrScanSuccessAlert" class="alert alert-success py-2 px-3 mt-2 d-none align-items-center justify-content-between" role="alert" style="border: 1px solid rgba(34, 197, 94, 0.45); font-size: 0.85rem;">
                         <div class="d-flex align-items-center gap-2">
                             <i class="bi bi-check-circle-fill text-success fs-6"></i>
                             <div>
-                                <strong>QR code scanned.</strong> Activation key filled in: <span class="font-monospace fw-bold text-white ms-1" id="qrScanKeyText"></span>
+                                <strong>QR code scanned.</strong> Activation key filled in: <span class="font-monospace fw-bold ms-1" id="qrScanKeyText"></span>
                             </div>
                         </div>
-                        <button type="button" class="btn-close btn-close-white ms-2" style="font-size: 0.7rem;" onclick="document.getElementById('qrScanSuccessAlert').classList.add('d-none')" aria-label="Close"></button>
+                        <button type="button" class="btn-close ms-2" style="font-size: 0.7rem;" onclick="document.getElementById('qrScanSuccessAlert').classList.add('d-none')" aria-label="Close"></button>
                     </div>
 
                     <div class="form-text text-muted small mt-1">
@@ -194,7 +194,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Terms & Conditions + Privacy Policy Consent -->
                 <div class="form-group-auth mb-3">
-                    <div class="p-3 rounded-3" style="background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.22);">
+                    <div class="p-3 rounded-3" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border);">
                         <div class="form-check auth-check ps-0 mb-0 d-flex align-items-start gap-2">
                             <input class="form-check-input ms-0 mt-1 flex-shrink-0 float-none" type="checkbox" id="accept_terms" name="accept_terms" value="1" <?= $acceptTerms ? 'checked' : '' ?> required style="cursor: pointer;">
                             <label class="form-check-label small" for="accept_terms" style="line-height: 1.5; cursor: pointer;">
@@ -248,7 +248,7 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- ============================================================ -->
 <div class="modal fade" id="qrScannerModal" tabindex="-1" aria-labelledby="qrScannerModalLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="background-color: #0f172a; border: 1px solid #1e293b; color: #f8fafc; border-radius: 14px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);">
+        <div class="modal-content" style="background-color: var(--vl-surface-1); border: 1px solid var(--vl-border); color: var(--vl-text-primary); border-radius: 14px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);">
             <div class="modal-header border-secondary border-opacity-25 pb-3">
                 <div class="d-flex align-items-center gap-2">
                     <div class="p-2 rounded-3 bg-info bg-opacity-10 text-info">
@@ -267,7 +267,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <label for="cameraSelect" class="form-label small text-secondary mb-1">
                         <i class="bi bi-camera-video me-1"></i>Select Camera:
                     </label>
-                    <select id="cameraSelect" class="form-select form-select-sm" style="background-color: #1e293b; color: #f8fafc; border-color: #334155; font-size: 0.82rem;">
+                    <select id="cameraSelect" class="form-select form-select-sm" style="background-color: var(--vl-surface-2); color: var(--vl-text-primary); border-color: #334155; font-size: 0.82rem;">
                     </select>
                 </div>
 
@@ -359,7 +359,7 @@ require_once __DIR__ . '/../includes/header.php';
 /* QR Scanner Viewfinder and Reticle Styling */
 .scanner-viewport-wrapper {
     position: relative;
-    background: #020617;
+    background: var(--vl-bg);
     border: 2px solid #334155;
     border-radius: 10px;
     min-height: 300px;

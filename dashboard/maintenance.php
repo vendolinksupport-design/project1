@@ -76,6 +76,7 @@ if (!function_exists('runtime_label')) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
@@ -166,7 +167,7 @@ if (!function_exists('runtime_label')) {
                         <?php endif; ?>
 
                         <?php if ($totalItems > 0 && $activeCount === 0): ?>
-                        <div class="alert alert-info py-2 px-3 small my-3 d-flex align-items-center gap-2" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); color: #cbd5e1;">
+                        <div class="alert alert-info py-2 px-3 small my-3 d-flex align-items-center gap-2" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border); color: var(--vl-text-secondary);">
                             <i class="bi bi-info-circle text-primary-vl flex-shrink-0"></i>
                             <span><strong>No active reminders:</strong> All scheduled reminders are currently turned off. Turn on a reminder below or create a new one to resume service schedule tracking.</span>
                         </div>
@@ -387,7 +388,7 @@ if (!function_exists('runtime_label')) {
         <?php foreach ($items as $item): ?>
         <div class="modal fade" id="editModal-<?= (int) $item['id'] ?>" tabindex="-1" aria-labelledby="editModalLabel-<?= (int) $item['id'] ?>" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content text-light border-secondary border-opacity-25" style="background:#0f172a; border-color:#1e293b;">
+                <div class="modal-content text-light border-secondary border-opacity-25" style="background: var(--vl-surface-1); border-color: var(--vl-border);">
                     <div class="modal-header border-secondary border-opacity-25 pb-3">
                         <h5 class="modal-title fw-bold text-white fs-6" id="editModalLabel-<?= (int) $item['id'] ?>">
                             <i class="bi bi-wrench-adjustable-circle me-2 text-primary-vl"></i>Edit Reminder
@@ -519,7 +520,7 @@ if (!function_exists('runtime_label')) {
         <!-- ADD SERVICE REMINDER MODAL -->
         <div class="modal fade" id="addReminderModal" tabindex="-1" aria-labelledby="addReminderModalLabel" aria-label="Add Service Reminder" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content text-light border-secondary border-opacity-25" style="background:#0f172a; border-color:#1e293b;">
+                <div class="modal-content text-light border-secondary border-opacity-25" style="background: var(--vl-surface-1); border-color: var(--vl-border);">
                     <div class="modal-header border-secondary border-opacity-25 pb-3">
                         <h5 class="modal-title fw-bold text-white fs-6" id="addReminderModalLabel">
                             <i class="bi bi-wrench-adjustable-circle me-2 text-primary-vl"></i>Add Reminder

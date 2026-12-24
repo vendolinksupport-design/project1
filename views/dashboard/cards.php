@@ -198,7 +198,7 @@ $totalMaintCount = count($maintItems);
      2.1 Machine Group Financial Breakdown (Multi-Machine Group)
      ============================================================ -->
 <?php if (!empty($allMachineMetrics) && count($allMachineMetrics) > 1): ?>
-<div class="report-section-card mb-4 p-3 rounded-3" style="border: 1px solid rgba(56, 189, 248, 0.2); background: rgba(15, 23, 42, 0.75);">
+<div class="report-section-card mb-4 p-3 rounded-3" style="border: 1px solid var(--vl-border); background: var(--vl-surface-1);">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2" style="border-bottom: 1px solid var(--vl-border);">
         <div class="d-flex align-items-center gap-2">
             <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
@@ -232,7 +232,7 @@ $totalMaintCount = count($maintItems);
         ?>
         <div class="col-12 col-md-6 col-xl-<?= count($allMachineMetrics) <= 2 ? '6' : (count($allMachineMetrics) <= 3 ? '4' : '3') ?>">
             <div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-between position-relative" 
-                 style="background: rgba(15, 23, 42, 0.6); border: 1px solid <?= $fActive ? 'rgba(56, 189, 248, 0.45)' : 'var(--vl-border)' ?>; <?= $fActive ? 'box-shadow: 0 0 15px rgba(56, 189, 248, 0.12);' : '' ?>">
+                 style="background: var(--vl-surface-2); border: 1px solid <?= $fActive ? 'var(--vl-primary)' : 'var(--vl-border)' ?>; <?= $fActive ? 'box-shadow: 0 0 15px rgba(var(--vl-primary-rgb), 0.14);' : '' ?>">
                 
                 <div>
                     <div class="d-flex align-items-center justify-content-between mb-2">
@@ -514,7 +514,7 @@ $totalMaintCount = count($maintItems);
         <div id="vendoaiTipsContainer">
             <?php foreach ($tipsList as $idx => $tip): ?>
             <div class="vendoai-tip-slide <?= $idx === 0 ? '' : 'd-none' ?>" data-index="<?= $idx ?>" data-category="<?= e($tip['category']) ?>" data-icon="<?= e($tip['icon'] ?? 'bi-lightbulb') ?>" data-timestamp="<?= e($tip['timestamp'] ?? date(DATE_ATOM)) ?>">
-                <p class="text-light mb-2" style="font-size: 0.9rem; line-height: 1.5;">
+                <p class="mb-2" style="color: var(--vl-text-primary); font-size: 0.9rem; line-height: 1.5;">
                     <?= e($tip['text']) ?>
                 </p>
                 <div class="text-muted small d-flex align-items-center gap-2 flex-wrap" style="font-size: 0.75rem;">
@@ -736,7 +736,7 @@ $totalMaintCount = count($maintItems);
             </div>
 
             <!-- Water Performance -->
-            <div class="p-3 mb-3 rounded" style="background: rgba(15,23,42,.6); border: 1px solid rgba(56,189,248,.2);">
+            <div class="p-3 mb-3 rounded" style="background: var(--vl-surface-2); border: 1px solid rgba(56,189,248,.22);">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div class="d-flex align-items-center gap-2">
                         <div class="stat-card-icon" style="background: rgba(56,189,248,.15); color: #38bdf8; width: 32px; height: 32px; font-size: 1rem;">
@@ -764,7 +764,7 @@ $totalMaintCount = count($maintItems);
             </div>
 
             <!-- Soap Performance -->
-            <div class="p-3 rounded" style="background: rgba(15,23,42,.6); border: 1px solid rgba(234,179,8,.2);">
+            <div class="p-3 rounded" style="background: var(--vl-surface-2); border: 1px solid rgba(234,179,8,.22);">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div class="d-flex align-items-center gap-2">
                         <div class="stat-card-icon d-flex align-items-center justify-content-center" style="background: rgba(234,179,8,.15); color: #eab308; width: 32px; height: 32px; font-size: 1rem; border-radius: 8px;">
@@ -834,7 +834,7 @@ $totalMaintCount = count($maintItems);
                     <i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #10b981;"></i>Online &bull; <?= e($machineInfo['ip_address'] ?? '192.168.x.x') ?>
                 </span>
             <?php else: ?>
-                <span class="badge font-monospace" style="background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;">
+                <span class="badge font-monospace" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border); color: var(--vl-text-secondary);">
                     <i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #64748b;"></i>Offline &bull; Disconnected
                 </span>
             <?php endif; ?>
@@ -846,7 +846,7 @@ $totalMaintCount = count($maintItems);
     <div class="row g-2 mb-3">
         <!-- Outlet 1 Card (GPIO 25) -->
         <div class="col-12 col-sm-6">
-            <div id="rackCardOutlet1" class="p-3 rounded-3" style="background: rgba(15,23,42,.6); border: 1px solid rgba(56,189,248,.25); transition: all 0.3s ease; <?= $mStatus !== 'online' ? 'opacity: 0.55;' : '' ?>">
+            <div id="rackCardOutlet1" class="p-3 rounded-3" style="background: var(--vl-surface-2); border: 1px solid rgba(56,189,248,.28); transition: all 0.3s ease; <?= $mStatus !== 'online' ? 'opacity: 0.55;' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <div class="d-flex align-items-center gap-2 text-light fw-semibold small">
                         <span id="rackDotOutlet1" class="rounded-circle d-inline-block" style="width: 8px; height: 8px; background: <?= $mStatus === 'online' ? '#38bdf8' : '#64748b' ?>;"></span>
@@ -871,7 +871,7 @@ $totalMaintCount = count($maintItems);
 
         <!-- Outlet 2 Card (GPIO 33) -->
         <div class="col-12 col-sm-6">
-            <div id="rackCardOutlet2" class="p-3 rounded-3" style="background: rgba(15,23,42,.6); border: 1px solid rgba(245,158,11,.25); transition: all 0.3s ease; <?= $mStatus !== 'online' ? 'opacity: 0.55;' : '' ?>">
+            <div id="rackCardOutlet2" class="p-3 rounded-3" style="background: var(--vl-surface-2); border: 1px solid rgba(245,158,11,.28); transition: all 0.3s ease; <?= $mStatus !== 'online' ? 'opacity: 0.55;' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <div class="d-flex align-items-center gap-2 text-light fw-semibold small">
                         <span id="rackDotOutlet2" class="rounded-circle d-inline-block" style="width: 8px; height: 8px; background: <?= $mStatus === 'online' ? '#fbbf24' : '#64748b' ?>;"></span>
@@ -910,7 +910,7 @@ $totalMaintCount = count($maintItems);
         $coinSlotOn  = ($mStatus === 'online') && ($waterEnabled || $soapEnabled);
     }
     ?>
-    <div id="rackCoinCard" class="mb-3 p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: rgba(15,23,42,.6); border: 1px solid var(--vl-border); <?= $mStatus !== 'online' ? 'opacity: 0.6;' : '' ?>">
+    <div id="rackCoinCard" class="mb-3 p-3 rounded-3 d-flex align-items-center justify-content-between" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border); <?= $mStatus !== 'online' ? 'opacity: 0.6;' : '' ?>">
         <div class="d-flex align-items-center gap-3">
             <i id="rackCoinIcon" class="bi bi-cash-coin fs-5" style="color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#64748b') ?>;"></i>
             <div>
@@ -933,7 +933,7 @@ $totalMaintCount = count($maintItems);
             <span id="rackLiveCreditBadge" class="badge font-monospace <?= $liveCreditNow > 0 ? '' : 'd-none' ?>" style="background: rgba(56,189,248,.16); border: 1px solid rgba(56,189,248,.4); color: #38bdf8;">
                 Credit: ₱<?= number_format($liveCreditNow, 2) ?>
             </span>
-            <span id="rackCoinBadge" class="badge font-monospace" style="background: <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.15)' : ($cardMaintLocked ? 'rgba(239,68,68,.15)' : 'rgba(15,23,42,.8)') ?>; border: 1px solid <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.4)' : ($cardMaintLocked ? 'rgba(239,68,68,.4)' : 'rgba(148,163,184,.3)') ?>; color: <?= ($mStatus === 'online' && $coinSlotOn) ? '#22c55e' : ($cardMaintLocked ? '#ef4444' : '#94a3b8') ?>;">
+            <span id="rackCoinBadge" class="badge font-monospace" style="background: <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.15)' : ($cardMaintLocked ? 'rgba(239,68,68,.15)' : 'var(--vl-surface-1)') ?>; border: 1px solid <?= ($mStatus === 'online' && $coinSlotOn) ? 'rgba(34,197,94,.4)' : ($cardMaintLocked ? 'rgba(239,68,68,.4)' : 'var(--vl-border)') ?>; color: <?= ($mStatus === 'online' && $coinSlotOn) ? 'var(--vl-success)' : ($cardMaintLocked ? 'var(--vl-danger)' : 'var(--vl-text-secondary)') ?>;">
                 <?= $mStatus !== 'online' ? 'OFF' : ($coinSlotOn ? '12V Powered' : 'Disabled') ?>
             </span>
         </div>
@@ -996,7 +996,7 @@ $totalMaintCount = count($maintItems);
 
         if (!data.is_connected) {
             if (chipIcon) chipIcon.style.color = '#64748b';
-            if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: #64748b;"></i>Offline &bull; Disconnected</span>';
+            if (ctrlBadge) ctrlBadge.innerHTML = '<span class="badge font-monospace" style="background: var(--vl-surface-2); border: 1px solid var(--vl-border); color: var(--vl-text-secondary);"><i class="bi bi-circle-fill me-1" style="font-size: 6px; color: var(--vl-text-muted);"></i>Offline &bull; Disconnected</span>';
             if (o1Card) o1Card.style.opacity = '0.55';
             if (o1Dot) o1Dot.style.background = '#64748b';
             if (o1State) o1State.innerHTML = '<span class="font-monospace text-muted small">DE-ENERGIZED (OFF)</span>';
@@ -1007,7 +1007,7 @@ $totalMaintCount = count($maintItems);
             if (coinIcon) coinIcon.style.color = '#64748b';
             if (coinSubtext) coinSubtext.textContent = 'No controller heartbeat \u2022 12V coin power disconnected';
             if (coinBadge) {
-                coinBadge.style = 'background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.3); color: #94a3b8;';
+                coinBadge.style = 'background: var(--vl-surface-1); border: 1px solid var(--vl-border); color: var(--vl-text-secondary);';
                 coinBadge.textContent = 'OFF';
             }
             if (runtimeText) runtimeText.textContent = 'Unavailable (Awaiting ESP32)';

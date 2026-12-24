@@ -162,6 +162,7 @@ $currentPage = 'settings';
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <?php require __DIR__ . '/../views/partials/theme_init.php'; ?>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="<?= APP_NAME ?> Owner &amp; System Settings">
@@ -443,19 +444,17 @@ $currentPage = 'settings';
                             <p class="text-slate-300 small mb-3">
                                 Help with system setup, ESP32 hardware integration, or custom notifications.
                             </p>
-                            <div class="d-flex flex-wrap align-items-center gap-3">
-                                <a href="mailto:vendolink.support@gmail.com" class="small fw-semibold text-info text-decoration-none">
-                                    <i class="bi bi-envelope-at me-1"></i>Email customer support
-                                </a>
-                                <button type="button" class="btn btn-outline-info btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#contactSupportModal">
-                                    <i class="bi bi-headset me-1"></i><?= term('customer_support') ?>
+                            <div>
+                                <button type="button" class="btn btn-action fw-semibold settings-support-btn" data-bs-toggle="modal" data-bs-target="#contactSupportModal">
+                                    <i class="bi bi-headset"></i>
+                                    <span><?= term('customer_support') ?></span>
                                 </button>
                             </div>
-                            <div class="border-top border-secondary border-opacity-25 pt-3 d-flex flex-wrap align-items-center gap-3 small">
-                                <a href="<?= BASE_URL ?>/terms.php" class="text-info text-decoration-none">
+                            <div class="settings-support-divider d-flex flex-wrap align-items-center gap-3 small">
+                                <a href="<?= BASE_URL ?>/terms.php" class="text-info text-decoration-none settings-legal-inline-link">
                                     <i class="bi bi-journal-check me-1"></i>Terms &amp; Conditions
                                 </a>
-                                <a href="<?= BASE_URL ?>/privacy.php" class="text-info text-decoration-none">
+                                <a href="<?= BASE_URL ?>/privacy.php" class="text-info text-decoration-none settings-legal-inline-link">
                                     <i class="bi bi-shield-lock me-1"></i>Privacy Policy (RA 10173)
                                 </a>
                             </div>
