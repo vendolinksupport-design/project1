@@ -73,14 +73,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         redirect('users/profile.php');
     }
 
-    // 0b. Sign out other persistent sessions
+    // 0b. Sign out other active & remembered sessions
     if ($action === 'sign_out_other_sessions') {
-        $userModel->clearRememberMeToken((int)$profileUser['id']);
+        $newVersion = $userModel->invalidateAllSessions((int)$profileUser['id']);
         if (session_status() === PHP_SESSION_ACTIVE) {
-            session_regenerate_id(true);
+            if (!headers_sent()) {
+                session_regenerate_id(true);
+            }
+            $_SESSION['session_version'] = $newVersion;
         }
-        log_activity('OTHER_SESSIONS_REVOKED', 'Signed out persistent remember-me sessions on other devices.', (int)$profileUser['id']);
-        flash('success', 'Other remembered sessions have been signed out.');
+        log_activity('OTHER_SESSIONS_REVOKED', 'Signed out all other active browsers and remembered devices.', (int)$profileUser['id']);
+        flash('success', 'All other active browsers and devices have been signed out.');
         redirect('users/profile.php');
     }
 
@@ -288,6 +291,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 
     $userModel->updatePassword((int)$profileUser['id'], $newPassword);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        if (!headers_sent()) {
+            session_regenerate_id(true);
+        }
+        $_SESSION['session_version'] = $userModel->getSessionVersion((int)$profileUser['id']);
+    }
     csrf_regenerate();
     log_activity('PASSWORD_CHANGED', 'User changed their own password from My Profile.', (int)$profileUser['id']);
 
@@ -625,7 +634,7 @@ $currentPage = 'profile';
                 <input type="hidden" name="action" value="sign_out_other_sessions">
                 <div class="modal-body modal-security-body">
                     <p class="mb-0 text-slate-300 small">
-                        This will clear all saved &ldquo;Remember me&rdquo; tokens on other browsers and devices and rotate your current session ID. Your current session will stay signed in.
+                        This will immediately sign out all other active browsers and devices (including saved sessions) and rotate your current session ID. Your current session will stay signed in.
                     </p>
                 </div>
                 <div class="modal-footer modal-security-footer">

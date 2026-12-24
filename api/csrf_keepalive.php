@@ -37,9 +37,28 @@ if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }
 
-// Touch session activity if authenticated
+// Validate active status + session_version when an authenticated session is present
 $isAuth = !empty($_SESSION['user_id']);
 if ($isAuth) {
+    $user = vl_fetch_user_auth_state((int)$_SESSION['user_id']);
+    if (!$user || ($user['status'] ?? '') !== 'active' || !vl_is_session_version_valid($user)) {
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            @session_destroy();
+        }
+        if (!headers_sent() && ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $params['path'] ?? '/', $params['domain'] ?? '', $params['secure'] ?? false, $params['httponly'] ?? true);
+        }
+        http_response_code(401);
+        echo json_encode([
+            'success'       => false,
+            'authenticated' => false,
+            'reason'        => 'signed_out',
+            'timestamp'     => time(),
+        ]);
+        exit;
+    }
     $_SESSION['last_activity'] = time();
 }
 

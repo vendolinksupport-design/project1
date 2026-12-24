@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS `users` (
     `reset_token`           VARCHAR(100)        NULL     DEFAULT NULL  COMMENT 'Password reset token (hashed)',
     `reset_token_expires`   DATETIME            NULL     DEFAULT NULL,
     `remember_token`        VARCHAR(100)        NULL     DEFAULT NULL  COMMENT 'Remember-me token (hashed)',
+    `session_version`       INT UNSIGNED        NOT NULL DEFAULT 1     COMMENT 'Incremented to revoke active sessions',
     `login_attempts`        TINYINT UNSIGNED    NOT NULL DEFAULT 0,
     `locked_until`          DATETIME            NULL     DEFAULT NULL,
     `last_login`            DATETIME            NULL     DEFAULT NULL,

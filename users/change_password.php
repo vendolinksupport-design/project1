@@ -61,6 +61,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
     // Update password
     $userModel->updatePassword((int)$currentUser['id'], $newPassword);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        if (!headers_sent()) {
+            session_regenerate_id(true);
+        }
+        $_SESSION['session_version'] = $userModel->getSessionVersion((int)$currentUser['id']);
+    }
     log_activity('PASSWORD_CHANGED', 'User updated their own password successfully.', (int)$currentUser['id']);
 
     flash('success', 'Your password has been changed successfully!');

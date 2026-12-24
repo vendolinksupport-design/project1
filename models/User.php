@@ -246,6 +246,45 @@ class User
         );
     }
 
+    /**
+     * Read the authoritative session version for a user.
+     *
+     * @param int $userId
+     * @return int
+     */
+    public function getSessionVersion(int $userId): int
+    {
+        vl_ensure_session_version_column($this->db->getConnection());
+        $row = $this->db->query(
+            'SELECT session_version FROM users WHERE id = ? LIMIT 1',
+            [$userId]
+        )->fetch();
+
+        return max(1, (int)($row['session_version'] ?? 1));
+    }
+
+    /**
+     * Revoke all active PHP sessions and remember-me tokens for a user
+     * by atomically bumping `session_version` and clearing `remember_token`.
+     *
+     * @param int $userId
+     * @return int The newly active session version
+     */
+    public function invalidateAllSessions(int $userId): int
+    {
+        vl_ensure_session_version_column($this->db->getConnection());
+        $this->db->query(
+            'UPDATE users
+             SET session_version = session_version + 1,
+                 remember_token  = NULL,
+                 updated_at      = NOW()
+             WHERE id = ?',
+            [$userId]
+        );
+
+        return $this->getSessionVersion($userId);
+    }
+
     // ============================================================
     // Password Reset
     // ============================================================
@@ -300,6 +339,7 @@ class User
      */
     public function updatePassword(int $userId, string $newPassword): void
     {
+        vl_ensure_session_version_column($this->db->getConnection());
         $hashed = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => BCRYPT_COST]);
 
         $this->db->query(
@@ -308,6 +348,7 @@ class User
                  reset_token         = NULL,
                  reset_token_expires = NULL,
                  remember_token      = NULL,
+                 session_version     = session_version + 1,
                  updated_at          = NOW()
              WHERE id = ?',
             [$hashed, $userId]

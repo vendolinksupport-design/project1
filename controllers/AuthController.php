@@ -164,11 +164,18 @@ class AuthController
      */
     public function logout(): void
     {
+        $allDevices = !empty($_GET['all_devices']) || !empty($_POST['all_devices']);
+
         if (is_logged_in()) {
             $userId = $_SESSION['user_id'] ?? null;
             if ($userId) {
-                $this->userModel->clearRememberMeToken((int)$userId);
-                log_activity('LOGOUT', 'User logged out.', (int)$userId);
+                if ($allDevices) {
+                    $this->userModel->invalidateAllSessions((int)$userId);
+                    log_activity('LOGOUT_ALL_DEVICES', 'User signed out across all active and remembered devices.', (int)$userId);
+                } else {
+                    $this->userModel->clearRememberMeToken((int)$userId);
+                    log_activity('LOGOUT', 'User logged out.', (int)$userId);
+                }
             }
         }
 

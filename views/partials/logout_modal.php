@@ -46,13 +46,10 @@
 
     function syncLogoutAction() {
         var baseUrl = btnEl.getAttribute('data-base-url') || '<?= BASE_URL ?>/auth/logout.php';
-        if (chkEl.checked) {
-            btnEl.textContent = 'Sign out all';
-            btnEl.setAttribute('href', baseUrl + '?all_devices=1');
-        } else {
-            btnEl.textContent = 'Sign out';
-            btnEl.setAttribute('href', baseUrl);
-        }
+        var targetUrl = chkEl.checked ? (baseUrl + '?all_devices=1') : baseUrl;
+        btnEl.textContent = chkEl.checked ? 'Sign out all' : 'Sign out';
+        btnEl.setAttribute('href', targetUrl);
+        btnEl.dataset.logoutUrl = targetUrl;
     }
 
     chkEl.addEventListener('change', syncLogoutAction);
@@ -60,6 +57,7 @@
         chkEl.checked = false;
         syncLogoutAction();
     });
+    btnEl.addEventListener('click', syncLogoutAction);
     syncLogoutAction();
 })();
 </script>

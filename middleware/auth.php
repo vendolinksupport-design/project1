@@ -41,10 +41,18 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // ============================================================
+// Server-Side Session Integrity Verification on Boot
+// ============================================================
+$isLogoutEndpoint = (basename($_SERVER['PHP_SELF'] ?? '') === 'logout.php');
+if (!$isLogoutEndpoint && !empty($_SESSION['user_id'])) {
+    _enforce_session_integrity_on_boot();
+}
+
+// ============================================================
 // Remember-Me — auto-login from cookie
 // ============================================================
 if (!is_logged_in() && isset($_COOKIE['remember_token'])) {
-    if (!isset($_GET['logged_out']) && basename($_SERVER['PHP_SELF'] ?? '') !== 'logout.php') {
+    if (!isset($_GET['logged_out']) && !$isLogoutEndpoint) {
         _try_remember_me_login($_COOKIE['remember_token']);
     }
 }
@@ -190,12 +198,23 @@ function require_auth(?string $redirectTo = null): void
         header('Expires: Sat, 26 Jul 1997 05:00:00 GMT');
     }
 
-    // 1. Session check (existence and inactivity / absolute timeouts)
+    // 1. Session check (existence, server-side revocation, and inactivity / absolute timeouts)
     if (!is_logged_in()) {
+        $revokedReason = $GLOBALS['vl_session_revoked_reason'] ?? '';
         destroy_session();
 
         if (is_api_request()) {
-            deny_access('Unauthorized: Please log in to access this resource.', 401);
+            $apiMessage = match ($revokedReason) {
+                'signed_out' => 'Unauthorized: Your session was signed out from another device.',
+                'inactive'   => 'Unauthorized: Your account is inactive or disabled.',
+                default      => 'Unauthorized: Please log in to access this resource.',
+            };
+            deny_access($apiMessage, 401);
+        }
+
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_name(SESSION_NAME);
+            @session_start();
         }
 
         if ($redirectTo) {
@@ -204,11 +223,19 @@ function require_auth(?string $redirectTo = null): void
             $_SESSION['intended_url'] = $_SERVER['REQUEST_URI'] ?? '';
         }
 
+        if ($revokedReason === 'signed_out') {
+            redirect('auth/login.php?reason=signed_out');
+        }
+        if ($revokedReason === 'inactive') {
+            flash('danger', 'Your account has been deactivated or disabled. Please contact support.');
+            redirect('auth/login.php');
+        }
+
         flash('warning', 'Please log in to access that page.');
         redirect('auth/login.php');
     }
 
-    // 2. Active Account Database Verification on Every Request
+    // 2. Active Account & Session Version Database Verification on Every Request
     $userId = (int)($_SESSION['user_id'] ?? 0);
     $user = _verify_user_account($userId);
 
@@ -219,8 +246,22 @@ function require_auth(?string $redirectTo = null): void
             deny_access('Unauthorized: Your account is inactive or disabled.', 401);
         }
 
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_name(SESSION_NAME);
+            @session_start();
+        }
         flash('danger', 'Your account has been deactivated or disabled. Please contact support.');
         redirect('auth/login.php');
+    }
+
+    if (!vl_is_session_version_valid($user)) {
+        destroy_session();
+
+        if (is_api_request()) {
+            deny_access('Unauthorized: Your session was signed out from another device.', 401);
+        }
+
+        redirect('auth/login.php?reason=signed_out');
     }
 
     // 3. Keep session in sync with database row
@@ -305,6 +346,9 @@ function populate_session(array $user): void
         session_regenerate_id(true);
     }
 
+    $freshRow = _verify_user_account((int)$user['id'], true);
+    $sessionVersion = max(1, (int)($freshRow['session_version'] ?? ($user['session_version'] ?? 1)));
+
     $now = time();
     $_SESSION['user_id']          = (int)$user['id'];
     $_SESSION['username']         = $user['username'];
@@ -312,6 +356,7 @@ function populate_session(array $user): void
     $_SESSION['full_name']        = $user['full_name'];
     $_SESSION['user_role']        = $user['role'];
     $_SESSION['role']             = $user['role'];
+    $_SESSION['session_version']  = $sessionVersion;
     $_SESSION['created_at']       = $now;
     $_SESSION['last_activity']    = $now;
     $_SESSION['last_regenerated'] = $now;
@@ -376,26 +421,39 @@ function destroy_session(): void
 // ============================================================
 
 /**
- * Verify account existence and active status in the database.
+ * Validate active session integrity on boot so revoked sessions cannot survive
+ * even on routes checking `is_logged_in()` directly without `require_auth()`.
+ */
+function _enforce_session_integrity_on_boot(): void
+{
+    $userId = (int)($_SESSION['user_id'] ?? 0);
+    if ($userId <= 0) {
+        return;
+    }
+
+    $user = _verify_user_account($userId);
+    if (!$user || ($user['status'] ?? '') !== 'active') {
+        $GLOBALS['vl_session_revoked_reason'] = 'inactive';
+        destroy_session();
+        return;
+    }
+
+    if (!vl_is_session_version_valid($user)) {
+        $GLOBALS['vl_session_revoked_reason'] = 'signed_out';
+        destroy_session();
+    }
+}
+
+/**
+ * Verify account existence, active status, and session version in the database.
  *
- * @param int $userId
+ * @param int  $userId
+ * @param bool $forceRefresh Bypass the per-request static cache
  * @return array|null
  */
-function _verify_user_account(int $userId): ?array
+function _verify_user_account(int $userId, bool $forceRefresh = false): ?array
 {
-    if ($userId <= 0) {
-        return null;
-    }
-    try {
-        $db = Database::getInstance();
-        return $db->query(
-            'SELECT id, username, email, full_name, role, status FROM users WHERE id = ? LIMIT 1',
-            [$userId]
-        )->fetch() ?: null;
-    } catch (Throwable $e) {
-        error_log('[VendoLink][Middleware] User verification query error: ' . $e->getMessage());
-        return null;
-    }
+    return vl_fetch_user_auth_state($userId, $forceRefresh);
 }
 
 /**

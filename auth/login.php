@@ -100,7 +100,12 @@ require_once __DIR__ . '/../includes/header.php';
             <!-- Flash Messages -->
             <?php if (isset($_GET['logged_out'])): ?>
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i>You have been logged out successfully.
+                    <i class="bi bi-check-circle-fill me-2"></i><?= isset($_GET['all_devices']) ? 'You have been signed out from this device and all other active devices.' : 'You have been logged out successfully.' ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php elseif (($_GET['reason'] ?? '') === 'signed_out'): ?>
+                <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                    <i class="bi bi-shield-exclamation me-2"></i>You were signed out because all devices were signed out or your credentials changed.
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php endif; ?>

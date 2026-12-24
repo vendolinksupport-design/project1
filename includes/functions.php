@@ -1109,4 +1109,123 @@ function is_local_dev_request(): bool
         && in_array($remoteAddr, ['127.0.0.1', '::1'], true);
 }
 
+/**
+ * Ensure the `users.session_version` column exists for cross-device revocation.
+ * Safe and idempotent across local and hosted deployments.
+ *
+ * @param PDO|null $pdo Optional PDO connection
+ * @return bool True when `session_version` is confirmed available
+ */
+function vl_ensure_session_version_column(?PDO $pdo = null): bool
+{
+    static $ensured = false;
+    if ($ensured) {
+        return true;
+    }
+
+    try {
+        if ($pdo === null) {
+            if (!class_exists('Database', false)) {
+                require_once ROOT_PATH . '/config/database.php';
+            }
+            $pdo = Database::getInstance()->getConnection();
+        }
+
+        $col = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'session_version'")->fetch();
+        if (!$col) {
+            try {
+                $pdo->exec("ALTER TABLE `users` ADD COLUMN `session_version` INT UNSIGNED NOT NULL DEFAULT 1 AFTER `remember_token`");
+            } catch (PDOException $alterEx) {
+                $sqlState = (string)($alterEx->errorInfo[0] ?? $alterEx->getCode());
+                $msg = strtolower($alterEx->getMessage());
+                if ($sqlState !== '42S21' && !str_contains($msg, 'duplicate column')) {
+                    throw $alterEx;
+                }
+            }
+            $col = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'session_version'")->fetch();
+        }
+
+        if ($col) {
+            $ensured = true;
+            return true;
+        }
+    } catch (Throwable $e) {
+        error_log('[VendoLink][Schema] Unable to ensure users.session_version column: ' . $e->getMessage());
+    }
+
+    return false;
+}
+
+/**
+ * Fetch minimal authoritative user account state (status + session_version)
+ * for request and keepalive validation, cached per PHP request lifecycle.
+ *
+ * @param int  $userId
+ * @param bool $forceRefresh
+ * @return array|null
+ */
+function vl_fetch_user_auth_state(int $userId, bool $forceRefresh = false): ?array
+{
+    static $cache = [];
+
+    if ($userId <= 0) {
+        return null;
+    }
+    if (!$forceRefresh && array_key_exists($userId, $cache)) {
+        return $cache[$userId];
+    }
+
+    try {
+        if (!class_exists('Database', false)) {
+            require_once ROOT_PATH . '/config/database.php';
+        }
+        $db  = Database::getInstance();
+        $pdo = $db->getConnection();
+        $hasSessionVersion = vl_ensure_session_version_column($pdo);
+
+        $columns = $hasSessionVersion
+            ? 'id, username, email, full_name, role, status, session_version'
+            : 'id, username, email, full_name, role, status';
+
+        $row = $db->query(
+            "SELECT {$columns} FROM users WHERE id = ? LIMIT 1",
+            [$userId]
+        )->fetch() ?: null;
+
+        if ($row && !isset($row['session_version'])) {
+            $row['session_version'] = 1;
+        }
+
+        $cache[$userId] = $row;
+        return $row;
+    } catch (Throwable $e) {
+        error_log('[VendoLink][Auth] User verification query error: ' . $e->getMessage());
+        return null;
+    }
+}
+
+/**
+ * Verify whether the current PHP session's `session_version` matches the DB row.
+ * Pre-patch open sessions without a stored version stay valid only while DB version is 1.
+ *
+ * @param array $user Verified user row containing `session_version`
+ * @return bool
+ */
+function vl_is_session_version_valid(array $user): bool
+{
+    $dbVersion = max(1, (int)($user['session_version'] ?? 1));
+
+    if (!isset($_SESSION['session_version'])) {
+        if ($dbVersion === 1) {
+            $_SESSION['session_version'] = 1;
+            return true;
+        }
+        return false;
+    }
+
+    return (int)$_SESSION['session_version'] === $dbVersion;
+}
+
+
+
 

@@ -28,16 +28,32 @@ if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }
 
-// 2. Invalidate remember-me token in DB for the active user
+// 2. Invalidate remember-me token and active sessions across devices when requested
 $userId     = $_SESSION['user_id'] ?? null;
 $allDevices = !empty($_GET['all_devices']) || !empty($_POST['all_devices']);
+
+// Resolve user from remember-me cookie if PHP session already expired before logout
+if (empty($userId) && !empty($_COOKIE['remember_token'])) {
+    try {
+        $db = Database::getInstance();
+        $hashedToken = hash('sha256', $_COOKIE['remember_token']);
+        $matchedUser = $db->query('SELECT id FROM users WHERE remember_token = ? LIMIT 1', [$hashedToken])->fetch();
+        if (!empty($matchedUser['id'])) {
+            $userId = (int)$matchedUser['id'];
+        }
+    } catch (Exception $e) {
+        // Non-fatal
+    }
+}
+
 if (!empty($userId)) {
     try {
         $userModel = new User();
-        $userModel->clearRememberMeToken((int)$userId);
         if ($allDevices) {
-            log_activity('LOGOUT_ALL_DEVICES', 'User signed out across all remembered devices.', (int)$userId);
+            $userModel->invalidateAllSessions((int)$userId);
+            log_activity('LOGOUT_ALL_DEVICES', 'User signed out across all active and remembered devices.', (int)$userId);
         } else {
+            $userModel->clearRememberMeToken((int)$userId);
             log_activity('LOGOUT', 'User logged out.', (int)$userId);
         }
     } catch (Exception $e) {
@@ -45,7 +61,7 @@ if (!empty($userId)) {
     }
 }
 
-// Also invalidate any DB user whose remember_token matches current cookie
+// Also ensure any matching remember_token cookie row is wiped if userId was absent
 if (!empty($_COOKIE['remember_token'])) {
     try {
         $db = Database::getInstance();
@@ -79,13 +95,14 @@ foreach ($cookieNames as $name) {
 }
 
 // 6. Send strict no-cache headers to prevent Back-button access
+$logoutRedirect = BASE_URL . '/auth/login.php?logged_out=1' . ($allDevices ? '&all_devices=1' : '');
 ob_end_clean();
 if (!headers_sent()) {
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
     header('Expires: Sat, 26 Jul 1997 05:00:00 GMT');
-    header('Location: ' . BASE_URL . '/auth/login.php?logged_out=1');
+    header('Location: ' . $logoutRedirect);
 } else {
-    echo '<script>window.location.href = "' . BASE_URL . '/auth/login.php?logged_out=1";</script>';
+    echo '<script>window.location.href = ' . json_encode($logoutRedirect) . ';</script>';
 }
 exit;

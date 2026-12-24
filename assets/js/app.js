@@ -372,10 +372,16 @@ function initTooltips() {
 function initLogoutConfirm() {
     // Explicitly handle "Yes, Sign Out" action buttons inside confirmation modals
     document.querySelectorAll('#logoutConfirmActionBtn, #adminLogoutConfirmActionBtn, .logout-action-btn').forEach(btn => {
-        btn.addEventListener('click', function () {
-            const targetUrl = this.dataset.logoutUrl
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            const baseUrl = this.getAttribute('data-base-url')
+                || this.dataset.logoutUrl
                 || this.getAttribute('href')
                 || (typeof BASE_URL !== 'undefined' ? `${BASE_URL}/auth/logout.php` : '/vendolink_claude_v1/auth/logout.php');
+            const chk = document.getElementById('logoutAllDevicesCheckbox');
+            const targetUrl = (this.id === 'logoutConfirmActionBtn' && chk)
+                ? (chk.checked ? `${baseUrl.split('?')[0]}?all_devices=1` : baseUrl.split('?')[0])
+                : (this.dataset.logoutUrl || baseUrl);
             window.location.href = targetUrl;
         });
     });
@@ -745,6 +751,18 @@ window.VendoLink.toast = function (message, type = 'info', duration = 4000) {
         if (meta) meta.setAttribute('content', token);
     };
 
+    let sessionEndedRedirecting = false;
+    window.VendoLink.handleSessionEnded = function () {
+        if (sessionEndedRedirecting) return;
+        if (/(?:^|\/)auth\//.test(window.location.pathname || '')) return;
+        sessionEndedRedirecting = true;
+        if (window.__vlLiveSyncTimer) {
+            clearInterval(window.__vlLiveSyncTimer);
+            window.__vlLiveSyncTimer = null;
+        }
+        window.location.replace(`${getBaseUrl()}/auth/login.php?reason=signed_out`);
+    };
+
     // Ping keepalive endpoint to extend session & fetch latest token
     window.VendoLink.refreshSessionAndCsrf = async function () {
         try {
@@ -754,8 +772,16 @@ window.VendoLink.toast = function (message, type = 'info', duration = 4000) {
                 headers: { 'Accept': 'application/json' },
                 cache: 'no-store'
             });
+            if (res.status === 401) {
+                window.VendoLink.handleSessionEnded();
+                return;
+            }
             if (!res.ok) return;
             const data = await res.json();
+            if (data && data.reason === 'signed_out') {
+                window.VendoLink.handleSessionEnded();
+                return;
+            }
             if (data && data.success && data.csrf_token) {
                 window.VendoLink.syncCsrfToken(data.csrf_token);
             }
@@ -1172,6 +1198,18 @@ function initNotificationPoller() {
                 headers: { 'Accept': 'application/json' },
                 cache: 'no-store'
             });
+            if (res.status === 401) {
+                if (timerId) {
+                    clearInterval(timerId);
+                    timerId = null;
+                }
+                if (window.VendoLink && typeof window.VendoLink.handleSessionEnded === 'function') {
+                    window.VendoLink.handleSessionEnded();
+                } else {
+                    window.location.replace(`${baseUrl}/auth/login.php?reason=signed_out`);
+                }
+                return;
+            }
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
             if (!data || !data.success) throw new Error('Sync returned unsuccessful payload');
@@ -1264,6 +1302,7 @@ function initNotificationPoller() {
         timerId = setInterval(function () {
             syncNow(false);
         }, 1500);
+        window.__vlLiveSyncTimer = timerId;
     }
 
     document.addEventListener('visibilitychange', function () {
