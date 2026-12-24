@@ -6,8 +6,10 @@
 <script>
 (function(){
     var root=document.documentElement;
+    var pathname=window.location.pathname||'';
+    var isAuthRoute=/(?:^|\/)auth\//.test(pathname);
     try{
-        var t=localStorage.getItem('vl_theme');
+        var t=isAuthRoute?'dark':localStorage.getItem('vl_theme');
         if(t!=='light'&&t!=='dark'){t='dark';}
         root.setAttribute('data-theme',t);
         root.style.colorScheme=t;
@@ -16,8 +18,6 @@
     }
     try{
         var search=window.location.search||'';
-        var pathname=window.location.pathname||'';
-        var isAuthRoute=/(?:^|\/)auth\//.test(pathname);
         var forceSplash=/(?:\?|&)splash=1(?:&|$)/.test(search);
         var forceSkeleton=/(?:\?|&)skeleton=1(?:&|$)/.test(search);
         var reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;

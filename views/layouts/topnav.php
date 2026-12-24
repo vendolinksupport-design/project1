@@ -176,24 +176,8 @@ $pageLabel = $pageLabels[$currentPage] ?? ucfirst(str_replace('_', ' ', $current
         </div>
     </div>
 
-    <!-- Right: Theme Toggle + Live Sync + Notifications + Profile -->
+    <!-- Right: Notifications + Profile -->
     <div class="topnav-right">
-
-        <!-- Theme Mode Toggle -->
-        <button class="topnav-icon-btn" id="vlThemeToggleBtn" type="button"
-                aria-label="Toggle Light or Dark mode"
-                title="Switch to Light Mode">
-            <i class="bi bi-sun" id="vlThemeToggleIcon" aria-hidden="true"></i>
-        </button>
-
-        <!-- Live Sync Status & Manual Sync -->
-        <button class="topnav-icon-btn topnav-live-btn" id="topnavLiveSyncBtn" type="button"
-                onclick="if (event.shiftKey && window.VendoLink && typeof window.VendoLink.triggerRefresh === 'function') { window.VendoLink.triggerRefresh(); } else if (window.VendoLink && window.VendoLink.LiveSync) { window.VendoLink.LiveSync.syncNow(); } else if (window.VendoLink && typeof window.VendoLink.triggerRefresh === 'function') { window.VendoLink.triggerRefresh(); } else { location.reload(); }"
-                title="Live Auto-Sync Active (Click to sync now; Shift+Click for full page refresh)">
-            <span class="live-dot" id="topnavLiveDot"></span>
-            <span class="topnav-live-label d-none d-md-inline" id="topnavLiveLabel">Live</span>
-            <i class="bi bi-arrow-clockwise live-sync-icon" aria-hidden="true"></i>
-        </button>
 
         <!-- Notifications Dropdown -->
         <div class="dropdown topnav-dropdown">

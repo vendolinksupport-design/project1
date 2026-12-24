@@ -1292,17 +1292,14 @@ function initNotificationPoller() {
 // Helpers & Theme Switcher
 // ============================================================
 function initThemeToggle() {
+    const isAuthRoute = /(?:^|\/)auth\//.test(window.location.pathname || '');
+
     function getTheme() {
         return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     }
 
-    function applyTheme(next) {
-        const theme = (next === 'light') ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.style.colorScheme = theme;
-        try { localStorage.setItem('vl_theme', theme); } catch (e) {}
-
-        document.querySelectorAll('#vlThemeToggleBtn, #vlAuthThemeToggleBtn').forEach(function (btn) {
+    function syncThemeControls(theme) {
+        document.querySelectorAll('#vlThemeToggleBtn').forEach(function (btn) {
             const icon = btn.querySelector('i');
             const label = (theme === 'light') ? 'Switch to Dark Mode' : 'Switch to Light Mode';
             btn.setAttribute('title', label);
@@ -1313,29 +1310,51 @@ function initThemeToggle() {
             }
         });
 
-        document.dispatchEvent(new CustomEvent('vl:themechange', { detail: { theme: theme } }));
-    }
+        document.querySelectorAll('input[data-theme-choice]').forEach(function (input) {
+            input.checked = (input.value === theme);
+            const card = input.closest('[data-theme-card]');
+            if (card) {
+                card.classList.toggle('is-selected', input.value === theme);
+            }
+        });
 
-    // Inject subtle floating theme button on auth / public legal pages (where topnav does not exist)
-    if (!document.getElementById('vlThemeToggleBtn') && !document.getElementById('vlAuthThemeToggleBtn')) {
-        const authHost = document.querySelector('.auth-body');
-        if (authHost) {
-            const btn = document.createElement('button');
-            btn.id = 'vlAuthThemeToggleBtn';
-            btn.type = 'button';
-            btn.className = 'vl-auth-theme-btn';
-            btn.innerHTML = '<i class="bi bi-sun" aria-hidden="true"></i>';
-            document.body.appendChild(btn);
+        const statusBadge = document.getElementById('settingsThemeBadge');
+        if (statusBadge) {
+            statusBadge.textContent = theme === 'light' ? 'Light Mode' : 'Dark Mode';
         }
     }
 
-    document.querySelectorAll('#vlThemeToggleBtn, #vlAuthThemeToggleBtn').forEach(function (btn) {
+    function applyTheme(next, persist) {
+        const theme = isAuthRoute ? 'dark' : ((next === 'light') ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+        if (persist && !isAuthRoute) {
+            try { localStorage.setItem('vl_theme', theme); } catch (e) {}
+        }
+        syncThemeControls(theme);
+        document.dispatchEvent(new CustomEvent('vl:themechange', { detail: { theme: theme } }));
+    }
+
+    window.VendoLink = window.VendoLink || {};
+    window.VendoLink.getTheme = getTheme;
+    window.VendoLink.setTheme = function (next) {
+        applyTheme(next, true);
+    };
+
+    document.querySelectorAll('#vlThemeToggleBtn').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            applyTheme(getTheme() === 'light' ? 'dark' : 'light');
+            applyTheme(getTheme() === 'light' ? 'dark' : 'light', true);
         });
     });
 
-    applyTheme(getTheme());
+    document.querySelectorAll('input[data-theme-choice]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            if (!input.checked) return;
+            applyTheme(input.value, true);
+        });
+    });
+
+    applyTheme(getTheme(), false);
 }
 
 function escapeHtml(str) {

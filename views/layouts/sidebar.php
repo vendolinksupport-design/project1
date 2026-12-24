@@ -211,7 +211,7 @@ $authUser = current_user();
                 'settings',
                 'Settings',
                 'settings',
-                ROLE_ADMIN . ',' . ROLE_OWNER
+                'all'
             ); ?>
         </ul>
 

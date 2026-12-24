@@ -1257,6 +1257,11 @@ svg.lucide,
 }
 
 /* Balanced Utility Header (Design 6) */
+.topnav-machine-switcher {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+}
 .balanced-utility-btn {
     display: flex;
     flex-direction: column;
@@ -1264,13 +1269,14 @@ svg.lucide,
     justify-content: center;
     background: transparent !important;
     border: none !important;
-    padding: 0.2rem 0.6rem !important;
+    padding: 0.2rem 0.55rem !important;
     border-radius: 8px !important;
     cursor: pointer;
     text-align: left;
     transition: background var(--transition-fast);
     line-height: 1.15;
-    max-width: 260px;
+    min-width: 0;
+    max-width: 100%;
 }
 .balanced-utility-btn:hover,
 .balanced-utility-btn[aria-expanded="true"] {
@@ -1289,6 +1295,10 @@ svg.lucide,
     color: var(--vl-text-secondary);
     text-transform: uppercase;
     margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
 }
 
 .unit-value-row {
@@ -1298,12 +1308,23 @@ svg.lucide,
     font-size: 1.05rem;
     font-weight: 700;
     color: var(--vl-text-primary);
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+}
+.machine-label-short,
+.machine-label-full {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .unit-chevron {
     font-size: 0.72rem;
     color: var(--vl-text-secondary);
     margin-left: 1px;
     transition: transform 0.2s ease;
+    flex-shrink: 0;
 }
 .balanced-utility-btn[aria-expanded="true"] .unit-chevron {
     transform: rotate(180deg);
@@ -1311,29 +1332,34 @@ svg.lucide,
 
 @media (max-width: 575.98px) {
     .topnav {
-        padding: 0 0.85rem;
-        height: 60px;
+        padding: 0 0.75rem;
+        height: auto;
+        min-height: 60px;
     }
     .topnav-left {
-        gap: 0.5rem;
+        gap: 0.45rem;
+        flex: 1 1 0;
+        min-width: 0;
     }
     .sidebar-toggle {
         width: 38px;
         height: 38px;
     }
     .balanced-utility-btn {
-        padding: 0.15rem 0.35rem !important;
+        padding: 0.2rem 0.4rem !important;
     }
     .unit-caption {
         font-size: 0.58rem;
         letter-spacing: 0.06em;
+        margin-bottom: 1px;
     }
     .unit-value-row {
-        font-size: 0.98rem;
+        font-size: 0.96rem;
         gap: 0.3rem;
     }
     .topnav-right {
         gap: 0.45rem;
+        flex-shrink: 0;
     }
     .topnav-icon-btn {
         width: 38px;
@@ -3093,7 +3119,7 @@ main.content-wrapper {
 @media (max-width: 575.98px) {
     .page-title      { font-size: 1.2rem; }
     .stat-card-value { font-size: 1.5rem; }
-    .topnav          { padding: 0 .85rem; }
+    .topnav          { padding: 0 .75rem; }
     .topnav-clock,
     .topnav-status   { display: none !important; }
 }
@@ -6944,10 +6970,12 @@ main.page-content {
    Unified Admin UI Design System (Consistent Topbar, Headers, Cards)
    ============================================================ */
 .admin-topbar-context {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 22px;
+    overflow: hidden;
 }
 
 .admin-topbar-label {
@@ -6957,7 +6985,13 @@ main.page-content {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: clamp(130px, 45vw, 360px);
+    max-width: 100%;
+}
+
+@media (max-width: 575.98px) {
+    .admin-topbar-context {
+        padding-left: 0.6rem !important;
+    }
 }
 
 .admin-page-header {
@@ -7064,7 +7098,152 @@ main.page-content {
     transform: rotate(180deg);
 }
 
-/* Settings 4-Section Layout & Sticky Unsaved Bar */
+/* Settings Appearance Choice Grid */
+.vl-theme-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+}
+
+@media (max-width: 575.98px) {
+    .vl-theme-choice-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.vl-theme-choice-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.9rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--vl-border);
+    background: var(--vl-surface-2);
+    cursor: pointer;
+    min-height: 44px;
+    transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vl-theme-choice-card:hover {
+    border-color: rgba(var(--vl-primary-rgb), 0.55);
+}
+
+.vl-theme-choice-card.is-selected {
+    border-color: var(--vl-primary);
+    box-shadow: 0 0 0 2px rgba(var(--vl-primary-rgb), 0.16);
+    background: var(--vl-surface-1);
+}
+
+.vl-theme-choice-card:has(input:focus-visible) {
+    outline: 2px solid var(--vl-primary);
+    outline-offset: 2px;
+}
+
+.vl-theme-choice-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.vl-theme-choice-title {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--vl-text-primary);
+    display: inline-flex;
+    align-items: center;
+}
+
+.vl-theme-choice-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    border: 1.5px solid var(--vl-border);
+    color: transparent;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.vl-theme-choice-card.is-selected .vl-theme-choice-check {
+    background: var(--vl-primary);
+    border-color: var(--vl-primary);
+    color: #ffffff;
+}
+
+.vl-theme-swatch {
+    border-radius: 8px;
+    padding: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.vl-theme-swatch-dark {
+    background: #0D1117;
+}
+
+.vl-theme-swatch-dark .vl-theme-swatch-bar {
+    height: 8px;
+    width: 100%;
+    border-radius: 4px;
+    background: #161B22;
+}
+
+.vl-theme-swatch-dark .vl-theme-swatch-card {
+    height: 24px;
+    border-radius: 5px;
+    background: #161B22;
+    padding: 5px;
+    display: flex;
+    align-items: center;
+}
+
+.vl-theme-swatch-dark .vl-theme-swatch-accent {
+    height: 8px;
+    width: 42%;
+    border-radius: 4px;
+    background: #2F81F7;
+}
+
+.vl-theme-swatch-light {
+    background: #F3F4F6;
+}
+
+.vl-theme-swatch-light .vl-theme-swatch-bar {
+    height: 8px;
+    width: 100%;
+    border-radius: 4px;
+    background: #FAF9F6;
+    border: 1px solid #D0D7DE;
+}
+
+.vl-theme-swatch-light .vl-theme-swatch-card {
+    height: 24px;
+    border-radius: 5px;
+    background: #FAF9F6;
+    border: 1px solid #D0D7DE;
+    padding: 5px;
+    display: flex;
+    align-items: center;
+}
+
+.vl-theme-swatch-light .vl-theme-swatch-accent {
+    height: 8px;
+    width: 42%;
+    border-radius: 4px;
+    background: #0969DA;
+}
+
+.vl-theme-choice-desc {
+    font-size: 0.78rem;
+    color: var(--vl-text-secondary);
+}
+
+/* Settings layout and responsive rules */
 .settings-layout {
     display: flex;
     flex-wrap: wrap;
@@ -7715,43 +7894,7 @@ code,
     color: var(--vl-info) !important;
 }
 
-/* Auth / Public Corner Theme Toggle Button */
-.vl-auth-theme-btn {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 1050;
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    border: 1px solid var(--vl-border);
-    background: var(--vl-surface-1);
-    color: var(--vl-text-secondary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-.vl-auth-theme-btn:hover {
-    background: var(--vl-surface-2);
-    color: var(--vl-text-primary);
-    border-color: var(--vl-primary);
-}
-@media (max-width: 767.98px) {
-    .vl-auth-theme-btn {
-        top: 12px;
-        right: 12px;
-        width: 38px;
-        height: 38px;
-    }
-    .auth-form-panel,
-    .auth-wrapper-centered {
-        padding-top: 4.25rem !important;
-    }
-}
+/* Auth / Public Corner Theme Toggle Cleanup */
 
 /* Single crisp chevron across all Bootstrap form-select controls */
 select.form-select,

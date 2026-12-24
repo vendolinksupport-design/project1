@@ -21,8 +21,9 @@ require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../models/Setting.php';
 
-// Access guard — Owner and Admin only
-require_role([ROLE_ADMIN, ROLE_OWNER]);
+// Access guard — all authenticated users (Notification/Business panels restricted to Owner & Admin)
+require_auth();
+$canManageOwnerSettings = has_role([ROLE_ADMIN, ROLE_OWNER]);
 
 $settingModel = new Setting();
 $user         = current_user();
@@ -78,16 +79,23 @@ $businessDefaults = [
 $businessKeys = array_keys($businessDefaults);
 
 // Active UI section (preserved across refreshes & POST redirects)
-$allowedSections = ['notifications', 'business', 'data', 'support'];
+$allowedSections = $canManageOwnerSettings
+    ? ['notifications', 'appearance', 'business', 'data', 'support']
+    : ['appearance', 'support'];
+$defaultSection = $canManageOwnerSettings ? 'notifications' : 'appearance';
 $requestedSection = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')
-    ? (string)($_POST['section'] ?? $_GET['section'] ?? 'notifications')
-    : (string)($_GET['section'] ?? 'notifications');
-$activeSection = in_array($requestedSection, $allowedSections, true) ? $requestedSection : 'notifications';
-$settingsRedirectUrl = 'settings/index.php' . ($activeSection !== 'notifications' ? '?section=' . urlencode($activeSection) : '');
+    ? (string)($_POST['section'] ?? $_GET['section'] ?? $defaultSection)
+    : (string)($_GET['section'] ?? $defaultSection);
+$activeSection = in_array($requestedSection, $allowedSections, true) ? $requestedSection : $defaultSection;
+$settingsRedirectUrl = 'settings/index.php' . ($activeSection !== $defaultSection ? '?section=' . urlencode($activeSection) : '');
 
 // Handle POST — Unified save_all, legacy save_business / save_notifications / reset_notifications
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
+    if (!$canManageOwnerSettings) {
+        flash('danger', 'Permission denied.');
+        redirect($settingsRedirectUrl);
+    }
 
     $action = isset($_POST['reset_notifications'])
         ? 'reset_notifications'
@@ -159,10 +167,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 // Fetch persisted settings
 $notifSettings = [];
-foreach ($notifDefaults as $key => $default) {
-    $notifSettings[$key] = $settingModel->getOwnerNotification($ownerNotifId, $key, $default);
+$businessSettings = [];
+if ($canManageOwnerSettings) {
+    foreach ($notifDefaults as $key => $default) {
+        $notifSettings[$key] = $settingModel->getOwnerNotification($ownerNotifId, $key, $default);
+    }
+    $businessSettings = $settingModel->getMany($businessKeys, $businessDefaults);
 }
-$businessSettings = $settingModel->getMany($businessKeys, $businessDefaults);
 
 $pageTitle   = 'Settings';
 $currentPage = 'settings';
@@ -226,27 +237,35 @@ $currentPage = 'settings';
 
                 <!-- Left Section Menu -->
                 <nav class="settings-nav" aria-label="Settings sections">
+                    <?php if ($canManageOwnerSettings): ?>
                     <button type="button" class="settings-nav-btn <?= $activeSection === 'notifications' ? 'active' : '' ?>" data-section="notifications" <?= $activeSection === 'notifications' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-bell"></i>Notifications
                     </button>
+                    <?php endif; ?>
+                    <button type="button" class="settings-nav-btn <?= $activeSection === 'appearance' ? 'active' : '' ?>" data-section="appearance" <?= $activeSection === 'appearance' ? 'aria-current="page"' : '' ?>>
+                        <i class="bi bi-circle-half"></i>Appearance
+                    </button>
+                    <?php if ($canManageOwnerSettings): ?>
                     <button type="button" class="settings-nav-btn <?= $activeSection === 'business' ? 'active' : '' ?>" data-section="business" <?= $activeSection === 'business' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-building"></i>Business profile
                     </button>
                     <button type="button" class="settings-nav-btn <?= $activeSection === 'data' ? 'active' : '' ?>" data-section="data" <?= $activeSection === 'data' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-database"></i>Data and history
                     </button>
+                    <?php endif; ?>
                     <button type="button" class="settings-nav-btn <?= $activeSection === 'support' ? 'active' : '' ?>" data-section="support" <?= $activeSection === 'support' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-headset"></i>Support
                     </button>
                 </nav>
 
                 <!-- Unified Settings Form -->
-                <form method="POST" action="<?= BASE_URL ?>/settings/index.php<?= $activeSection !== 'notifications' ? '?section=' . e($activeSection) : '' ?>" id="notifForm" class="settings-main-form">
+                <form method="POST" action="<?= BASE_URL ?>/settings/index.php<?= $activeSection !== $defaultSection ? '?section=' . e($activeSection) : '' ?>" id="notifForm" class="settings-main-form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="save_all">
                     <input type="hidden" name="section" id="settingsSectionInput" value="<?= e($activeSection) ?>">
 
-                    <!-- SECTION 1: NOTIFICATIONS (Default) -->
+                    <?php if ($canManageOwnerSettings): ?>
+                    <!-- SECTION 1: NOTIFICATIONS (Default for Owners) -->
                     <div class="settings-section-pane <?= $activeSection === 'notifications' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="notifications">
 
                         <!-- How to reach you -->
@@ -375,8 +394,65 @@ $currentPage = 'settings';
 
                         </section>
                     </div>
+                    <?php endif; ?>
 
-                    <!-- SECTION 2: BUSINESS PROFILE -->
+                    <!-- SECTION 2: APPEARANCE (All Authenticated Users) -->
+                    <div class="settings-section-pane <?= $activeSection === 'appearance' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="appearance">
+                        <section class="vl-profile-panel settings-card">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                <div class="vl-profile-panel-heading text-white fw-bold mb-0">
+                                    <i class="bi bi-circle-half me-2" style="color: var(--vl-primary);"></i>Appearance
+                                </div>
+                                <span class="badge bg-primary-subtle text-info border border-info border-opacity-25 rounded-pill px-2 py-1" id="settingsThemeBadge" style="font-size: 0.72rem;">Dark Mode</span>
+                            </div>
+                            <p class="text-slate-300 small mb-3">
+                                Choose your preferred color mode across your VendoLink dashboard, machines, notifications, and profile views. Applies immediately.
+                            </p>
+
+                            <div class="vl-theme-choice-grid" role="radiogroup" aria-label="Color theme mode">
+                                <label class="vl-theme-choice-card" data-theme-card="dark">
+                                    <input type="radio" name="vl_theme_choice" value="dark" class="visually-hidden" data-theme-choice id="vlThemeChoiceDark">
+                                    <div class="vl-theme-choice-head">
+                                        <span class="vl-theme-choice-title">
+                                            <i class="bi bi-moon-stars me-1.5" aria-hidden="true"></i>Dark Mode
+                                        </span>
+                                        <span class="vl-theme-choice-check" aria-hidden="true">
+                                            <i class="bi bi-check-lg"></i>
+                                        </span>
+                                    </div>
+                                    <div class="vl-theme-swatch vl-theme-swatch-dark" aria-hidden="true">
+                                        <span class="vl-theme-swatch-bar"></span>
+                                        <span class="vl-theme-swatch-card">
+                                            <span class="vl-theme-swatch-accent"></span>
+                                        </span>
+                                    </div>
+                                    <div class="vl-theme-choice-desc">Carbon neutral low-glare canvas</div>
+                                </label>
+
+                                <label class="vl-theme-choice-card" data-theme-card="light">
+                                    <input type="radio" name="vl_theme_choice" value="light" class="visually-hidden" data-theme-choice id="vlThemeChoiceLight">
+                                    <div class="vl-theme-choice-head">
+                                        <span class="vl-theme-choice-title">
+                                            <i class="bi bi-sun me-1.5" aria-hidden="true"></i>Light Mode
+                                        </span>
+                                        <span class="vl-theme-choice-check" aria-hidden="true">
+                                            <i class="bi bi-check-lg"></i>
+                                        </span>
+                                    </div>
+                                    <div class="vl-theme-swatch vl-theme-swatch-light" aria-hidden="true">
+                                        <span class="vl-theme-swatch-bar"></span>
+                                        <span class="vl-theme-swatch-card">
+                                            <span class="vl-theme-swatch-accent"></span>
+                                        </span>
+                                    </div>
+                                    <div class="vl-theme-choice-desc">Dirty white daytime surface</div>
+                                </label>
+                            </div>
+                        </section>
+                    </div>
+
+                    <?php if ($canManageOwnerSettings): ?>
+                    <!-- SECTION 3: BUSINESS PROFILE -->
                     <div class="settings-section-pane <?= $activeSection === 'business' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="business">
                         <section class="vl-profile-panel settings-card">
                             <div class="vl-profile-panel-heading text-white fw-bold mb-2">
@@ -443,8 +519,9 @@ $currentPage = 'settings';
                             </label>
                         </section>
                     </div>
+                    <?php endif; ?>
 
-                    <!-- SECTION 4: SUPPORT -->
+                    <!-- SECTION 5: SUPPORT -->
                     <div class="settings-section-pane <?= $activeSection === 'support' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="support">
                         <section class="vl-profile-panel settings-card">
                             <div class="vl-profile-panel-heading text-white fw-bold mb-2">
@@ -586,10 +663,11 @@ $currentPage = 'settings';
     var panes   = document.querySelectorAll('.settings-section-pane');
     var formEl  = document.getElementById('notifForm');
     var secIn   = document.getElementById('settingsSectionInput');
-    var validSections = ['notifications', 'business', 'data', 'support'];
+    var validSections = <?= json_encode($allowedSections) ?>;
+    var defaultSection = <?= json_encode($defaultSection) ?>;
 
     function activateSettingsSection(target, syncUrl) {
-        if (validSections.indexOf(target) === -1) target = 'notifications';
+        if (validSections.indexOf(target) === -1) target = defaultSection;
         navBtns.forEach(function(b) {
             var isMatch = (b.dataset.section === target);
             b.classList.toggle('active', isMatch);
@@ -607,7 +685,7 @@ $currentPage = 'settings';
         if (secIn) secIn.value = target;
         if (formEl) {
             var baseAction = <?= json_encode(BASE_URL . '/settings/index.php') ?>;
-            formEl.setAttribute('action', target === 'notifications' ? baseAction : (baseAction + '?section=' + encodeURIComponent(target)));
+            formEl.setAttribute('action', target === defaultSection ? baseAction : (baseAction + '?section=' + encodeURIComponent(target)));
         }
         if (syncUrl !== false && window.history && window.history.replaceState) {
             try {
@@ -652,7 +730,10 @@ $currentPage = 'settings';
     // 3. Unsaved Changes Sticky Bar
     var stickyBar = document.getElementById('settingsStickyBar');
     if (formEl && stickyBar) {
-        var markDirty = function() { stickyBar.classList.remove('d-none'); };
+        var markDirty = function(e) {
+            if (e && e.target && e.target.hasAttribute && e.target.hasAttribute('data-theme-choice')) return;
+            stickyBar.classList.remove('d-none');
+        };
         formEl.addEventListener('input', markDirty);
         formEl.addEventListener('change', markDirty);
         formEl.addEventListener('reset', function() {
