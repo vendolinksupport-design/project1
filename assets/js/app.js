@@ -28,6 +28,7 @@ function bootVendoLink() {
     initInactivityTimer();
     initNotificationPoller();
     initLucideIcons();
+    initUrlTabSync();
 }
 
 if (document.readyState === 'loading') {
@@ -1338,4 +1339,65 @@ function escapeHtml(str) {
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;
+}
+
+// ============================================================
+// Cross-Page URL-Synced Bootstrap Tabs
+// ============================================================
+function initUrlTabSync() {
+    const tabLists = document.querySelectorAll('[data-url-tab-param]');
+    if (!tabLists.length) return;
+
+    function syncUrlParam(paramName, tabKey, clearHashKeys) {
+        if (!paramName || !tabKey || !window.history || !window.history.replaceState) return;
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.set(paramName, tabKey);
+            if (url.hash && Array.isArray(clearHashKeys)) {
+                const hashVal = url.hash.replace(/^#/, '').toLowerCase();
+                if (clearHashKeys.indexOf(hashVal) !== -1) {
+                    url.hash = '';
+                }
+            }
+            window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        } catch (e) {}
+    }
+
+    tabLists.forEach(function (listEl) {
+        const paramName = listEl.getAttribute('data-url-tab-param') || 'tab';
+        const triggers = Array.prototype.slice.call(listEl.querySelectorAll('[data-tab-key]'));
+        if (!triggers.length) return;
+
+        const clearHashKeys = [];
+        triggers.forEach(function (btn) {
+            const k = (btn.getAttribute('data-tab-key') || '').toLowerCase();
+            if (k) clearHashKeys.push(k);
+            const tgt = (btn.getAttribute('data-bs-target') || '').replace(/^#/, '').toLowerCase();
+            if (tgt) clearHashKeys.push(tgt);
+            btn.addEventListener('shown.bs.tab', function () {
+                const activeKey = btn.getAttribute('data-tab-key');
+                if (activeKey) {
+                    syncUrlParam(paramName, activeKey, clearHashKeys.concat(['all']));
+                }
+            });
+        });
+
+        // Respect explicit deep-link hashes (e.g. #provisioning) when no URL param overrides
+        try {
+            const url = new URL(window.location.href);
+            const hashVal = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+            if (hashVal && !url.searchParams.has(paramName)) {
+                const match = triggers.find(function (btn) {
+                    const k = (btn.getAttribute('data-tab-key') || '').toLowerCase();
+                    const tgt = (btn.getAttribute('data-bs-target') || '').replace(/^#/, '').toLowerCase();
+                    return hashVal === k || hashVal === tgt || (hashVal === 'all' && k === 'machines');
+                });
+                if (match && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
+                    bootstrap.Tab.getOrCreateInstance(match).show();
+                    const activeKey = match.getAttribute('data-tab-key');
+                    if (activeKey) syncUrlParam(paramName, activeKey, clearHashKeys.concat(['all']));
+                }
+            }
+        } catch (e) {}
+    });
 }

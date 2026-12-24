@@ -626,7 +626,7 @@ if (!function_exists('build_report_url')) {
 <!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <!-- VendoLink JS -->
-<script src="<?= ASSETS_URL ?>/js/app.js"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 
 <!-- Sales Chart Initialization -->
 <script>

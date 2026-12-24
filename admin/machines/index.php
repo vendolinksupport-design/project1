@@ -437,14 +437,14 @@ $currentDir  = 'machines';
             <?php endif; ?>
 
             <!-- Navigation Tabs: Tab 1 = All Machines, Tab 2 = Activation & Keys -->
-            <ul class="nav nav-tabs mb-4" id="machinesHubTab" role="tablist">
+            <ul class="nav nav-tabs mb-4" id="machinesHubTab" role="tablist" data-url-tab-param="tab">
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link <?= $activeTab !== 'provisioning' ? 'active' : '' ?>" id="machines-tab" data-bs-toggle="tab" data-bs-target="#machinesPane" type="button" role="tab" aria-controls="machinesPane" aria-selected="<?= $activeTab !== 'provisioning' ? 'true' : 'false' ?>">
+                    <button class="nav-link <?= $activeTab !== 'provisioning' ? 'active' : '' ?>" id="machines-tab" data-tab-key="machines" data-bs-toggle="tab" data-bs-target="#machinesPane" type="button" role="tab" aria-controls="machinesPane" aria-selected="<?= $activeTab !== 'provisioning' ? 'true' : 'false' ?>">
                         <i class="bi bi-cpu text-info me-2"></i>All Machines (<?= count($machines) ?>)
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link <?= $activeTab === 'provisioning' ? 'active' : '' ?>" id="provisioning-tab" data-bs-toggle="tab" data-bs-target="#provisioningPane" type="button" role="tab" aria-controls="provisioningPane" aria-selected="<?= $activeTab === 'provisioning' ? 'true' : 'false' ?>">
+                    <button class="nav-link <?= $activeTab === 'provisioning' ? 'active' : '' ?>" id="provisioning-tab" data-tab-key="provisioning" data-bs-toggle="tab" data-bs-target="#provisioningPane" type="button" role="tab" aria-controls="provisioningPane" aria-selected="<?= $activeTab === 'provisioning' ? 'true' : 'false' ?>">
                         <i class="bi bi-key-fill text-warning me-2"></i>Activation &amp; Keys
                     </button>
                 </li>
@@ -1135,7 +1135,7 @@ $currentDir  = 'machines';
 <!-- Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/css/app.css')) ?>"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 <script>
 // Clipboard Copy Helper
 function copyKey(keyText, btn) {
@@ -1388,17 +1388,7 @@ function filterMachinesTable(query) {
     });
 }
 
-// Sync tab with URL hash if present
-document.addEventListener('DOMContentLoaded', function() {
-    var hash = window.location.hash;
-    if (hash === '#provisioning') {
-        var pTab = document.getElementById('provisioning-tab');
-        if (pTab) bootstrap.Tab.getOrCreateInstance(pTab).show();
-    } else if (hash === '#machines' || hash === '#all') {
-        var fTab = document.getElementById('machines-tab');
-        if (fTab) bootstrap.Tab.getOrCreateInstance(fTab).show();
-    }
-});
+// Tab state & hash sync handled by shared initUrlTabSync() in assets/js/app.js
 </script>
 </body>
 </html>

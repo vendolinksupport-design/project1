@@ -57,10 +57,10 @@ require_once __DIR__ . '/includes/header.php';
                     </div>
                 </div>
 
-                <ul class="nav nav-pills gap-2" id="publicLegalTabs" role="tablist">
+                <ul class="nav nav-pills gap-2" id="publicLegalTabs" role="tablist" data-url-tab-param="tab">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link <?= $activeLegalTab === 'terms' ? 'active' : '' ?> btn-sm px-3 py-1.5"
-                                id="legal-terms-tab" data-bs-toggle="pill" data-bs-target="#termsTabPane"
+                                id="legal-terms-tab" data-tab-key="terms" data-bs-toggle="pill" data-bs-target="#termsTabPane"
                                 type="button" role="tab" aria-controls="termsTabPane"
                                 aria-selected="<?= $activeLegalTab === 'terms' ? 'true' : 'false' ?>">
                             <i class="bi bi-journal-check me-1"></i>Terms &amp; Conditions
@@ -68,7 +68,7 @@ require_once __DIR__ . '/includes/header.php';
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link <?= $activeLegalTab === 'privacy' ? 'active' : '' ?> btn-sm px-3 py-1.5"
-                                id="legal-privacy-tab" data-bs-toggle="pill" data-bs-target="#privacyTabPane"
+                                id="legal-privacy-tab" data-tab-key="privacy" data-bs-toggle="pill" data-bs-target="#privacyTabPane"
                                 type="button" role="tab" aria-controls="privacyTabPane"
                                 aria-selected="<?= $activeLegalTab === 'privacy' ? 'true' : 'false' ?>">
                             <i class="bi bi-shield-lock me-1"></i>Data Privacy Policy (RA 10173)

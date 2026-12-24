@@ -28,6 +28,18 @@ $flashError     = '';
 
 // Check if a specific machine was pre-selected from "All Machines" screen
 $preselectedMachineId = filter_var($_GET['target_machine'] ?? 0, FILTER_VALIDATE_INT) ?: 0;
+$activeTab = (($_GET['tab'] ?? 'deploy') === 'upload') ? 'upload' : 'deploy';
+
+$buildOtaRedirect = static function (string $tab = 'deploy') use ($preselectedMachineId): string {
+    $params = [];
+    if ($tab === 'upload') {
+        $params['tab'] = 'upload';
+    }
+    if ($preselectedMachineId > 0) {
+        $params['target_machine'] = $preselectedMachineId;
+    }
+    return 'admin/ota/index.php' . (!empty($params) ? '?' . http_build_query($params) : '');
+};
 
 // AJAX Live Status Endpoint for Real-time Polling
 if (isset($_GET['action']) && $_GET['action'] === 'poll_status') {
@@ -85,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
-        redirect('admin/ota/index.php' . ($preselectedMachineId > 0 ? '?target_machine=' . $preselectedMachineId : ''));
+        redirect($buildOtaRedirect('upload'));
         exit;
     }
 
@@ -158,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($alreadyUpdated) {
                     flash('warning', "Notice: <strong>{$targetDesc}</strong> is already running firmware version <strong>v{$cleanTargetVer}</strong>. No update needed.", true);
-                    redirect('admin/ota/index.php' . ($preselectedMachineId > 0 ? '?target_machine=' . $preselectedMachineId : ''));
+                    redirect($buildOtaRedirect('deploy'));
                     exit;
                 }
             }
@@ -168,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', "Wireless update armed! Target: <strong>{$targetDesc}</strong>. Online controllers will update on their next signal.", true);
             log_activity('ADMIN_ACTION', "Dispatched OTA deployment #{$deploymentId} to {$targetType} target");
         }
-        redirect('admin/ota/index.php' . ($preselectedMachineId > 0 ? '?target_machine=' . $preselectedMachineId : ''));
+        redirect($buildOtaRedirect('deploy'));
         exit;
     }
 
@@ -180,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', "Wireless update deployment #{$deploymentId} has been cancelled.");
             log_activity('ADMIN_ACTION', "Cancelled OTA deployment #{$deploymentId}");
         }
-        redirect('admin/ota/index.php' . ($preselectedMachineId > 0 ? '?target_machine=' . $preselectedMachineId : ''));
+        redirect($buildOtaRedirect('deploy'));
         exit;
     }
 
@@ -192,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', "Wireless update deployment #{$deploymentId} has been marked as completed.");
             log_activity('ADMIN_ACTION', "Marked OTA deployment #{$deploymentId} completed");
         }
-        redirect('admin/ota/index.php' . ($preselectedMachineId > 0 ? '?target_machine=' . $preselectedMachineId : ''));
+        redirect($buildOtaRedirect('deploy'));
         exit;
     }
 
@@ -204,7 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', "Firmware build release has been deleted successfully.");
             log_activity('ADMIN_ACTION', "Deleted OTA firmware release build #{$releaseId}");
         }
-        redirect('admin/ota/index.php' . ($preselectedMachineId > 0 ? '?target_machine=' . $preselectedMachineId : ''));
+        redirect($buildOtaRedirect('upload'));
         exit;
     }
 
@@ -433,14 +445,14 @@ $currentDir  = 'ota';
             </div>
 
             <!-- Tab Navigation: 1) Send Update, 2) Upload Build -->
-            <ul class="nav nav-tabs mb-4 border-secondary border-opacity-25" id="otaTab" role="tablist">
+            <ul class="nav nav-tabs mb-4 border-secondary border-opacity-25" id="otaTab" role="tablist" data-url-tab-param="tab">
                 <li class="nav-item">
-                    <button class="nav-link active" id="deploy-tab" data-bs-toggle="tab" data-bs-target="#deployPane" type="button" role="tab">
+                    <button class="nav-link <?= $activeTab !== 'upload' ? 'active' : '' ?>" id="deploy-tab" data-tab-key="deploy" data-bs-toggle="tab" data-bs-target="#deployPane" type="button" role="tab" aria-controls="deployPane" aria-selected="<?= $activeTab !== 'upload' ? 'true' : 'false' ?>">
                         <i class="bi bi-send me-1"></i>Send Wireless Update
                     </button>
                 </li>
                 <li class="nav-item">
-                    <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#uploadPane" type="button" role="tab">
+                    <button class="nav-link <?= $activeTab === 'upload' ? 'active' : '' ?>" id="upload-tab" data-tab-key="upload" data-bs-toggle="tab" data-bs-target="#uploadPane" type="button" role="tab" aria-controls="uploadPane" aria-selected="<?= $activeTab === 'upload' ? 'true' : 'false' ?>">
                         <i class="bi bi-cloud-upload me-1"></i>Upload New Firmware (.bin)
                     </button>
                 </li>
@@ -449,7 +461,7 @@ $currentDir  = 'ota';
             <div class="tab-content" id="otaTabContent">
                 
                 <!-- TAB 1: SEND WIRELESS UPDATE (SEPARATED ACTIVE STATUS & HISTORY) -->
-                <div class="tab-pane fade show active" id="deployPane" role="tabpanel">
+                <div class="tab-pane fade <?= $activeTab !== 'upload' ? 'show active' : '' ?>" id="deployPane" role="tabpanel" aria-labelledby="deploy-tab">
                     
                     <!-- Top Row: Dispatch Form (Left) & Active Deployments Live Status (Right) -->
                     <div class="row g-4 mb-4">
@@ -814,7 +826,7 @@ $currentDir  = 'ota';
                 </div>
 
                 <!-- TAB 2: UPLOAD NEW FIRMWARE (.BIN) -->
-                <div class="tab-pane fade" id="uploadPane" role="tabpanel">
+                <div class="tab-pane fade <?= $activeTab === 'upload' ? 'show active' : '' ?>" id="uploadPane" role="tabpanel" aria-labelledby="upload-tab">
                     <div class="row g-4">
                         <!-- Upload Form -->
                         <div class="col-12 col-lg-5">
@@ -931,7 +943,7 @@ $currentDir  = 'ota';
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/css/app.css')) ?>"></script>
+<script src="<?= ASSETS_URL ?>/js/app.js?v=<?= e((string) filemtime(ROOT_PATH . '/assets/js/app.js')) ?>"></script>
 <script>
 function toggleTargetOptions() {
     const isCustomer   = document.getElementById('targetCustomer')?.checked;

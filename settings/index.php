@@ -77,6 +77,14 @@ $businessDefaults = [
 ];
 $businessKeys = array_keys($businessDefaults);
 
+// Active UI section (preserved across refreshes & POST redirects)
+$allowedSections = ['notifications', 'business', 'data', 'support'];
+$requestedSection = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')
+    ? (string)($_POST['section'] ?? $_GET['section'] ?? 'notifications')
+    : (string)($_GET['section'] ?? 'notifications');
+$activeSection = in_array($requestedSection, $allowedSections, true) ? $requestedSection : 'notifications';
+$settingsRedirectUrl = 'settings/index.php' . ($activeSection !== 'notifications' ? '?section=' . urlencode($activeSection) : '');
+
 // Handle POST — Unified save_all, legacy save_business / save_notifications / reset_notifications
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
@@ -95,11 +103,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'save_business' || $hasAnyBusiness) {
             if (empty($businessName) || empty($businessEmail) || empty($businessPhone) || empty($businessAddress)) {
                 flash('danger', 'Please fill in all required business profile fields.');
-                redirect('settings/index.php');
+                redirect($settingsRedirectUrl);
             }
             if (!validate_email($businessEmail)) {
                 flash('danger', 'Please enter a valid business email address.');
-                redirect('settings/index.php');
+                redirect($settingsRedirectUrl);
             }
 
             $settingModel->saveMany([
@@ -120,7 +128,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($action === 'save_business') {
             log_activity('BUSINESS_SETTINGS_UPDATED', 'Updated business preferences.', (int)$user['id']);
             flash('success', 'Business preferences saved successfully!');
-            redirect('settings/index.php');
+            redirect($settingsRedirectUrl);
         }
     }
 
@@ -145,7 +153,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         log_activity('SETTINGS_UPDATED', 'Updated system and notification preferences.', (int)$user['id']);
         flash('success', 'Settings saved successfully!');
-        redirect('settings/index.php');
+        redirect($settingsRedirectUrl);
     }
 }
 
@@ -218,27 +226,28 @@ $currentPage = 'settings';
 
                 <!-- Left Section Menu -->
                 <nav class="settings-nav" aria-label="Settings sections">
-                    <button type="button" class="settings-nav-btn active" data-section="notifications">
+                    <button type="button" class="settings-nav-btn <?= $activeSection === 'notifications' ? 'active' : '' ?>" data-section="notifications" <?= $activeSection === 'notifications' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-bell"></i>Notifications
                     </button>
-                    <button type="button" class="settings-nav-btn" data-section="business">
+                    <button type="button" class="settings-nav-btn <?= $activeSection === 'business' ? 'active' : '' ?>" data-section="business" <?= $activeSection === 'business' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-building"></i>Business profile
                     </button>
-                    <button type="button" class="settings-nav-btn" data-section="data">
+                    <button type="button" class="settings-nav-btn <?= $activeSection === 'data' ? 'active' : '' ?>" data-section="data" <?= $activeSection === 'data' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-database"></i>Data and history
                     </button>
-                    <button type="button" class="settings-nav-btn" data-section="support">
+                    <button type="button" class="settings-nav-btn <?= $activeSection === 'support' ? 'active' : '' ?>" data-section="support" <?= $activeSection === 'support' ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-headset"></i>Support
                     </button>
                 </nav>
 
                 <!-- Unified Settings Form -->
-                <form method="POST" action="<?= BASE_URL ?>/settings/index.php" id="notifForm" class="settings-main-form">
+                <form method="POST" action="<?= BASE_URL ?>/settings/index.php<?= $activeSection !== 'notifications' ? '?section=' . e($activeSection) : '' ?>" id="notifForm" class="settings-main-form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="save_all">
+                    <input type="hidden" name="section" id="settingsSectionInput" value="<?= e($activeSection) ?>">
 
                     <!-- SECTION 1: NOTIFICATIONS (Default) -->
-                    <div class="settings-section-pane d-flex flex-column gap-3" data-pane="notifications">
+                    <div class="settings-section-pane <?= $activeSection === 'notifications' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="notifications">
 
                         <!-- How to reach you -->
                         <section class="vl-profile-panel settings-card">
@@ -368,7 +377,7 @@ $currentPage = 'settings';
                     </div>
 
                     <!-- SECTION 2: BUSINESS PROFILE -->
-                    <div class="settings-section-pane d-none flex-column gap-3" data-pane="business">
+                    <div class="settings-section-pane <?= $activeSection === 'business' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="business">
                         <section class="vl-profile-panel settings-card">
                             <div class="vl-profile-panel-heading text-white fw-bold mb-2">
                                 <i class="bi bi-building-fill me-2" style="color: var(--vl-primary);"></i>Business profile
@@ -407,7 +416,7 @@ $currentPage = 'settings';
                     </div>
 
                     <!-- SECTION 3: DATA AND HISTORY -->
-                    <div class="settings-section-pane d-none flex-column gap-3" data-pane="data">
+                    <div class="settings-section-pane <?= $activeSection === 'data' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="data">
                         <section class="vl-profile-panel settings-card">
                             <div class="vl-profile-panel-heading text-white fw-bold mb-3">
                                 Data and history
@@ -436,7 +445,7 @@ $currentPage = 'settings';
                     </div>
 
                     <!-- SECTION 4: SUPPORT -->
-                    <div class="settings-section-pane d-none flex-column gap-3" data-pane="support">
+                    <div class="settings-section-pane <?= $activeSection === 'support' ? 'd-flex' : 'd-none' ?> flex-column gap-3" data-pane="support">
                         <section class="vl-profile-panel settings-card">
                             <div class="vl-profile-panel-heading text-white fw-bold mb-2">
                                 <i class="bi bi-headset me-2" style="color: var(--vl-primary);"></i><?= term('customer_support') ?>
@@ -572,19 +581,60 @@ $currentPage = 'settings';
     'use strict';
 
     // 1. Section Tab Switching
+    // 1. Section Switcher + URL Sync (survives F5 refresh & POST saves)
     var navBtns = document.querySelectorAll('.settings-nav-btn');
     var panes   = document.querySelectorAll('.settings-section-pane');
+    var formEl  = document.getElementById('notifForm');
+    var secIn   = document.getElementById('settingsSectionInput');
+    var validSections = ['notifications', 'business', 'data', 'support'];
+
+    function activateSettingsSection(target, syncUrl) {
+        if (validSections.indexOf(target) === -1) target = 'notifications';
+        navBtns.forEach(function(b) {
+            var isMatch = (b.dataset.section === target);
+            b.classList.toggle('active', isMatch);
+            if (isMatch) {
+                b.setAttribute('aria-current', 'page');
+            } else {
+                b.removeAttribute('aria-current');
+            }
+        });
+        panes.forEach(function(p) {
+            var match = (p.dataset.pane === target);
+            p.classList.toggle('d-none', !match);
+            p.classList.toggle('d-flex', match);
+        });
+        if (secIn) secIn.value = target;
+        if (formEl) {
+            var baseAction = <?= json_encode(BASE_URL . '/settings/index.php') ?>;
+            formEl.setAttribute('action', target === 'notifications' ? baseAction : (baseAction + '?section=' + encodeURIComponent(target)));
+        }
+        if (syncUrl !== false && window.history && window.history.replaceState) {
+            try {
+                var u = new URL(window.location.href);
+                u.searchParams.set('section', target);
+                var h = (u.hash || '').replace(/^#/, '').toLowerCase();
+                if (validSections.indexOf(h) !== -1) {
+                    u.hash = '';
+                }
+                window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+            } catch (e) {}
+        }
+    }
+
     navBtns.forEach(function(btn) {
         btn.addEventListener('click', function() {
-            var target = btn.dataset.section;
-            navBtns.forEach(function(b) { b.classList.toggle('active', b === btn); });
-            panes.forEach(function(p) {
-                var match = (p.dataset.pane === target);
-                p.classList.toggle('d-none', !match);
-                p.classList.toggle('d-flex', match);
-            });
+            activateSettingsSection(btn.dataset.section || 'notifications', true);
         });
     });
+
+    try {
+        var initUrl = new URL(window.location.href);
+        var initHash = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+        if (!initUrl.searchParams.has('section') && validSections.indexOf(initHash) !== -1) {
+            activateSettingsSection(initHash, true);
+        }
+    } catch (e) {}
 
     // 2. Sound & Quiet Hours Conditional Controls
     var soundToggle = document.getElementById('soundMasterToggle');
@@ -600,16 +650,19 @@ $currentPage = 'settings';
     quietToggle?.addEventListener('change', syncConditionalPanes);
 
     // 3. Unsaved Changes Sticky Bar
-    var form      = document.getElementById('notifForm');
     var stickyBar = document.getElementById('settingsStickyBar');
-    if (form && stickyBar) {
+    if (formEl && stickyBar) {
         var markDirty = function() { stickyBar.classList.remove('d-none'); };
-        form.addEventListener('input', markDirty);
-        form.addEventListener('change', markDirty);
-        form.addEventListener('reset', function() {
+        formEl.addEventListener('input', markDirty);
+        formEl.addEventListener('change', markDirty);
+        formEl.addEventListener('reset', function() {
             setTimeout(function() {
                 stickyBar.classList.add('d-none');
                 syncConditionalPanes();
+                var activeNav = document.querySelector('.settings-nav-btn.active');
+                if (activeNav && secIn) {
+                    secIn.value = activeNav.dataset.section || 'notifications';
+                }
             }, 0);
         });
     }
